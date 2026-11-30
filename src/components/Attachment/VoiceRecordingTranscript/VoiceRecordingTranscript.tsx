@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Attachment } from 'stream-chat';
 
-import { useTranslationContext } from '../../context';
+import { useTranslationContext } from '../../../context';
 
 const rootClassName = 'str-chat__message-attachment__voice-recording-transcript';
 

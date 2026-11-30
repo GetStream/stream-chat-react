@@ -1,8 +1,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 
-import { axe } from '../../../../axe-helper';
-import { generateVoiceRecordingAttachment } from '../../../mock-builders';
+import { axe } from '../../../../../axe-helper';
+import { generateVoiceRecordingAttachment } from '../../../../mock-builders';
 import { VoiceRecordingTranscript } from '../VoiceRecordingTranscript';
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
