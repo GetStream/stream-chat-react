@@ -11,7 +11,8 @@ Internal notes for bringing voice note transcripts to `stream-chat-js` (the LLC)
 | LLC types (`voice_transcript`, `voice_transcription`)               | Released in `stream-chat` 10.3.0.                            |
 | LLC on-demand API (`transcribeMessage`, `transcribe-voice-message`) | On `stream-chat-js` `master` (#2044), not released.          |
 | React: show the transcript text                                     | Implemented on `feat/voice-note-transcript` (phase 1).       |
-| React: everything else in the design                                | Planned (phases 2 to 5).                                     |
+| React: collapse, full transcript modal, language line               | Implemented on `feat/voice-note-transcript` (phase 2).       |
+| React: pending, unavailable, on-demand Transcribe                   | Planned (phases 3 to 5).                                     |
 
 ## 2. Sources
 
@@ -69,14 +70,20 @@ Clients cannot write `voice_transcript`; the server ignores it. An edit that kee
 
 All sections are drawn with the mobile components. On the web, the "sheet" is a modal.
 
-| Section            | Spec                                                                                                                                                                                                                                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Transcript         | Under the player, inside the same bubble. Header: sparkle icon, **Transcript**, chevron on the right. With a transcript the player's bottom padding is 2 instead of 8. Collapsed clamps the text to 3 lines; tapping the header expands it in place. The chevron is hidden when the text fits in 3 lines. It shows automatically once it arrives. |
-| States             | Pending: muted, shimmering "Transcribing…", only in channels with transcription on. Failed: muted "Transcript unavailable", final, no retry. No transcript (e.g. older messages): no block.                                                                                                                                                       |
-| Caption            | Player and transcript share the tinted container; the caption stays below it. The transcript text is smaller than the caption.                                                                                                                                                                                                                    |
-| Long transcript    | Expanded stops at 12 lines; longer transcripts show a "View full transcript" link that opens the full text in a sheet.                                                                                                                                                                                                                            |
-| Language           | Optional "Transcribed in English" line below the text, above "View full transcript".                                                                                                                                                                                                                                                              |
-| Request transcript | Without a transcript, "✦ Transcribe" requests one; while the request runs it shows "Transcribing…".                                                                                                                                                                                                                                               |
+| Section            | Spec                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transcript         | Under the player, inside the same bubble. Header: sparkle icon, **Transcript**, chevron on the right. With a transcript the player's bottom padding is 2 instead of 8. Collapsed clamps the text to 3 lines; tapping the header expands it in place. The chevron is hidden for short transcripts (decided by character count, see below). It shows automatically once it arrives. |
+| States             | Pending: muted, shimmering "Transcribing…", only in channels with transcription on. Failed: muted "Transcript unavailable", final, no retry. No transcript (e.g. older messages): no block.                                                                                                                                                                                       |
+| Caption            | Player and transcript share the tinted container; the caption stays below it. The transcript text is smaller than the caption.                                                                                                                                                                                                                                                    |
+| Long transcript    | Expanded stops at 12 lines; longer transcripts (by character count) show a "View full transcript" link that opens the full text in a sheet (a modal on the web).                                                                                                                                                                                                                  |
+| Language           | Optional "Transcribed in English" line below the text, above "View full transcript".                                                                                                                                                                                                                                                                                              |
+| Request transcript | Without a transcript, "✦ Transcribe" requests one; while the request runs it shows "Transcribing…".                                                                                                                                                                                                                                                                               |
+
+### Character count instead of line count
+
+Agreed with design on 2026-11-30 (#chat-sdk-design-refresh): line counts are known only after the text renders, so the chevron and "View full transcript" would appear a frame late on every platform. Both are decided by the transcript's character count instead; CSS still does the visual clamping. React defaults: `COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT = 120`, `EXPANDED_TRANSCRIPT_CHARACTER_LIMIT = 480`, overridable through the `collapsedCharacterLimit` and `expandedCharacterLimit` props. Design will publish the final numbers.
+
+A short transcript is never clamped, so text cannot be cut off without a control to reveal it.
 
 ## 5. Architecture
 
@@ -154,32 +161,39 @@ Target layout once phases 2 to 5 land (phase 1 is a single file):
 
 ```
 src/components/Attachment/VoiceRecordingTranscript/
-├── VoiceRecordingTranscript.tsx      # picks the view for the status
-├── TranscriptContent.tsx             # header button, text, language line, "View full transcript"
-├── TranscriptPending.tsx             # "Transcribing…" with shimmer
-├── TranscriptUnavailable.tsx
-├── TranscribeButton.tsx
-├── FullTranscriptViewer.tsx          # Modal slot + Dialog Viewer
+├── VoiceRecordingTranscript.tsx            # text, collapse state, full transcript modal (phase 2)
+├── VoiceRecordingTranscriptHeader.tsx      # sparkle, title, chevron toggle (phase 2)
+├── VoiceRecordingTranscriptLanguage.tsx    # "Transcribed in English" (phase 2)
+├── FullTranscriptViewer.tsx                # Modal slot + Dialog Viewer (phase 2)
+├── TranscriptPending.tsx                   # "Transcribing…" with shimmer (phase 3)
+├── TranscriptUnavailable.tsx               # (phase 3)
+├── TranscribeButton.tsx                    # (phase 4)
 ├── hooks/
-│   ├── useVoiceTranscriptStatus.ts   # configState + ownCapabilities + request store → status
-│   ├── useTranscribeVoiceMessage.ts
-│   └── useLineClampOverflow.ts       # ResizeObserver: does the text overflow 3 / 12 lines
-├── utils/transcriptLanguageLabel.ts  # code → "English" via Intl.DisplayNames, falls back to the code
-├── constants.ts                      # COLLAPSED_LINES = 3, EXPANDED_LINES = 12, RECENT_MESSAGE_WINDOW_MS
+│   ├── useVoiceTranscriptStatus.ts         # configState + ownCapabilities + request store → status (phase 3)
+│   └── useTranscribeVoiceMessage.ts        # (phase 4)
+├── utils/
+│   ├── getTranscriptOverflow.ts            # character limits → isCollapsible, exceedsExpandedLimit
+│   └── getTranscriptLanguageLabel.ts       # code → "English" via Intl.DisplayNames, falls back to the code
+├── constants.ts                            # character limits, root class name; RECENT_MESSAGE_WINDOW_MS later
 ├── types.ts
-├── styling/index.scss
 ├── __tests__/
 └── index.ts
+```
+
+Styles live in `src/components/Attachment/styling/VoiceRecordingTranscript.scss`, next to the other attachment styles.
+
+```
+
 ```
 
 Integration points:
 
 - `VoiceRecordingPlayer` (`src/components/Attachment/VoiceRecording.tsx`) renders the slot under `VoiceRecordingPlayerUI`, inside the attachment container, which gives the tinted background from the design. Quoted messages do not render it.
 - `ComponentContext.VoiceRecordingTranscript?: ComponentType<VoiceRecordingTranscriptProps> | null`.
-- Icons: add `IconSparkles` to `DEFAULT_ICONS` (SVG exported from Figma); `IconChevronDown` and `IconChevronUp` exist.
+- Icons: `IconSparkles` is in `icons.tsx` as a placeholder drawing; replace its path with the Figma export. There is no `IconChevronUp`; the chevron is `IconChevronDown` rotated by CSS.
 - Styles: muted text uses `--str-chat__text-secondary`, links and the button `--str-chat__accent-primary`, the shimmer stops under `prefers-reduced-motion`. The player's bottom padding drops to `--str-chat__spacing-xxxs` through `:has(+ transcript)`, so the player needs no prop.
 - i18n (`attachment.voiceRecording.transcript.*`): `title`, `pending.text`, `unavailable.text`, `transcribe.label`, `viewFull.label`, `language.text` ("Transcribed in {{ language }}"), `expand.ariaLabel`, `collapse.ariaLabel`. Plus a translator for the failed-request notification in `src/i18n/TranslationBuilder/notifications/`.
-- Accessibility: the header is a `<button aria-expanded aria-controls>`; the play button gets `aria-describedby` pointing at the transcript; a transcript the user requested is announced through the aria-live announcer.
+- Accessibility: the header is a `<button aria-expanded aria-controls>` when the transcript is collapsible, plain text otherwise; the transcript follows the player in reading order. The play button does not get `aria-describedby`: a screen reader would read the whole transcript every time the button is focused. A transcript the user requested is announced through the aria-live announcer (phase 4).
 
 Not in the design, so unchanged: quoted messages, the channel list preview, the composer.
 
@@ -197,7 +211,19 @@ Branch `feat/voice-note-transcript` (from `master`):
 | `src/i18n/keys.ts`, `src/i18n/__tests__/catalog.fixture.json`                      | Regenerated for `attachment.voiceRecording.transcript.title`.                                                                 |
 | `__tests__/VoiceRecordingTranscript.test.tsx`, `__tests__/VoiceRecording.test.tsx` | States, placement, quoted message, custom slot, `null` slot, axe.                                                             |
 
-Known gaps: no sparkle icon (the Figma SVG is not exported yet) and not checked against a live app.
+## 6b. Phase 2, implemented
+
+| File                                                              | Change                                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/Attachment/VoiceRecordingTranscript/`             | The phase 1 file became a folder: header toggle, 3-line clamp, 12-line cap, "View full transcript" modal, language line.     |
+| `src/components/Icons/icons.tsx`                                  | `IconSparkles` (placeholder path).                                                                                           |
+| `src/components/Attachment/styling/VoiceRecordingTranscript.scss` | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                            |
+| `src/i18n/keys.ts`, `catalog.fixture.json`                        | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                 |
+| `__tests__/`, `utils/__tests__/`                                  | Collapse, expand, cap, modal open and close, language line, custom limits, whitespace-only text, axe collapsed and expanded. |
+
+Behaviour: the language line shows whenever the text is not clamped (short transcripts and expanded ones), using the first detected language named in the user's language. Expanded state is React state, so it resets when a virtualized row remounts.
+
+Known gaps: the sparkle path is a placeholder, the character limits are provisional, and neither phase is checked against a live app.
 
 ## 7. Build, dependencies and release
 
