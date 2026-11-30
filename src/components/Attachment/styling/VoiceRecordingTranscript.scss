@@ -1,17 +1,112 @@
-.str-chat__message-attachment__voice-recording-transcript {
+@use '../../../styling/utils';
+
+$transcript: '.str-chat__message-attachment__voice-recording-transcript';
+
+#{$transcript} {
   display: flex;
   flex-direction: column;
   gap: var(--str-chat__spacing-xxs);
   padding: 0 var(--str-chat__spacing-sm) var(--str-chat__spacing-sm);
   color: var(--str-chat__text-primary);
 
-  .str-chat__message-attachment__voice-recording-transcript__title {
+  #{$transcript}__header {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-xxs);
+    width: 100%;
+    color: inherit;
     font: var(--str-chat__font-caption-emphasis);
+    text-align: start;
+
+    #{$transcript}__header__icon,
+    #{$transcript}__header__chevron {
+      flex-shrink: 0;
+      width: var(--str-chat__size-16);
+      height: var(--str-chat__size-16);
+    }
+
+    #{$transcript}__header__title {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #{$transcript}__header__chevron {
+      transition: transform 150ms ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
   }
 
-  .str-chat__message-attachment__voice-recording-transcript__text {
+  #{$transcript}__header--toggle {
+    @include utils.unset-button(var(--str-chat__radius-sm));
+    cursor: pointer;
+
+    &:focus-visible {
+      @include utils.focusable;
+    }
+  }
+
+  #{$transcript}__header--expanded #{$transcript}__header__chevron {
+    transform: rotate(180deg);
+  }
+
+  #{$transcript}__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-xxs);
+  }
+
+  #{$transcript}__text {
     margin: 0;
     font: var(--str-chat__font-caption-default);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  #{$transcript}__text--clamped {
+    @include utils.ellipsis-text-clamp-lines(3);
+  }
+
+  #{$transcript}__text--capped {
+    @include utils.ellipsis-text-clamp-lines(12);
+  }
+
+  #{$transcript}__view-full-button {
+    @include utils.unset-button(var(--str-chat__radius-sm));
+    align-self: flex-start;
+    cursor: pointer;
+    color: var(--str-chat__accent-primary);
+    font: var(--str-chat__font-caption-emphasis);
+
+    &:focus-visible {
+      @include utils.focusable;
+    }
+  }
+}
+
+#{$transcript}__language {
+  margin: 0;
+  color: var(--str-chat__text-secondary);
+  font: var(--str-chat__font-metadata-default);
+}
+
+.str-chat__voice-recording-transcript-viewer {
+  height: auto;
+
+  .str-chat__voice-recording-transcript-viewer__body {
+    @include utils.scrollable-y;
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-sm);
+    padding-bottom: var(--str-chat__spacing-xl);
+  }
+
+  .str-chat__voice-recording-transcript-viewer__text {
+    margin: 0;
+    color: var(--str-chat__text-primary);
+    font: var(--str-chat__font-body-default);
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
