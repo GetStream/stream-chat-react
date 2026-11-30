@@ -428,6 +428,27 @@ describe('ScheduledMessageActions', () => {
     expect(deleteScheduledMessage).toHaveBeenCalledWith(scheduledMessage.id);
   });
 
+  it('keeps the actions focusable but inactive while a request runs', async () => {
+    const { client } = await renderActions();
+    vi.spyOn(
+      getChannel(client).messageOperations,
+      'deleteScheduledMessage',
+    ).mockReturnValue(new Promise(() => undefined));
+
+    await selectAction('delete');
+    await act(() => fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
+    const toggle = screen.getByTestId('scheduled-message-actions-button');
+    act(() => toggle.focus());
+    await act(() => fireEvent.click(toggle));
+
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).toHaveFocus();
+    expect(
+      screen.queryByTestId('scheduled-message-actions-menu'),
+    ).not.toBeInTheDocument();
+  });
+
   it('asks with the ScheduledMessageDeleteAlert slot', async () => {
     const CustomDeleteAlert = ({
       channelName,

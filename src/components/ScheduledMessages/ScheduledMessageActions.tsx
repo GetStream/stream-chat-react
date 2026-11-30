@@ -196,11 +196,16 @@ export const useBaseScheduledMessageActionSetFilter = (
 
 /** Keeps an unavailable edit action focusable, so the reason it is unavailable can be read. */
 const useEditActionProps = () => {
-  const { canEdit, editUnavailableDescriptionId, openInComposer, scheduledMessage } =
-    useScheduledMessageActionsContext();
+  const {
+    canEdit,
+    editUnavailableDescriptionId,
+    isPending,
+    openInComposer,
+    scheduledMessage,
+  } = useScheduledMessageActionsContext();
   return {
     edit: () => {
-      if (canEdit) openInComposer?.(scheduledMessage);
+      if (canEdit && !isPending) openInComposer?.(scheduledMessage);
     },
     unavailableProps: canEdit
       ? undefined
@@ -214,13 +219,14 @@ const useEditActionProps = () => {
 const QuickDropdownToggle = forwardRef<
   HTMLButtonElement,
   ComponentPropsWithoutRef<'button'>
->(function QuickDropdownToggle(props, ref) {
+>(function QuickDropdownToggle({ onClick, ...props }, ref) {
   const { t } = useTranslationContext();
   const { IconMore } = useComponentContextIcons();
   const { isPending } = useScheduledMessageActionsContext();
   return (
     <Button
       appearance='ghost'
+      aria-disabled={isPending || undefined}
       aria-haspopup='menu'
       aria-label={t(
         'scheduledMessages.openScheduledMessageActions.ariaLabel',
@@ -229,11 +235,13 @@ const QuickDropdownToggle = forwardRef<
       circular
       className='str-chat__scheduled-message-actions-button'
       data-testid='scheduled-message-actions-button'
-      disabled={isPending}
       ref={ref}
       size='xs'
       variant='secondary'
       {...props}
+      onClick={(event) => {
+        if (!isPending) onClick?.(event);
+      }}
     >
       <IconMore />
     </Button>
@@ -248,11 +256,11 @@ const QuickEdit = () => {
   return (
     <Button
       appearance='ghost'
+      aria-disabled={isPending || undefined}
       aria-label={t('scheduledMessages.edit', 'Edit')}
       circular
       className='str-chat__scheduled-message-actions-button'
       data-testid='scheduled-message-edit-button'
-      disabled={isPending}
       {...unavailableProps}
       onClick={edit}
       size='xs'

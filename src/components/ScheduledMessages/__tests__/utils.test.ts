@@ -1,4 +1,4 @@
-import { ScheduledMessageErrorReason } from 'stream-chat';
+import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, MessageComposer } from 'stream-chat';
 
 import { generateScheduledMessage, getTestClientWithUser } from '../../../mock-builders';
@@ -7,8 +7,11 @@ import {
   fromInputValues,
   getChannelByCid,
   getDefaultScheduledAt,
+  getFocusTargetAfterRowRemoval,
   getScheduleDialogId,
+  getScheduleFailureNotification,
   getSchedulePresets,
+  getScheduleSubmitError,
   getScheduleTimeBounds,
   getScheduleTimeError,
   toRescheduledMessageRequest,
@@ -150,5 +153,111 @@ describe('scheduled message utils', () => {
     expect(getScheduleDialogId(threadComposer)).toBe(
       'schedule-message-dialog-messaging:general-parent-id',
     );
+  });
+});
+
+describe('getScheduleSubmitError', () => {
+  it.each(['scheduled', 'sent'] as const)(
+    'returns nothing once the message is %s',
+    (status) => {
+      expect(getScheduleSubmitError({ status })).toBeUndefined();
+    },
+  );
+
+  it('returns the error of a failed request', () => {
+    const error = new Error('failed');
+
+    expect(getScheduleSubmitError({ error, status: 'failed' })).toBe(error);
+  });
+
+  it.each(['blocked', 'nothing-to-send'] as const)(
+    'returns an error naming the %s status',
+    (status) => {
+      expect(getScheduleSubmitError({ status })).toEqual(
+        new Error(`Message not scheduled: ${status}`),
+      );
+    },
+  );
+});
+
+describe('getScheduleFailureNotification', () => {
+  it('reports a failed request as an error carrying the original error', () => {
+    const error = new Error('failed');
+
+    expect(getScheduleFailureNotification({ error, status: 'failed' })).toEqual(
+      expect.objectContaining({
+        error,
+        severity: 'error',
+        type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
+      }),
+    );
+  });
+
+  it('leaves out an original error that is not an Error', () => {
+    expect(getScheduleFailureNotification({ error: 'failed', status: 'failed' })).toEqual(
+      expect.objectContaining({ error: undefined }),
+    );
+  });
+
+  it('reports a blocked message as a warning', () => {
+    expect(getScheduleFailureNotification({ status: 'blocked' })).toEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
+      }),
+    );
+  });
+
+  it.each(['scheduled', 'sent', 'nothing-to-send'] as const)(
+    'reports nothing when the message is %s',
+    (status) => {
+      expect(getScheduleFailureNotification({ status })).toBeUndefined();
+    },
+  );
+});
+
+describe('getFocusTargetAfterRowRemoval', () => {
+  const ACTION_BUTTON_CLASS = 'str-chat__scheduled-message-actions-button';
+
+  const renderRows = (rowCount: number, { inDialog = true } = {}) => {
+    const root = document.createElement('div');
+    if (inDialog) root.setAttribute('role', 'dialog');
+    const list = document.createElement('ul');
+    const rows = Array.from({ length: rowCount }, () => {
+      const listItem = document.createElement('li');
+      const row = document.createElement('div');
+      const actionButton = document.createElement('button');
+      actionButton.className = ACTION_BUTTON_CLASS;
+      row.appendChild(actionButton);
+      listItem.appendChild(row);
+      list.appendChild(listItem);
+      return { actionButton, row };
+    });
+    root.appendChild(list);
+    return { root, rows };
+  };
+
+  it("returns the next row's action button", () => {
+    const { rows } = renderRows(3);
+
+    expect(getFocusTargetAfterRowRemoval(rows[1].row)).toBe(rows[2].actionButton);
+  });
+
+  it("returns the previous row's action button for the last row", () => {
+    const { rows } = renderRows(2);
+
+    expect(getFocusTargetAfterRowRemoval(rows[1].row)).toBe(rows[0].actionButton);
+  });
+
+  it('returns the dialog the only row is in', () => {
+    const { root, rows } = renderRows(1);
+
+    expect(getFocusTargetAfterRowRemoval(rows[0].row)).toBe(root);
+  });
+
+  it('returns nothing for the only row outside a dialog', () => {
+    const { rows } = renderRows(1, { inDialog: false });
+
+    expect(getFocusTargetAfterRowRemoval(rows[0].row)).toBeNull();
   });
 });

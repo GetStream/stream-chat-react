@@ -345,6 +345,55 @@ describe('ScheduleMessageButton', () => {
       ]);
     });
 
+    it('notifies when the picked preset fails to schedule', async () => {
+      const { channel, client } = await renderComposer();
+      const error = new Error('failed');
+      mockSchedule(channel).mockResolvedValue({ error, status: 'failed' });
+
+      await openMenu();
+      await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
+
+      await waitFor(() =>
+        expect(getNotifications(client)).toEqual([
+          expect.objectContaining({
+            originalError: error,
+            severity: 'error',
+            type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
+          }),
+        ]),
+      );
+    });
+
+    it('warns when the picked preset cannot be scheduled', async () => {
+      const { channel, client } = await renderComposer();
+      mockSchedule(channel).mockResolvedValue({ status: 'blocked' });
+
+      await openMenu();
+      await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
+
+      await waitFor(() =>
+        expect(getNotifications(client)).toEqual([
+          expect.objectContaining({
+            severity: 'warning',
+            type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
+          }),
+        ]),
+      );
+    });
+
+    it('adds no notification when the preset had nothing to send', async () => {
+      const { channel, client } = await renderComposer();
+      const schedule = mockSchedule(channel).mockResolvedValue({
+        status: 'nothing-to-send',
+      });
+
+      await openMenu();
+      await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
+
+      await waitFor(() => expect(schedule).toHaveBeenCalled());
+      expect(getNotifications(client)).toEqual([]);
+    });
+
     it('refreshes the composer id when the server reports the id as taken', async () => {
       const { channel, client } = await renderComposer();
       useMockedApis(client, [
@@ -517,18 +566,11 @@ describe('ScheduleMessageButton', () => {
       );
     });
 
-    it('reports a failure once: in the dialog, not also as a notification', async () => {
+    it('reports a failure only in the dialog, not also as a notification', async () => {
       const { channel, client } = await renderComposer();
-      const { messageComposer } = channel;
-      // as the composer does, notifying of its own failure
-      mockSchedule(channel).mockImplementation(() => {
-        const error = new Error('failed');
-        client.notifications.addError({
-          message: 'Failed to schedule the message',
-          options: { type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed },
-          origin: { context: { composer: messageComposer }, emitter: 'MessageComposer' },
-        });
-        return Promise.resolve({ error, status: 'failed' });
+      mockSchedule(channel).mockResolvedValue({
+        error: new Error('failed'),
+        status: 'failed',
       });
 
       const dialog = await openDialog();

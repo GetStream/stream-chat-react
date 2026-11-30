@@ -32,6 +32,7 @@ import { ScheduleMessageButton as DefaultScheduleMessageButton } from '../Schedu
 import { ScheduleTimeDialog as DefaultScheduleTimeDialog } from '../ScheduledMessages/ScheduleTimeDialog';
 import {
   getScheduleDialogId,
+  getScheduleSubmitError,
   isFailedScheduledMessage,
   toCompositionPreview,
 } from '../ScheduledMessages/utils';
@@ -72,7 +73,7 @@ export const MessageComposerActions = () => {
   } = useComponentContext();
 
   const canScheduleMessage = useCanScheduleMessage();
-  const { scheduleMessageFromDialog } = useScheduleComposition();
+  const { scheduleMessage } = useScheduleComposition();
 
   const scheduleDialogId = getScheduleDialogId(messageComposer);
   const { dialog: scheduleDialog, dialogManager } = useDialogOnNearestManager({
@@ -108,6 +109,13 @@ export const MessageComposerActions = () => {
 
   const { aiState } = useAIState(channel);
   const stopGenerating = useCallback(() => channel?.stopAIResponse(), [channel]);
+  const scheduleFromDialog = useCallback(
+    async (scheduledAt: Date) => {
+      const submitError = getScheduleSubmitError(await scheduleMessage(scheduledAt));
+      if (submitError) throw submitError;
+    },
+    [scheduleMessage],
+  );
 
   useEffect(
     () => () => dialogManager?.close(scheduleDialogId),
@@ -184,7 +192,7 @@ export const MessageComposerActions = () => {
               "Couldn't schedule message. Try again",
             )}
             previewMessage={toCompositionPreview(messageComposer)}
-            submit={scheduleMessageFromDialog}
+            submit={scheduleFromDialog}
             title={t('scheduledMessages.scheduleMessage', 'Schedule message')}
           />
         </Modal>

@@ -1,4 +1,5 @@
 import {
+  CORE_NOTIFICATION_TYPE,
   dateToNs,
   getScheduledMessageLimits,
   SCHEDULED_MESSAGE_STATUS,
@@ -10,11 +11,18 @@ import type {
   MessageComposer,
   MessageRequest,
   ScheduledMessageResponse,
+  ScheduledMessageSubmitResult,
   StreamChat,
   UserResponse,
 } from 'stream-chat';
 
-import { RESCHEDULED_MESSAGE_FIELDS } from './constants';
+import type { AddNotificationParams } from '../Notifications';
+import {
+  RESCHEDULED_MESSAGE_FIELDS,
+  SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR,
+  SCHEDULED_MESSAGE_ROW_FOCUS_TARGET_SELECTOR,
+  SCHEDULED_MESSAGES_EMITTER,
+} from './constants';
 
 const pickFields = <T extends object, K extends keyof T>(
   source: T,
@@ -150,4 +158,53 @@ export const formatTimeZoneOffset = (date: Date) => {
     .formatToParts(date)
     .find(({ type }) => type === 'timeZoneName')?.value;
   return timeZoneName ?? 'GMT';
+};
+
+export const getScheduleSubmitError = ({
+  error,
+  status,
+}: ScheduledMessageSubmitResult) => {
+  if (status === 'scheduled' || status === 'sent') return undefined;
+  const submitError = error ?? new Error(`Message not scheduled: ${status}`);
+  return submitError;
+};
+
+export const getScheduleFailureNotification = ({
+  error,
+  status,
+}: ScheduledMessageSubmitResult): AddNotificationParams | undefined => {
+  if (status === 'blocked') {
+    const blockedNotification: AddNotificationParams = {
+      emitter: SCHEDULED_MESSAGES_EMITTER,
+      message: "This message can't be scheduled",
+      severity: 'warning',
+      type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
+    };
+    return blockedNotification;
+  }
+
+  if (status !== 'failed') return undefined;
+
+  const failedNotification: AddNotificationParams = {
+    emitter: SCHEDULED_MESSAGES_EMITTER,
+    error: error instanceof Error ? error : undefined,
+    message: "Couldn't schedule message. Try again",
+    severity: 'error',
+    type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
+  };
+  return failedNotification;
+};
+
+export const getFocusTargetAfterRowRemoval = (row: HTMLElement) => {
+  const listItem = row.closest('li');
+  const neighbours = [listItem?.nextElementSibling, listItem?.previousElementSibling];
+  const neighbourTarget = neighbours
+    .map((neighbour) =>
+      neighbour?.querySelector<HTMLElement>(SCHEDULED_MESSAGE_ROW_FOCUS_TARGET_SELECTOR),
+    )
+    .find(Boolean);
+  const focusTarget =
+    neighbourTarget ??
+    row.closest<HTMLElement>(SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR);
+  return focusTarget;
 };

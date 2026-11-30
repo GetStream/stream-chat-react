@@ -634,6 +634,56 @@ describe('ScheduledMessageList', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  describe('when the focused message leaves the list', () => {
+    const earlier = () =>
+      generateScheduledMessage({ cid, id: 'earlier', scheduled_at: atLocalTime(29, 9) });
+    const later = () =>
+      generateScheduledMessage({ cid, id: 'later', scheduled_at: atLocalTime(29, 10) });
+    const getActionButtons = (container: HTMLElement) =>
+      container.querySelectorAll<HTMLElement>(
+        '.str-chat__scheduled-message-actions-button',
+      );
+
+    it('moves focus to the next message', async () => {
+      const laterMessage = later();
+      const { client, container } = await renderList({
+        scheduledMessages: [earlier(), laterMessage],
+      });
+      act(() => getActionButtons(container)[0].focus());
+
+      await setPaginatorState(client, { items: [laterMessage] });
+
+      expect(document.activeElement).toBe(getActionButtons(container)[0]);
+    });
+
+    it('moves focus to the previous message when the last one leaves', async () => {
+      const earlierMessage = earlier();
+      const { client, container } = await renderList({
+        scheduledMessages: [earlierMessage, later()],
+      });
+      act(() => getActionButtons(container)[1].focus());
+
+      await setPaginatorState(client, { items: [earlierMessage] });
+
+      expect(document.activeElement).toBe(getActionButtons(container)[0]);
+    });
+
+    it('leaves focus alone when it was outside the message', async () => {
+      const laterMessage = later();
+      const { client } = await renderList({
+        scheduledMessages: [earlier(), laterMessage],
+      });
+      const outside = document.createElement('button');
+      document.body.appendChild(outside);
+      act(() => outside.focus());
+
+      await setPaginatorState(client, { items: [laterMessage] });
+
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = await renderList({
       scheduledMessages: [

@@ -9,6 +9,12 @@ export const SCHEDULED_MESSAGE_NOTIFICATION_TYPE = {
 
 export const SCHEDULED_MESSAGES_EMITTER = 'ScheduledMessages';
 
+export const SCHEDULED_MESSAGE_ROW_FOCUS_TARGET_SELECTOR =
+  '.str-chat__scheduled-message-actions-button';
+
+export const SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR =
+  '[role="dialog"], [role="alertdialog"]';
+
 export const SCHEDULE_MESSAGE_CAPABILITY = 'schedule-message';
 
 export const RESCHEDULED_MESSAGE_FIELDS = [

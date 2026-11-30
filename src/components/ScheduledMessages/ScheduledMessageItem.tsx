@@ -3,6 +3,7 @@ import React, {
   type MouseEvent,
   type RefObject,
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -51,7 +52,11 @@ import {
   SCHEDULED_MESSAGE_ERROR_TRANSLATIONS,
   SCHEDULED_MESSAGE_FAILURE_REASON_TRANSLATIONS,
 } from './translations';
-import { getChannelByCid, isFailedScheduledMessage } from './utils';
+import {
+  getChannelByCid,
+  getFocusTargetAfterRowRemoval,
+  isFailedScheduledMessage,
+} from './utils';
 
 const ROW_INTERACTIVE_ELEMENT_SELECTOR = 'a, button, input, textarea, [role="menu"]';
 
@@ -121,6 +126,7 @@ export const ScheduledMessageItem = ({
     capabilities.has(SCHEDULE_MESSAGE_CAPABILITY) ||
     (isFailed && capabilities.has('send-message'));
 
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [openDialog, setOpenDialog] = useState<ScheduledMessageItemDialog>();
   const [isPending, setIsPending] = useState(false);
@@ -189,6 +195,15 @@ export const ScheduledMessageItem = ({
     });
   };
 
+  useLayoutEffect(
+    () => () => {
+      const row = rowRef.current;
+      if (!row?.contains(document.activeElement)) return;
+      getFocusTargetAfterRowRemoval(row)?.focus();
+    },
+    [],
+  );
+
   return (
     <div
       className={clsx('str-chat__scheduled-message-item', {
@@ -196,6 +211,7 @@ export const ScheduledMessageItem = ({
       })}
       data-testid='scheduled-message-item'
       onClick={openRowMenu}
+      ref={rowRef}
     >
       <time
         className='str-chat__scheduled-message-item__time'
