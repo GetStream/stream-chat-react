@@ -2484,7 +2484,7 @@ In v14, `scrollSeekPlaceHolder` reached `react-virtuoso` as its deprecated `scro
 
 ### The virtualized lists run on `react-virtuoso` 4
 
-`VirtualizedMessageList`, `ThreadList` and the Channel Detail lists use `react-virtuoso` 4 (previously 2). Code that passes nothing to Virtuoso is not affected. Code that does — `VirtualizedMessageList`'s `additionalVirtuosoProps`, `ThreadList`'s `virtuosoProps`, custom Virtuoso components, tests that select Virtuoso's markup — should check the following.
+`VirtualizedMessageList`, `ThreadList` and the Channel Detail lists use `react-virtuoso` 4 (`^4.18.24`, previously `^2.19.1`). Code that passes nothing to Virtuoso is not affected. Code that does — `VirtualizedMessageList`'s `additionalVirtuosoProps`, `ThreadList`'s `virtuosoProps`, custom Virtuoso components, tests that select Virtuoso's markup — should check the following.
 
 - **Types.** `ItemProps` takes the item data type (`ItemProps<Data>`), and `Components` takes `<Data, Context>`. `VirtuosoProps` no longer has `react18ConcurrentRendering`, and types its DOM event handlers for `HTMLDivElement`. Custom components are typed as receiving a required `context` prop. A custom `Item` receives an `item` prop (`undefined` for `VirtualizedMessageList`, which renders by `totalCount`); do not spread it onto a DOM element.
 - **Test IDs.** Virtuoso's `data-test-id` attributes are now `data-testid` (`virtuoso-scroller`, `virtuoso-item-list`, `virtuoso-top-item-list`). `data-virtuoso-scroller`, `data-viewport-type`, `data-index`, `data-item-index` and `data-known-size` are unchanged.
