@@ -17,6 +17,7 @@ import type {
 
 import type { AddNotificationParams } from '../Notifications';
 import {
+  SCHEDULED_MESSAGE_REQUEST_STATE,
   SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR,
   SCHEDULED_MESSAGE_ROW_FOCUS_TARGET_SELECTOR,
   SCHEDULED_MESSAGES_EMITTER,
@@ -72,6 +73,11 @@ export const toCompositionPreview = ({
 
 export const isFailedScheduledMessage = ({ status }: LocalScheduledMessage) =>
   status === SCHEDULED_MESSAGE_STATUS.Failed;
+
+export const isScheduledMessageRequestInFlight = ({
+  localMetadata,
+}: LocalScheduledMessage) =>
+  localMetadata?.requestState === SCHEDULED_MESSAGE_REQUEST_STATE.inFlight;
 
 export const toDateInputValue = (date: Date) =>
   `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;

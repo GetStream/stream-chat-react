@@ -56,6 +56,7 @@ import {
   getChannelByCid,
   getFocusTargetAfterRowRemoval,
   isFailedScheduledMessage,
+  isScheduledMessageRequestInFlight,
 } from './utils';
 
 const ROW_INTERACTIVE_ELEMENT_SELECTOR = 'a, button, input, textarea, [role="menu"]';
@@ -129,7 +130,9 @@ export const ScheduledMessageItem = ({
   const rowRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [openDialog, setOpenDialog] = useState<ScheduledMessageItemDialog>();
-  const [isPending, setIsPending] = useState(false);
+  const [isRequestRunning, setIsRequestRunning] = useState(false);
+  const isLocked =
+    isRequestRunning || isScheduledMessageRequestInFlight(scheduledMessage);
 
   const closeDialog = () => {
     setOpenDialog(undefined);
@@ -141,7 +144,7 @@ export const ScheduledMessageItem = ({
     failure,
     success,
   ) => {
-    setIsPending(true);
+    setIsRequestRunning(true);
     try {
       await request();
       if (success) {
@@ -163,7 +166,7 @@ export const ScheduledMessageItem = ({
           failure.message,
       });
     } finally {
-      if (isMounted.current) setIsPending(false);
+      if (isMounted.current) setIsRequestRunning(false);
     }
   };
 
@@ -181,6 +184,7 @@ export const ScheduledMessageItem = ({
       });
       return;
     }
+    if (isLocked) return;
     menuButtonRef.current?.click();
   };
 
@@ -225,7 +229,7 @@ export const ScheduledMessageItem = ({
         value={{
           canEdit,
           editUnavailableDescriptionId: editUnavailableId,
-          isPending,
+          isLocked,
           openDialog: setOpenDialog,
           openInComposer,
           runRequest,

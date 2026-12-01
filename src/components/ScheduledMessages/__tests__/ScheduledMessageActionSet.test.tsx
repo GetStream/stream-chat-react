@@ -27,7 +27,7 @@ const filterActions = ({
       value={{
         canEdit: true,
         editUnavailableDescriptionId: 'edit-unavailable',
-        isPending: false,
+        isLocked: false,
         openDialog: vi.fn(),
         openInComposer: canOpenInComposer ? vi.fn() : undefined,
         runRequest: vi.fn(),

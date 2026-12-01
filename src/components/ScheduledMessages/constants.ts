@@ -1,3 +1,5 @@
+import type { ScheduledMessageRequestState } from 'stream-chat';
+
 export const SCHEDULED_MESSAGE_NOTIFICATION_TYPE = {
   copyFailed: 'browser:scheduled-message:copy:failed',
   deleteFailed: 'api:scheduled-message:delete:failed',
@@ -16,3 +18,8 @@ export const SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR =
   '[role="dialog"], [role="alertdialog"]';
 
 export const SCHEDULE_MESSAGE_CAPABILITY = 'schedule-message';
+
+export const SCHEDULED_MESSAGE_REQUEST_STATE = {
+  inFlight: 'inFlight',
+  queued: 'queued',
+} as const satisfies Record<string, ScheduledMessageRequestState>;

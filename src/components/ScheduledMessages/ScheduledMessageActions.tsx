@@ -46,12 +46,15 @@ export type ScheduledMessageActionsContextValue = {
   canEdit: boolean;
   /** The ID of the element that says why editing is unavailable. */
   editUnavailableDescriptionId: string;
-  /** A request of this message's actions is running. */
-  isPending: boolean;
+  /**
+   * A request changing the message is running, started from its actions or anywhere else. The
+   * default actions stay focusable but do nothing meanwhile.
+   */
+  isLocked: boolean;
   /** Opens one of the item's dialogs. */
   openDialog: (dialog: ScheduledMessageItemDialog) => void;
   /**
-   * Runs a request for the message, marked pending meanwhile. A failure is reported as an error
+   * Runs a request for the message, locking its actions meanwhile. A failure is reported as an error
    * notification, translated from the error where possible; a success only when given.
    */
   runRequest: (
@@ -199,13 +202,13 @@ const useEditActionProps = () => {
   const {
     canEdit,
     editUnavailableDescriptionId,
-    isPending,
+    isLocked,
     openInComposer,
     scheduledMessage,
   } = useScheduledMessageActionsContext();
   return {
     edit: () => {
-      if (canEdit && !isPending) openInComposer?.(scheduledMessage);
+      if (canEdit && !isLocked) openInComposer?.(scheduledMessage);
     },
     unavailableProps: canEdit
       ? undefined
@@ -222,11 +225,11 @@ const QuickDropdownToggle = forwardRef<
 >(function QuickDropdownToggle({ onClick, ...props }, ref) {
   const { t } = useTranslationContext();
   const { IconMore } = useComponentContextIcons();
-  const { isPending } = useScheduledMessageActionsContext();
+  const { isLocked } = useScheduledMessageActionsContext();
   return (
     <Button
       appearance='ghost'
-      aria-disabled={isPending || undefined}
+      aria-disabled={isLocked || undefined}
       aria-haspopup='menu'
       aria-label={t(
         'scheduledMessages.openScheduledMessageActions.ariaLabel',
@@ -240,7 +243,7 @@ const QuickDropdownToggle = forwardRef<
       variant='secondary'
       {...props}
       onClick={(event) => {
-        if (!isPending) onClick?.(event);
+        if (!isLocked) onClick?.(event);
       }}
     >
       <IconMore />
@@ -251,12 +254,12 @@ const QuickDropdownToggle = forwardRef<
 const QuickEdit = () => {
   const { t } = useTranslationContext();
   const { IconEdit } = useComponentContextIcons();
-  const { isPending } = useScheduledMessageActionsContext();
+  const { isLocked } = useScheduledMessageActionsContext();
   const { edit, unavailableProps } = useEditActionProps();
   return (
     <Button
       appearance='ghost'
-      aria-disabled={isPending || undefined}
+      aria-disabled={isLocked || undefined}
       aria-label={t('scheduledMessages.edit', 'Edit')}
       circular
       className='str-chat__scheduled-message-actions-button'

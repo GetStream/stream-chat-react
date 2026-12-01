@@ -1,7 +1,7 @@
 import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, MessageComposer } from 'stream-chat';
 
-import { getTestClientWithUser } from '../../../mock-builders';
+import { generateScheduledMessage, getTestClientWithUser } from '../../../mock-builders';
 import {
   formatTimeZoneOffset,
   fromInputValues,
@@ -14,6 +14,7 @@ import {
   getScheduleSubmitError,
   getScheduleTimeBounds,
   getScheduleTimeError,
+  isScheduledMessageRequestInFlight,
 } from '../utils';
 
 const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0);
@@ -33,6 +34,24 @@ describe('scheduled message utils', () => {
     const channel = client.channel('messaging', 'general');
 
     expect(getChannelByCid(client, 'messaging:general')).toBe(channel);
+  });
+
+  it('tells a scheduled message whose request is in flight from one whose request is queued', () => {
+    const scheduledMessage = generateScheduledMessage();
+
+    expect(isScheduledMessageRequestInFlight(scheduledMessage)).toBe(false);
+    expect(
+      isScheduledMessageRequestInFlight({
+        ...scheduledMessage,
+        localMetadata: { requestState: 'inFlight' },
+      }),
+    ).toBe(true);
+    expect(
+      isScheduledMessageRequestInFlight({
+        ...scheduledMessage,
+        localMetadata: { requestState: 'queued' },
+      }),
+    ).toBe(false);
   });
 
   describe('time bounds', () => {

@@ -14,7 +14,7 @@ import {
   SCHEDULED_MESSAGE_STATUS,
   StreamAPIError,
 } from 'stream-chat';
-import type { ScheduledMessageResponse, StreamChat } from 'stream-chat';
+import type { ChannelConfig, ScheduledMessageResponse, StreamChat } from 'stream-chat';
 
 import { axe } from '../../../../axe-helper';
 import {
@@ -61,6 +61,26 @@ const ChannelScheduledMessageList = ({
 };
 
 const getChannel = (client: StreamChat) => client.channel('messaging', 'general');
+
+type ScheduledMessageRequestHandlers = NonNullable<ChannelConfig['requestHandlers']>;
+
+const setRequestHandlers = (
+  client: StreamChat,
+  requestHandlers: ScheduledMessageRequestHandlers,
+) => getChannel(client).configState.partialNext({ requestHandlers });
+
+const deferred = <T,>() => {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (reason: unknown) => void = () => undefined;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, reject, resolve };
+};
+
+const getRowByText = (text: string) =>
+  screen.getByText(text).closest<HTMLElement>('[data-testid="scheduled-message-item"]');
 
 const WEDNESDAY_MORNING = new Date(2026, 9, 28, 10, 30);
 
@@ -439,6 +459,171 @@ describe('ScheduledMessageActions', () => {
     expect(
       screen.queryByTestId('scheduled-message-actions-menu'),
     ).not.toBeInTheDocument();
+  });
+
+  describe('while a request changing the message is in flight', () => {
+    it('locks its actions until the server answers', async () => {
+      const openInComposer = vi.fn();
+      const { client, scheduledMessage } = await renderActions({ openInComposer });
+      const response = deferred<{ scheduled_message: ScheduledMessageResponse }>();
+      setRequestHandlers(client, {
+        updateScheduledMessageRequest: () => response.promise as never,
+      });
+
+      let update: Promise<unknown> = Promise.resolve();
+      act(() => {
+        update = getChannel(client).messageOperations.updateScheduledMessage(
+          scheduledMessage.id,
+          { request: { scheduled_at: new Date(2026, 9, 30, 9, 0) } },
+        );
+      });
+
+      const toggle = await screen.findByTestId('scheduled-message-actions-button');
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-disabled', 'true'));
+      expect(screen.getByTestId('scheduled-message-edit-button')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await act(() =>
+        fireEvent.click(screen.getByTestId('scheduled-message-edit-button')),
+      );
+      await act(() => fireEvent.click(screen.getByTestId('scheduled-message-item')));
+      expect(openInComposer).not.toHaveBeenCalled();
+      expect(
+        screen.queryByTestId('scheduled-message-actions-menu'),
+      ).not.toBeInTheDocument();
+
+      await act(async () => {
+        response.resolve({
+          scheduled_message: {
+            ...scheduledMessage,
+            scheduled_at: convertDateToTimestamp(new Date(2026, 9, 30, 9, 0)),
+            updated_at: convertDateToTimestamp(new Date(2026, 9, 28, 10, 31)),
+          },
+        });
+        await update;
+      });
+
+      expect(screen.getByTestId('scheduled-message-actions-button')).not.toHaveAttribute(
+        'aria-disabled',
+      );
+    });
+
+    it('lists a message being scheduled at once, locked until the server has it', async () => {
+      const { client } = await renderActions();
+      const response = deferred<{ scheduled_message: ScheduledMessageResponse }>();
+      setRequestHandlers(client, {
+        scheduleMessageRequest: () => response.promise as never,
+      });
+      const scheduledAt = new Date(2026, 9, 30, 9, 0);
+
+      let schedule: Promise<unknown> = Promise.resolve();
+      act(() => {
+        schedule = getChannel(client).messageOperations.scheduleMessage({
+          message: { id: 'new-message-id', text: 'Agenda for Friday' },
+          options: { scheduled_at: scheduledAt },
+        });
+      });
+
+      await waitFor(() => expect(getRowByText('Agenda for Friday')).not.toBeNull());
+      const pendingRow = getRowByText('Agenda for Friday') as HTMLElement;
+      expect(
+        within(pendingRow).getByTestId('scheduled-message-actions-button'),
+      ).toHaveAttribute('aria-disabled', 'true');
+
+      await act(async () => {
+        response.resolve({
+          scheduled_message: generateScheduledMessage({
+            cid,
+            id: 'new-message-id',
+            message: { custom: {}, text: 'Agenda for Friday' },
+            scheduled_at: convertDateToTimestamp(scheduledAt),
+          }),
+        });
+        await schedule;
+      });
+
+      const scheduledRow = getRowByText('Agenda for Friday') as HTMLElement;
+      expect(
+        within(scheduledRow).getByTestId('scheduled-message-actions-button'),
+      ).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('removes a message once its deletion is confirmed and brings it back when it fails', async () => {
+      const { client } = await renderActions();
+      const response = deferred<never>();
+      setRequestHandlers(client, {
+        deleteScheduledMessageRequest: () => response.promise,
+      });
+
+      await selectAction('delete');
+      await act(() => fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
+
+      expect(screen.queryByTestId('scheduled-message-item')).not.toBeInTheDocument();
+
+      await act(async () => {
+        response.reject(new Error('network down'));
+        await Promise.resolve();
+      });
+
+      expect(await screen.findByTestId('scheduled-message-item')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(getNotificationTypes(client)).toContain(
+          SCHEDULED_MESSAGE_NOTIFICATION_TYPE.deleteFailed,
+        ),
+      );
+    });
+
+    it('shows a message as sending once send now starts', async () => {
+      const { client, scheduledMessage } = await renderActions();
+      const response = deferred<{ scheduled_message: ScheduledMessageResponse }>();
+      setRequestHandlers(client, {
+        sendScheduledMessageNowRequest: () => response.promise as never,
+      });
+
+      await selectAction('sendNow');
+
+      expect(await screen.findByText('Sending...')).toBeInTheDocument();
+
+      await act(async () => {
+        response.resolve({
+          scheduled_message: {
+            ...scheduledMessage,
+            status: SCHEDULED_MESSAGE_STATUS.Sending,
+            updated_at: convertDateToTimestamp(new Date(2026, 9, 28, 10, 31)),
+          },
+        });
+        await Promise.resolve();
+      });
+
+      await waitFor(() =>
+        expect(getNotificationTypes(client)).toContain(
+          SCHEDULED_MESSAGE_NOTIFICATION_TYPE.sendNowSucceeded,
+        ),
+      );
+    });
+
+    it('has no accessibility violations with a locked row', async () => {
+      const { client, container, scheduledMessage } = await renderActions();
+      setRequestHandlers(client, {
+        updateScheduledMessageRequest: () => new Promise(() => undefined),
+      });
+
+      act(() => {
+        void getChannel(client).messageOperations.updateScheduledMessage(
+          scheduledMessage.id,
+          { request: { scheduled_at: new Date(2026, 9, 30, 9, 0) } },
+        );
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId('scheduled-message-actions-button')).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        ),
+      );
+
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
   it('asks with the ScheduledMessageDeleteAlert slot', async () => {
