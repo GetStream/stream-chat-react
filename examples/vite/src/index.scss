@@ -123,12 +123,13 @@ body {
      (`.str-chat__chat-view__workspace-layout-slots`). Each column is a slot `<section>` carrying
      the column's class: the main one (`.app-chat-view__channel-main`, `.app-chat-view__thread-main`)
      and the secondary one (`.app-chat-secondary-panel`), with the resize handle between them. What
-     a slot shows sits in a `display: contents` wrapper (`.str-chat__chat-view__slot-layer`), so
-     its root is a flex item of the column. The SDK hides a slot that shows nothing, so columns
+     a slot shows is the column's direct child; a layer over it renders in a `display: contents`
+     `.str-chat__chat-view__slot-layer`. The SDK hides a slot that shows nothing, so columns
      here set no `display` unless they must stay while empty. */
 
   /* A column's <Channel> fills it, so the channel's own message panel stretches edge to edge. */
-  .app-chat-view__channel-main > .str-chat__chat-view__slot-layer > .str-chat__channel,
+  .app-chat-view__channel-main > .str-chat__channel,
+  .app-chat-secondary-panel > .str-chat__channel,
   .app-chat-secondary-panel > .str-chat__chat-view__slot-layer > .str-chat__channel {
     flex: 1 1 auto;
     min-width: 0;
@@ -155,6 +156,7 @@ body {
     min-width: 0;
   }
 
+  .app-chat-view__thread-main > .str-chat__thread-container,
   .app-chat-view__thread-main
     > .str-chat__chat-view__slot-layer
     > .str-chat__thread-container {

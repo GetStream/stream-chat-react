@@ -1,8 +1,12 @@
 import clsx from 'clsx';
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useCallback, useRef } from 'react';
 
 import { WorkspacePanelProvider } from '../../../context/WorkspaceNavigationContext';
 import { useLayoutViewState } from '../hooks/useLayoutViewState';
+import {
+  SLOT_LAYER_CLASS_NAME,
+  useHideCoveredSlotBase,
+} from '../hooks/useHideCoveredSlotBase';
 import { getChatViewEntityBinding } from '../slotBinding';
 import { hasSlotContent, renderSlotFromRegistry, useSlotRegistry } from '../slotRegistry';
 
@@ -20,60 +24,63 @@ export type SlotProps = {
   style?: CSSProperties;
 };
 
-type SlotStackEntryProps = {
-  /** What the entry shows. Without it (`null` or `undefined`), the entity's renderer decides. */
+type SlotBaseProps = {
+  /** What the base shows. Without it (`null` or `undefined`), the entity's renderer decides. */
   content?: ReactNode;
   entity?: ChatViewEntityBinding;
   fallback?: ReactNode;
+  registry: SlotKindRegistry;
+  slot: string;
+};
+
+/**
+ * What a slot shows beneath its layers, rendered as the slot's own children, with no element of
+ * the SDK's around it. The entity's renderer runs here, so the hooks it calls belong to the base:
+ * layers and other slots opening or closing do not change them.
+ */
+const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) => {
+  const rendered = content ?? renderSlotFromRegistry(entity, slot, registry);
+  const shown = hasSlotContent(rendered) ? rendered : fallback;
+  return hasSlotContent(shown) ? <>{shown}</> : null;
+};
+
+type SlotLayerProps = {
+  entity?: ChatViewEntityBinding;
   isTop: boolean;
   registry: SlotKindRegistry;
   slot: string;
 };
 
 /**
- * One entry of a slot's stack: its base or a layer. Only the topmost entry is shown; the rest stay
- * mounted, so each keeps its state while covered. `display` is set inline so that no stylesheet
- * can show a covered entry or give the shown one a box of its own.
- *
- * The entity's renderer runs here, so the hooks it calls belong to this entry: other entries and
- * other slots opening or closing do not change them. Renders nothing while neither the content
- * nor the fallback does, which leaves an otherwise empty slot `:empty`.
+ * One layer over a slot's base, in a wrapper whose `display` is set inline: `contents` while on
+ * top, `none` while another layer covers it, so no stylesheet can show a covered layer. Its
+ * renderer runs here, so the hooks it calls belong to this layer.
  */
-const SlotStackEntry = ({
-  content,
-  entity,
-  fallback,
-  isTop,
-  registry,
-  slot,
-}: SlotStackEntryProps) => {
-  const rendered = content ?? renderSlotFromRegistry(entity, slot, registry);
-  const shown = hasSlotContent(rendered) ? rendered : fallback;
-  if (!hasSlotContent(shown)) return null;
-
-  return (
-    <div
-      aria-hidden={!isTop || undefined}
-      className='str-chat__chat-view__slot-layer'
-      hidden={!isTop}
-      style={{ display: isTop ? 'contents' : 'none' }}
-    >
-      {shown}
-    </div>
-  );
-};
+const SlotLayer = ({ entity, isTop, registry, slot }: SlotLayerProps) => (
+  <div
+    aria-hidden={!isTop || undefined}
+    className={SLOT_LAYER_CLASS_NAME}
+    hidden={!isTop}
+    style={{ display: isTop ? 'contents' : 'none' }}
+  >
+    {renderSlotFromRegistry(entity, slot, registry)}
+  </div>
+);
 
 /**
  * Renders what is bound to `slot`, through the renderer registered for the bound kind, with the
  * slot's layers over it. `children` replace the bound content as the slot's base, and `fallback`
  * shows while the base renders nothing.
  *
- * Each entry of the stack (the base and every layer) is a component of its own, so a renderer may
- * call hooks. The base remounts when what it shows changes kind (`children` or another bound kind).
+ * The base renders as the slot's own children, as it would without layers. While a layer covers
+ * it, it stays mounted (keeping its state and scroll position) and is hidden: its top-level
+ * elements get an inline `display: none`, `aria-hidden` and `inert` until the last layer closes.
+ * Each layer renders in a `div.str-chat__chat-view__slot-layer`.
  *
- * The slot is `:empty` while its base and fallback render nothing and it has no layers. An element
- * passed as `children` keeps it from being `:empty` even if its component renders nothing; the
- * stylesheet hides such a slot all the same.
+ * The base and every layer are components of their own, so a renderer may call hooks. The base
+ * remounts when what it shows changes kind (`children` or another bound kind).
+ *
+ * The slot is `:empty` while its base and fallback render nothing and it has no layers.
  *
  * The `ref` is the slot's `<section>`.
  */
@@ -85,6 +92,17 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
   const registry = useSlotRegistry();
   const hidden = !!hiddenSlots?.[slot];
   const layers = slotLayers?.[slot] ?? [];
+
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const setSectionRef = useCallback(
+    (element: HTMLElement | null) => {
+      sectionRef.current = element;
+      if (typeof ref === 'function') ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+  useHideCoveredSlotBase(sectionRef, layers.length > 0);
 
   const baseEntity = getChatViewEntityBinding(slotBindings[slot]);
   // Explicit children win over the renderer the registry picks for the slot's binding.
@@ -99,20 +117,19 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
         className,
       )}
       data-slot={slot}
-      ref={ref}
+      ref={setSectionRef}
       style={style}
     >
       {/* Whatever the slot shows is in this panel, so its controls act on this slot. */}
       <WorkspacePanelProvider panel={slot}>
-        {/* The base keeps the same key with or without layers, so the first layer opening and the
-            last one closing leave it mounted. Layers are keyed by binding key, not index, and
-            prefixed so no binding key can collide with the base's. */}
+        {/* The base keeps the same key and position with or without layers, so the first layer
+            opening and the last one closing leave it mounted. Layers are keyed by binding key, not
+            index, and prefixed so no binding key can collide with the base's. */}
         {[
-          <SlotStackEntry
+          <SlotBase
             content={children}
             entity={baseEntity}
             fallback={fallback}
-            isTop={layers.length === 0}
             key={`base:${baseKey}`}
             registry={registry}
             slot={slot}
@@ -120,7 +137,7 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
           ...layers.map((layer, index) => {
             const entity = getChatViewEntityBinding(layer);
             return (
-              <SlotStackEntry
+              <SlotLayer
                 entity={entity}
                 isTop={index === layers.length - 1}
                 key={`layer:${layer.key ?? entity?.kind ?? 'unknown'}`}
