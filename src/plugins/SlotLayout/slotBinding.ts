@@ -66,9 +66,9 @@ export type ChatViewSlotFallbackProps = {
 
 /**
  * Per-kind render overrides: `slotRenderers[kind]` replaces only that kind's `Component` and keeps
- * its built-in `persistent` and `view` policy. A renderer is called as a plain function while the
- * layout renders, so it must not call hooks: return an element (`<MyChannel/>`) whose component
- * holds them.
+ * its built-in `persistent` and `view` policy. A renderer runs inside the slot entry it renders
+ * (the slot's base or one of its layers), and each entry is a component of its own, so a renderer
+ * may call hooks. The entry remounts when the bound kind changes.
  */
 export type ChatViewSlotRenderers = Partial<{
   [TKind in ChatViewEntityKind]: (props: ChatViewSlotRendererProps<TKind>) => ReactNode;

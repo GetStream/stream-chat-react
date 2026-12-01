@@ -292,15 +292,17 @@ describe('ChatView built-in workspace layout empty state', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('treats a slot whose renderer returns false as empty', async () => {
+  it('leaves a slot whose renderer returns false empty, without the placeholder', async () => {
+    // The renderer runs inside the slot, so the layout counts the binding whatever it returns.
     const { container } = await renderWorkspace({
       bindChannel: true,
       slotRenderers: { channel: () => false },
     });
 
+    expect(container.querySelector('[data-slot="slot1"]')).toBeEmptyDOMElement();
     expect(
       container.querySelector('.str-chat__chat-view__empty-placeholder'),
-    ).toHaveTextContent('No chat selected');
+    ).not.toBeInTheDocument();
   });
 
   it('renders SlotFallback for a slot whose renderer returns false', async () => {

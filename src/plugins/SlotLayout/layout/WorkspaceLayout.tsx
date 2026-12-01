@@ -4,9 +4,11 @@ import { Slot } from './Slot';
 import { ChatViewEmptyPlaceholder } from '../ChatViewEmptyPlaceholder';
 import { useLayoutViewState } from '../hooks/useLayoutViewState';
 import { getChatViewEntityBinding } from '../slotBinding';
-import { hasSlotContent, resolveSlotBaseContent, useSlotRegistry } from '../slotRegistry';
+import { hasSlotContent, hasSlotRenderer, useSlotRegistry } from '../slotRegistry';
 
 import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { ChatViewLayoutViewState } from '../layoutController/layoutControllerTypes';
+import type { SlotKindRegistry } from '../slotRegistry';
 
 export type WorkspaceLayoutSlot = {
   /** Added to the slot's `<section>`, e.g. to size its column. */
@@ -33,10 +35,15 @@ export type WorkspaceLayoutProps = {
   navRail?: ReactNode;
   /**
    * Rendered between each two neighbouring slots, e.g. a resize handle. It is called for every
-   * pair, whether or not either slot shows anything, and not while the placeholder replaces the
-   * slots.
+   * pair, and not while the placeholder replaces the slots. `occupancy` says whether each of the
+   * two takes up room: it shows anything (as `slots` describes) and is not hidden. Use it e.g. to
+   * hide a resize handle next to an empty slot.
    */
-  renderBetweenSlots?: (previousSlot: string, nextSlot: string) => ReactNode;
+  renderBetweenSlots?: (
+    previousSlot: string,
+    nextSlot: string,
+    occupancy: WorkspaceSlotOccupancy,
+  ) => ReactNode;
   /**
    * Rendered as given between the nav rail and the slots, e.g. a channel list. It stays while the
    * placeholder replaces the slots.
@@ -44,12 +51,44 @@ export type WorkspaceLayoutProps = {
   sidebar?: ReactNode;
   /**
    * The slots to render. {@link ChatViewEmptyPlaceholder} replaces them while none of them shows
-   * anything: no slot has `content`, a binding whose renderer renders something, a `fallback` or a
-   * layer (a layer counts whatever it renders). Hidden slots count too. `null`, `undefined` and
-   * booleans count as nothing.
+   * anything. A slot shows something while it has `content` (`null`, `undefined` and booleans count
+   * as nothing), a binding of a kind with a registered renderer, a `fallback` or a layer. A binding
+   * counts whatever its renderer returns, because the renderer runs inside the slot. Hidden slots
+   * count too, so the placeholder never unmounts what a hidden slot holds.
    */
   slots: WorkspaceLayoutSlot[];
 };
+
+export type WorkspaceSlotOccupancy = {
+  isNextSlotOccupied: boolean;
+  isPreviousSlotOccupied: boolean;
+};
+
+type SlotLayoutState = Pick<
+  ChatViewLayoutViewState,
+  'hiddenSlots' | 'slotBindings' | 'slotLayers'
+>;
+
+/** Whether a slot shows anything, as {@link WorkspaceLayoutProps.slots} describes. */
+const isWorkspaceSlotShowingAnything = (
+  { content, fallback, slot }: WorkspaceLayoutSlot,
+  { slotBindings, slotLayers }: SlotLayoutState,
+  registry: SlotKindRegistry,
+) =>
+  hasSlotContent(content) ||
+  (content == null &&
+    hasSlotRenderer(getChatViewEntityBinding(slotBindings[slot]), registry)) ||
+  hasSlotContent(fallback) ||
+  !!slotLayers?.[slot]?.length;
+
+/** Whether a slot shows anything and is not hidden, i.e. takes up room in the layout. */
+const isWorkspaceSlotOccupied = (
+  slot: WorkspaceLayoutSlot,
+  layoutState: SlotLayoutState,
+  registry: SlotKindRegistry,
+) =>
+  !layoutState.hiddenSlots?.[slot.slot] &&
+  isWorkspaceSlotShowingAnything(slot, layoutState, registry);
 
 /**
  * Lays out a nav rail, a sidebar and a row of slots, each showing what is bound to it with its
@@ -61,28 +100,12 @@ export const WorkspaceLayout = forwardRef<HTMLDivElement, WorkspaceLayoutProps>(
     { className, navRail, renderBetweenSlots, sidebar, slots },
     ref,
   ) {
-    const { slotBindings, slotLayers } = useLayoutViewState();
+    const layoutState = useLayoutViewState();
     const registry = useSlotRegistry();
 
-    // Each slot resolves once, to what it shows, so the empty check and the slots agree and each
-    // renderer runs once. `false`, not `null`, keeps `Slot` from resolving the binding again.
-    const resolvedSlots = slots.map(({ content, fallback, slot, ...sectionProps }) => ({
-      ...sectionProps,
-      shown:
-        [
-          resolveSlotBaseContent(
-            content,
-            getChatViewEntityBinding(slotBindings[slot]),
-            slot,
-            registry,
-          ),
-          fallback,
-        ].find(hasSlotContent) ?? false,
-      slot,
-    }));
-    const isSlotShowingAnything = ({ shown, slot }: (typeof resolvedSlots)[number]) =>
-      shown !== false || !!slotLayers?.[slot]?.length;
-    const isEmpty = !resolvedSlots.some(isSlotShowingAnything);
+    const isEmpty = !slots.some((slot) =>
+      isWorkspaceSlotShowingAnything(slot, layoutState, registry),
+    );
 
     return (
       <div className={clsx('str-chat__chat-view__workspace-layout', className)} ref={ref}>
@@ -98,11 +121,25 @@ export const WorkspaceLayout = forwardRef<HTMLDivElement, WorkspaceLayoutProps>(
           {isEmpty ? (
             <ChatViewEmptyPlaceholder />
           ) : (
-            resolvedSlots.flatMap(
-              ({ className, elementRef, shown, slot, style }, index) => [
-                index > 0 && renderBetweenSlots ? (
-                  <Fragment key={`between:${resolvedSlots[index - 1].slot}:${slot}`}>
-                    {renderBetweenSlots(resolvedSlots[index - 1].slot, slot)}
+            slots.flatMap((workspaceSlot, index) => {
+              const { className, content, elementRef, fallback, slot, style } =
+                workspaceSlot;
+              const previous = slots[index - 1];
+              return [
+                previous && renderBetweenSlots ? (
+                  <Fragment key={`between:${previous.slot}:${slot}`}>
+                    {renderBetweenSlots(previous.slot, slot, {
+                      isNextSlotOccupied: isWorkspaceSlotOccupied(
+                        workspaceSlot,
+                        layoutState,
+                        registry,
+                      ),
+                      isPreviousSlotOccupied: isWorkspaceSlotOccupied(
+                        previous,
+                        layoutState,
+                        registry,
+                      ),
+                    })}
                   </Fragment>
                 ) : null,
                 <Slot
@@ -110,15 +147,16 @@ export const WorkspaceLayout = forwardRef<HTMLDivElement, WorkspaceLayoutProps>(
                     'str-chat__chat-view__workspace-layout-slot',
                     className,
                   )}
+                  fallback={fallback}
                   key={`slot:${slot}`}
                   ref={elementRef}
                   slot={slot}
                   style={style}
                 >
-                  {shown}
+                  {content}
                 </Slot>,
-              ],
-            )
+              ];
+            })
           )}
         </div>
       </div>

@@ -110,15 +110,13 @@ export const renderSlotFromRegistry = (
 };
 
 /**
- * What a slot shows below its layers: `content` when given (`null` and `undefined` count as not
- * given), otherwise what the registry renders for the slot's bound `entity`.
+ * Whether the registry has a renderer for the entity's kind, i.e. whether a slot bound to it counts
+ * as showing something. What the renderer returns is not checked: it runs inside the slot.
  */
-export const resolveSlotBaseContent = (
-  content: ReactNode,
+export const hasSlotRenderer = (
   entity: ChatViewEntityBinding | undefined,
-  slot: string,
   registry: SlotKindRegistry,
-): ReactNode => content ?? renderSlotFromRegistry(entity, slot, registry);
+) => !!entity && !!registry[entity.kind]?.Component;
 
 /** Whether `kind` is registered as persistent (see {@link SlotKindDefinition.persistent}). */
 export const isPersistentSlotKind = (

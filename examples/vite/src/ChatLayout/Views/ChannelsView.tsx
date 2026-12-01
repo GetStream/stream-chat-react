@@ -87,7 +87,9 @@ export const ChannelsView = ({
         ref={channelsLayoutRef}
         // The handle belongs to the secondary slot, whatever it holds: a reply thread, a 2nd
         // channel or a layer over them.
-        renderBetweenSlots={() => <ThreadResizeHandle isOpen={isSecondaryOpen} />}
+        renderBetweenSlots={(previousSlot, nextSlot, { isNextSlotOccupied }) => (
+          <ThreadResizeHandle isOpen={isNextSlotOccupied} />
+        )}
         sidebar={
           <ChatSidebar
             iconOnly={iconOnly}

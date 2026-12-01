@@ -1,5 +1,5 @@
 import React, { createRef } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import { ChatProvider, TranslationProvider } from '../../../context';
@@ -16,6 +16,12 @@ import type { ReactNode } from 'react';
 import type { StreamChat } from 'stream-chat';
 
 const PLACEHOLDER_SELECTOR = '.str-chat__chat-view__empty-placeholder';
+
+// A renderer that calls a hook, as an app's `slotRenderers` may.
+const HookedChannelRenderer = ({ source }: { source: { id?: string } }) => {
+  const id = React.useMemo(() => source.id, [source]);
+  return <div data-testid={`bound-${id}`} />;
+};
 
 describe('WorkspaceLayout rendered by the app', () => {
   let client: StreamChat;
@@ -128,7 +134,7 @@ describe('WorkspaceLayout rendered by the app', () => {
     expect(screen.getByTestId('bound-layered')).toBeInTheDocument();
   });
 
-  it('shows the placeholder while every bound renderer renders nothing', () => {
+  it('counts a binding whatever its renderer returns, leaving the slot empty', () => {
     bindChannel('slot1');
 
     const { container } = renderInChatView(
@@ -136,7 +142,34 @@ describe('WorkspaceLayout rendered by the app', () => {
       { channel: () => null },
     );
 
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="slot1"]')).toBeEmptyDOMElement();
+  });
+
+  it('shows the placeholder while every binding is of a kind with no renderer', () => {
+    bindChannel('slot1');
+
+    const { container } = renderInChatView(
+      <WorkspaceLayout slots={[{ slot: 'slot1' }, { slot: 'slot2' }]} />,
+      {},
+    );
+
     expect(container.querySelector(PLACEHOLDER_SELECTOR)).toBeInTheDocument();
+  });
+
+  it('keeps renderers that call hooks working while another slot opens and closes', () => {
+    bindChannel('slot1');
+    renderInChatView(<WorkspaceLayout slots={[{ slot: 'slot1' }, { slot: 'slot2' }]} />, {
+      channel: HookedChannelRenderer,
+    });
+    const first = screen.getByTestId('bound-slot1');
+
+    act(() => bindChannel('slot2'));
+    expect(screen.getByTestId('bound-slot2')).toBeInTheDocument();
+
+    act(() => layoutController.release('slot2'));
+    expect(screen.queryByTestId('bound-slot2')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bound-slot1')).toBe(first);
   });
 
   it('runs the renderer of a slot that renders nothing as often as one that renders', () => {
@@ -318,9 +351,28 @@ describe('WorkspaceLayout rendered by the app', () => {
         'slot3',
       ]);
       expect(renderBetweenSlots.mock.calls).toEqual([
-        ['slot1', 'slot2'],
-        ['slot2', 'slot3'],
+        ['slot1', 'slot2', { isNextSlotOccupied: false, isPreviousSlotOccupied: true }],
+        ['slot2', 'slot3', { isNextSlotOccupied: false, isPreviousSlotOccupied: false }],
       ]);
+    });
+
+    it('tells `renderBetweenSlots` that a hidden slot is not occupied', () => {
+      bindChannel('slot1');
+      bindChannel('slot2');
+      layoutController.hide('slot2');
+      const renderBetweenSlots = vi.fn(() => null);
+
+      renderInChatView(
+        <WorkspaceLayout
+          renderBetweenSlots={renderBetweenSlots}
+          slots={[{ slot: 'slot1' }, { slot: 'slot2' }]}
+        />,
+      );
+
+      expect(renderBetweenSlots).toHaveBeenLastCalledWith('slot1', 'slot2', {
+        isNextSlotOccupied: false,
+        isPreviousSlotOccupied: true,
+      });
     });
 
     it('renders nothing between slots while the placeholder replaces them', () => {

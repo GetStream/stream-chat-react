@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { Channel as StreamChannel } from 'stream-chat';
 import { useChatViewNavigation, useSlotChannel } from 'stream-chat-react/slot-layout';
 import {
@@ -23,6 +23,14 @@ const ChannelMemberDetailContent = ({
   userId: string;
 }) => {
   const member = useChannelMember(channel, userId);
+  const isMemberMissing = member === null;
+
+  // The profile is resolved against the main channel, so switching to a channel the user is not a
+  // member of leaves nothing to show: close the panel rather than leave it blank.
+  useEffect(() => {
+    if (isMemberMissing) onClose();
+  }, [isMemberMissing, onClose]);
+
   if (!member) return null;
 
   // `ChannelMemberDetail` is built for the ChannelDetail navigator: its member actions read the
@@ -52,6 +60,12 @@ export const ChannelMemberDetailPanel = ({
   const channel = useSlotChannel({ slot: MAIN_CHANNEL_SLOT });
   const hasContentBeneath = useHasContentBeneath(slot);
   const closePanel = useCallback(() => close(slot), [close, slot]);
+  const hasChannel = !!channel;
+
+  // Without a main channel there is no member to resolve.
+  useEffect(() => {
+    if (!hasChannel) closePanel();
+  }, [closePanel, hasChannel]);
 
   return (
     <SecondarySlotSurface>

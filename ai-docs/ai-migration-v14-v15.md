@@ -801,9 +801,9 @@ const ChannelsView = () => {
 };
 ```
 
-- **Each slot is a `<Slot>`.** Without `content` it renders its binding through `slotRenderers`, with its layers over it. `fallback` shows while it renders nothing.
-- **The placeholder** (`ChatViewEmptyPlaceholder`) replaces the slots while none of them shows anything: no `content`, no binding that renders something, no `fallback` and no layer. `navRail` and `sidebar` stay.
-- **Your columns.** `sidebar` renders as given between `navRail` and the slots. `renderBetweenSlots(previousSlot, nextSlot)` renders between each two neighbouring slots, for every pair, including a slot that shows nothing, so a resize handle should hide itself while the next slot is closed. Decide that from the slot's state (`useLayoutViewState()`: `slotBindings[slot]` or `slotLayers[slot]`), as [`examples/vite`](https://github.com/GetStream/stream-chat-react/tree/master/examples/vite) does. Each slot's `className`, `style` and `elementRef` go on its `section`, and `className` and `ref` on the layout's root.
+- **Each slot is a `<Slot>`.** Without `content` it renders its binding through `slotRenderers`, with its layers over it. `fallback` shows while it renders nothing. Each renderer runs in a component of its own (one per slot entry: the base and each layer), so it may call hooks.
+- **The placeholder** (`ChatViewEmptyPlaceholder`) replaces the slots while none of them shows anything: no `content`, no binding of a kind with a renderer, no `fallback` and no layer. A binding counts whatever its renderer returns. Hidden slots count too, so the placeholder never unmounts a hidden list. `navRail` and `sidebar` stay.
+- **Your columns.** `sidebar` renders as given between `navRail` and the slots. `renderBetweenSlots(previousSlot, nextSlot, { isPreviousSlotOccupied, isNextSlotOccupied })` renders between each two neighbouring slots, for every pair, including a slot that shows nothing. The third argument says whether each neighbour shows anything and is not hidden, so a resize handle can hide itself next to a closed slot. Each slot's `className`, `style` and `elementRef` go on its `section`, and `className` and `ref` on the layout's root.
 - **Breakpoints stay in your CSS.** The SDK hides a slot that renders nothing: `.str-chat__chat-view__slot:not(:has(> :not(:empty)))`. Use that selector to tell which columns are open, not `:empty`: content that is an element whose component renders nothing leaves the slot an empty wrapper, so the slot is hidden but not `:empty`.
 
 #### Where an opened entity lands

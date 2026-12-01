@@ -75,7 +75,12 @@ const StatefulBase = () => {
   );
 };
 
-const renderSlot = (slotElement: ReactNode = <Slot slot='secondary' />) => {
+const renderSlot = (
+  slotElement: ReactNode = <Slot slot='secondary' />,
+  slotRenderers: React.ComponentProps<typeof ChatView>['slotRenderers'] = {
+    channel: () => <StatefulBase />,
+  },
+) => {
   let controller: LayoutController | undefined;
   const CaptureController = () => {
     controller = useChatViewContext().layoutController;
@@ -87,7 +92,7 @@ const renderSlot = (slotElement: ReactNode = <Slot slot='secondary' />) => {
       <TranslationProvider
         value={{ t: mockT, userLanguage: 'en' } as TranslationContextValue}
       >
-        <ChatView layouts={layouts} slotRenderers={{ channel: () => <StatefulBase /> }}>
+        <ChatView layouts={layouts} slotRenderers={slotRenderers}>
           <CaptureController />
           {slotElement}
         </ChatView>
@@ -97,6 +102,16 @@ const renderSlot = (slotElement: ReactNode = <Slot slot='secondary' />) => {
 
   if (!controller) throw new Error('layout controller not captured');
   return controller;
+};
+
+// Renderers that call hooks, as an app's `slotRenderers` may.
+const HookedChannelRenderer = ({ source }: { source: StreamChannel }) => {
+  const cid = React.useMemo(() => source.cid, [source]);
+  return <StatefulBase key={cid} />;
+};
+const HookedProfileRenderer = ({ source }: { source: { userId: string } }) => {
+  const [userId] = useState(source.userId);
+  return <div data-user-id={userId} />;
 };
 
 describe('Slot', () => {
@@ -185,6 +200,39 @@ describe('Slot', () => {
 
     act(() => controller.release('secondary'));
     expect(section).toBeEmptyDOMElement();
+  });
+
+  it('runs each renderer in its own entry, so renderers may call hooks', () => {
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: HookedChannelRenderer,
+      userProfile: HookedProfileRenderer,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+    expect(document.querySelector('[data-user-id="first"]')).toBeVisible();
+    act(() => controller.popLayer('secondary'));
+
+    expect(screen.getByTestId('base')).toBeVisible();
+    expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows `fallback` while its base renders nothing', () => {
+    const controller = renderSlot(
+      <Slot fallback={<div data-testid='fallback' />} slot='secondary' />,
+      {
+        channel: ({ source }) =>
+          source.cid === 'messaging:empty' ? null : <StatefulBase />,
+      },
+    );
+    expect(screen.getByTestId('fallback')).toBeInTheDocument();
+
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+    expect(screen.queryByTestId('fallback')).not.toBeInTheDocument();
+    expect(screen.getByTestId('base')).toBeInTheDocument();
+
+    act(() => controller.bind('secondary', channelBinding('messaging:empty')));
+    expect(screen.getByTestId('fallback')).toBeInTheDocument();
   });
 
   it('keeps a layer whose binding key is `base` apart from the base', () => {
