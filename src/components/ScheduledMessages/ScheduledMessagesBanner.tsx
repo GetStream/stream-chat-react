@@ -16,6 +16,7 @@ import { useStateStore } from '../../store';
 import { useAriaLiveAnnouncer } from '../Accessibility';
 import { useChannelCapabilities } from '../Channel/hooks/useChannelCapabilities';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
+import { useSuggestionsOpen } from '../TextareaComposer/hooks/useSuggestionsOpen';
 import { SCHEDULE_MESSAGE_CAPABILITY } from './constants';
 import {
   useChannelScheduledMessages,
@@ -40,10 +41,11 @@ const selectIsEditing = ({
 });
 
 /**
- * Above the composer: when the only scheduled message in the channel (or thread) is sent, how many
- * are scheduled, or how many failed. "View all" opens the `ScheduledMessageListDialog` slot. Hidden
- * while the composer edits a sent message or a failed scheduled one; its changes are announced to
- * screen readers.
+ * Attached to the top of the composer input: when the only scheduled message in the channel (or
+ * thread) is sent, how many are scheduled, or how many failed. "View all" opens the
+ * `ScheduledMessageListDialog` slot. Hidden while the composer edits a sent message or a failed
+ * scheduled one, and while autocomplete suggestions are open; its changes are announced to screen
+ * readers.
  */
 export const ScheduledMessagesBanner = () => {
   const { t } = useTranslationContext();
@@ -65,13 +67,15 @@ export const ScheduledMessagesBanner = () => {
   const { pendingCount, reachedLimit } = useChannelScheduledMessageLimit(channel);
   const { isLoaded } = useStateStore(view.paginator.state, selectIsLoaded);
   const { isEditing } = useStateStore(messageComposer.state, selectIsEditing);
+  const suggestionsOpen = useSuggestionsOpen();
   const announce = useAriaLiveAnnouncer();
   const announcedLabelRef = useRef<string>(undefined);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const failedCount = scheduledMessages.filter(isFailedScheduledMessage).length;
-  const isVisible =
+  const hasBanner =
     !isEditing && (failedCount > 0 || (canSchedule && scheduledMessages.length > 0));
+  const isVisible = hasBanner && !suggestionsOpen;
   const [onlyScheduledMessage] = scheduledMessages.length === 1 ? scheduledMessages : [];
 
   const label = failedCount
@@ -104,7 +108,7 @@ export const ScheduledMessagesBanner = () => {
               defaultValue_one: '{{ count }} scheduled message',
               defaultValue_other: '{{ count }} scheduled messages',
             });
-  const announcedLabel = isVisible ? label : undefined;
+  const announcedLabel = hasBanner ? label : undefined;
 
   // a change, such as a message just scheduled or failed; not the banner the list loaded with
   useEffect(() => {

@@ -398,7 +398,7 @@ export type ComponentContextValue = {
   ScheduledMessageListDialog?: React.ComponentType<ScheduledMessageListDialogProps>;
   /** Above the composer while a scheduled message is edited or a failed one scheduled again. */
   ScheduledMessagePreview?: React.ComponentType<ScheduledMessagePreviewProps>;
-  /** Scheduled messages banner above the composer; `null` hides it. */
+  /** Scheduled messages banner attached to the top of the composer input; `null` hides it. */
   ScheduledMessagesBanner?: React.ComponentType | null;
   /** Schedule button next to the send button; `null` hides it. */
   ScheduleMessageButton?: React.ComponentType | null;

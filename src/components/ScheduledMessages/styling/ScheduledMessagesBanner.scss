@@ -1,50 +1,76 @@
 @use '../../../styling/utils';
 
 $banner-selector: '.str-chat__scheduled-messages-banner';
-$composer-with-banner-selector: '.str-chat__message-composer-container:has(> #{$banner-selector})';
+$composer-container-selector: '.str-chat__message-composer-container';
 
 .str-chat {
-  --str-chat__scheduled-messages-banner-height: 40px;
-  --str-chat__scheduled-messages-banner-clearance: calc(
-    var(--str-chat__scheduled-messages-banner-height) + 2 * var(--str-chat__spacing-md)
+  --str-chat__scheduled-messages-banner-background-color: var(
+    --str-chat__background-core-surface-subtle
   );
+  --str-chat__scheduled-messages-banner-input-overlap: var(--str-chat__spacing-md);
 
-  #{$composer-with-banner-selector} {
-    position: relative;
-
-    > #{$banner-selector} {
-      position: absolute;
-      inset-block-end: calc(100% + var(--str-chat__spacing-md));
-      inset-inline: var(--str-chat__spacing-md);
-      z-index: 1;
-      width: auto;
-    }
+  &.str-chat__theme-dark {
+    --str-chat__scheduled-messages-banner-background-color: var(
+      --str-chat__background-core-elevation-2
+    );
   }
 
-  .str-chat__message-list-main-panel:has(
-    ~ .str-chat__message-composer-container > #{$banner-selector}
+  #{$composer-container-selector} {
+    --str-chat__scheduled-messages-banner-inline-offset: calc(
+      #{utils.$message-composer-attachment-slot-width} + var(--str-chat__spacing-xs)
+    );
+  }
+
+  #{$composer-container-selector} > #{$banner-selector} {
+    width: calc(
+      min(100%, var(--str-chat__message-composer-max-width)) - var(
+          --str-chat__scheduled-messages-banner-inline-offset
+        )
+    );
+    margin-inline-start: var(--str-chat__scheduled-messages-banner-inline-offset);
+    margin-block-end: calc(
+      -1 *
+        (
+          var(--str-chat__spacing-md) +
+            var(--str-chat__scheduled-messages-banner-input-overlap)
+        )
+    );
+    transition:
+      width var(--str-chat__message-composer-command-transition-duration)
+        var(--str-chat__message-composer-command-ease),
+      margin var(--str-chat__message-composer-command-transition-duration)
+        var(--str-chat__message-composer-command-ease);
+  }
+
+  #{$composer-container-selector}:has(> .str-chat__message-composer--command-active),
+  #{$composer-container-selector}:has(
+    > .str-chat__message-composer > .str-chat__audio_recorder
   ) {
-    .str-chat__jump-to-latest-message,
-    .str-chat__new-message-notification {
-      inset-block-end: var(--str-chat__scheduled-messages-banner-clearance);
-    }
+    --str-chat__scheduled-messages-banner-inline-offset: 0px;
+  }
 
-    .str-chat__message-list .str-chat__ul {
-      padding-block-end: var(--str-chat__scheduled-messages-banner-clearance);
+  #{$composer-container-selector}:has(> #{$banner-selector})
+    > .str-chat__message-composer {
+    .str-chat__message-composer-compose-area,
+    > .str-chat__audio_recorder {
+      background-color: var(--composer-bg, var(--str-chat__background-core-elevation-1));
     }
   }
 
-  .str-chat__scheduled-messages-banner {
+  #{$banner-selector} {
     display: flex;
     align-items: center;
-    gap: var(--str-chat__spacing-sm);
+    gap: var(--str-chat__spacing-xs);
     width: 100%;
-    min-height: var(--str-chat__scheduled-messages-banner-height);
     box-sizing: border-box;
-    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md);
-    border-radius: var(--str-chat__radius-max);
-    background-color: var(--str-chat__background-core-elevation-2);
-    box-shadow: var(--str-chat__box-shadow-3);
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md)
+      calc(
+        var(--str-chat__spacing-xs) +
+          var(--str-chat__scheduled-messages-banner-input-overlap)
+      );
+    border-start-start-radius: var(--str-chat__radius-2xl);
+    border-start-end-radius: var(--str-chat__radius-2xl);
+    background-color: var(--str-chat__scheduled-messages-banner-background-color);
     color: var(--str-chat__text-primary);
     font: var(--str-chat__font-metadata-emphasis);
 
@@ -76,6 +102,12 @@ $composer-with-banner-selector: '.str-chat__message-composer-container:has(> #{$
       &:focus-visible {
         @include utils.focusable;
       }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #{$composer-container-selector} > #{$banner-selector} {
+      transition: none;
     }
   }
 }

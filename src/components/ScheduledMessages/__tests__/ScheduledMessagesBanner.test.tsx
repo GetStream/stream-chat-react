@@ -10,9 +10,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { StateStore } from '@stream-io/state-store';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { formatMessage, ScheduledMessageEventType, Thread } from 'stream-chat';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type {
+  ScheduledMessageResponse,
+  Channel as StreamChannel,
+  TextComposerSuggestions,
+} from 'stream-chat';
 
 import type { ScheduledMessageListDialogProps } from '../ScheduledMessageListDialog';
 
@@ -144,6 +149,35 @@ const queryBanner = () => screen.queryByTestId('scheduled-messages-banner');
 
 const ON_JANUARY_15 = convertDateToTimestamp(new Date(2030, 0, 15, 9, 0));
 
+const openMentionSuggestions = (channel: StreamChannel) => {
+  const searchSource = fromPartial<TextComposerSuggestions['searchSource']>({
+    activate: vi.fn(),
+    resetStateAndActivate: vi.fn(),
+    search: vi.fn(),
+    state: new StateStore({
+      hasNext: false,
+      isLoading: false,
+      items: [
+        {
+          id: 'bob',
+          mentionType: 'user',
+          name: 'Bob',
+          tokenizedDisplayName: { parts: ['Bob'], token: '' },
+        },
+      ],
+    }),
+    type: 'mentions',
+  });
+  act(() =>
+    channel.messageComposer.textComposer.state.partialNext({
+      suggestions: { query: '', searchSource, trigger: '@' },
+    }),
+  );
+};
+
+const closeSuggestions = (channel: StreamChannel) =>
+  act(() => channel.messageComposer.textComposer.closeSuggestions());
+
 describe('ScheduledMessagesBanner', () => {
   afterEach(() => {
     cleanup();
@@ -216,6 +250,53 @@ describe('ScheduledMessagesBanner', () => {
     await act(() => channel.messageComposer.editScheduledMessage(failedMessage));
 
     expect(queryBanner()).not.toBeInTheDocument();
+  });
+
+  describe('with autocomplete suggestions', () => {
+    const { scrollIntoView } = Element.prototype;
+
+    beforeAll(() => {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: vi.fn(),
+      });
+    });
+
+    afterAll(() => {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: scrollIntoView,
+      });
+    });
+
+    it('is hidden while autocomplete suggestions are open', async () => {
+      const { channel } = await renderComposer({
+        scheduledMessages: [generateScheduledMessage({ cid })],
+      });
+
+      openMentionSuggestions(channel);
+
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      expect(queryBanner()).not.toBeInTheDocument();
+
+      closeSuggestions(channel);
+
+      expect(queryBanner()).toBeInTheDocument();
+    });
+
+    it('does not announce the banner again once suggestions close', async () => {
+      const announce = vi.fn(() => () => undefined);
+      const { channel } = await renderComposer({
+        announce,
+        scheduledMessages: [generateScheduledMessage({ cid })],
+      });
+
+      openMentionSuggestions(channel);
+      closeSuggestions(channel);
+
+      expect(queryBanner()).toBeInTheDocument();
+      expect(announce).not.toHaveBeenCalled();
+    });
   });
 
   it('announces a change, but not the banner the channel opens with', async () => {
