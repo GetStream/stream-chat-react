@@ -1,3 +1,8 @@
+$message-composer-attachment-slot-width: var(
+  --str-chat__message-composer-attachment-slot-width,
+  calc(var(--str-chat__button-visual-height-lg) + 2 * var(--str-chat__spacing-xxs))
+);
+
 @mixin button-reset {
   background: none;
   border: none;
