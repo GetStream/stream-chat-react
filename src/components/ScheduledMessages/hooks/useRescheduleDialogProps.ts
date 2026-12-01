@@ -1,5 +1,5 @@
 import { nsToDate } from 'stream-chat';
-import type { Channel, LocalMessage, ScheduledMessageResponse } from 'stream-chat';
+import type { Channel, LocalMessage, LocalScheduledMessage } from 'stream-chat';
 
 import { useChatContext, useTranslationContext } from '../../../context';
 import type { ScheduleTimeDialogProps } from '../ScheduleTimeDialog';
@@ -11,12 +11,12 @@ import {
 
 export type UseRescheduleDialogPropsParams = {
   previewMessage: LocalMessage;
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
 };
 
 const scheduleFailedMessageAgain = async (
   channel: Channel,
-  failedMessage: ScheduledMessageResponse,
+  failedMessage: LocalScheduledMessage,
   scheduledAt: Date,
 ) => {
   await channel.messageOperations.scheduleMessage({

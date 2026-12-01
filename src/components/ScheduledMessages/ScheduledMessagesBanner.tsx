@@ -2,9 +2,9 @@ import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { nsToDate, Thread } from 'stream-chat';
 import type {
+  LocalScheduledMessage,
   MessageComposerState,
   PaginatorState,
-  ScheduledMessageResponse,
 } from 'stream-chat';
 
 import {
@@ -27,7 +27,7 @@ import { ScheduledMessageListDialog as DefaultScheduledMessageListDialog } from 
 import { useChannelScheduledMessageLimit } from './hooks/useChannelScheduledMessageLimit';
 import { isFailedScheduledMessage } from './utils';
 
-const selectIsLoaded = ({ items }: PaginatorState<ScheduledMessageResponse>) => ({
+const selectIsLoaded = ({ items }: PaginatorState<LocalScheduledMessage>) => ({
   isLoaded: items !== undefined,
 });
 
@@ -130,7 +130,7 @@ export const ScheduledMessagesBanner = () => {
   if (!isVisible && !isDialogOpen) return null;
 
   const closeDialog = () => setIsDialogOpen(false);
-  const editScheduledMessage = (scheduledMessage: ScheduledMessageResponse) => {
+  const editScheduledMessage = (scheduledMessage: LocalScheduledMessage) => {
     closeDialog();
     if (isThreadComposer) {
       void messageComposer.editScheduledMessage(scheduledMessage);

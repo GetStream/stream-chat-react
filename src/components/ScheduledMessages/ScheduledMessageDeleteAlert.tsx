@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 import { useTranslationContext } from '../../context';
 import { Button } from '../Button';
@@ -8,7 +8,7 @@ import { Alert } from '../Dialog';
 export type ScheduledMessageDeleteAlertProps = {
   onCancel: () => void;
   onDelete: () => void;
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
   channelName?: string;
 };
 

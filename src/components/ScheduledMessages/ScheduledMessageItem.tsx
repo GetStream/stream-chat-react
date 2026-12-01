@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { nsToDate, SCHEDULED_MESSAGE_STATUS } from 'stream-chat';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 import {
   useChatContext,
@@ -66,9 +66,9 @@ const isClickOnRowItself = ({ currentTarget, target }: MouseEvent<HTMLElement>) 
   !target.closest(ROW_INTERACTIVE_ELEMENT_SELECTOR);
 
 export type ScheduledMessageItemProps = {
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
   /** Opens the message in the composer; without it the list offers no edit action. */
-  openInComposer?: (scheduledMessage: ScheduledMessageResponse) => void;
+  openInComposer?: (scheduledMessage: LocalScheduledMessage) => void;
   /**
    * The message's actions, in render order. Defaults to `defaultScheduledMessageActionSet`;
    * filter, reorder or extend it. Filtered by `useBaseScheduledMessageActionSetFilter`.

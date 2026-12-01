@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toScheduledMessagePreview } from 'stream-chat';
-import type {
-  LocalMessage,
-  Poll,
-  PollState,
-  ScheduledMessageResponse,
-} from 'stream-chat';
+import type { LocalMessage, LocalScheduledMessage, Poll, PollState } from 'stream-chat';
 
 import { useChatContext } from '../../../context';
 import { useStateStore } from '../../../store';
@@ -21,7 +16,7 @@ const selectPollPreview = ({ created_by, name, vote_count }: PollState) => ({
  * is taken from `client.polls`, loaded once when it is not there yet.
  */
 export const useScheduledMessagePreview = (
-  scheduledMessage: ScheduledMessageResponse,
+  scheduledMessage: LocalScheduledMessage,
 ): LocalMessage => {
   const { client } = useChatContext();
   const pollId = scheduledMessage.message.poll_id;

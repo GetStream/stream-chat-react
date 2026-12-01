@@ -8,6 +8,7 @@ import {
 } from 'stream-chat';
 import type {
   Channel,
+  LocalScheduledMessage,
   MessageComposer,
   MessageRequest,
   ScheduledMessageResponse,
@@ -87,7 +88,7 @@ export const toRescheduledMessageRequest = ({
 }: ScheduledMessageResponse): MessageRequest =>
   pickFields(message, RESCHEDULED_MESSAGE_FIELDS);
 
-export const isFailedScheduledMessage = ({ status }: ScheduledMessageResponse) =>
+export const isFailedScheduledMessage = ({ status }: LocalScheduledMessage) =>
   status === SCHEDULED_MESSAGE_STATUS.Failed;
 
 export const toDateInputValue = (date: Date) =>

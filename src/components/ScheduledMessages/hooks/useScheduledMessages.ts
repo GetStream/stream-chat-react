@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import type {
-  ScheduledMessageResponse,
+  LocalScheduledMessage,
   ScheduledMessagesView,
   ScheduledMessagesViewState,
 } from 'stream-chat';
 
 import { useStateStore } from '../../../store';
 
-const NO_SCHEDULED_MESSAGES: ScheduledMessageResponse[] = [];
+const NO_SCHEDULED_MESSAGES: LocalScheduledMessage[] = [];
 
 const selectItems = ({ items }: ScheduledMessagesViewState) => ({ items });
 

@@ -3,7 +3,7 @@ import { formatMessage } from 'stream-chat';
 import type {
   Channel,
   LocalMessage,
-  ScheduledMessageResponse,
+  LocalScheduledMessage,
   StreamChat,
 } from 'stream-chat';
 
@@ -28,7 +28,7 @@ export const useOpenScheduledMessageInComposer = (channel: Channel) => {
   const { openThread } = useWorkspaceNavigation();
 
   const openInComposer = useCallback(
-    async (scheduledMessage: ScheduledMessageResponse) => {
+    async (scheduledMessage: LocalScheduledMessage) => {
       const { parent_id: parentId } = scheduledMessage.message;
       if (!parentId) {
         await channel.messageComposer.editScheduledMessage(scheduledMessage);

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type {
   ChannelDataState,
+  LocalScheduledMessage,
   PaginatorState,
-  ScheduledMessageResponse,
   ScheduledMessagesView,
 } from 'stream-chat';
 
@@ -44,12 +44,12 @@ export type ScheduledMessageListProps = Pick<
    */
   scheduledMessages: ScheduledMessagesView;
   /** Lists only the messages it accepts, e.g. the search from `useScheduledMessagesSearch`. */
-  filter?: (scheduledMessage: ScheduledMessageResponse) => boolean;
+  filter?: (scheduledMessage: LocalScheduledMessage) => boolean;
   /** Messages are scheduled, but none match the search. */
   EmptySearchResultsIndicator?: ComponentType;
 };
 
-const selectLoadState = (state: PaginatorState<ScheduledMessageResponse>) => ({
+const selectLoadState = (state: PaginatorState<LocalScheduledMessage>) => ({
   firstPageLoadError: getFirstPageLoadError(state),
   hasMoreTail: state.hasMoreTail,
   isFirstPageLoading: state.items === undefined && !state.lastQueryError,

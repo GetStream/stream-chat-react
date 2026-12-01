@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 import {
   useComponentContext,
@@ -30,7 +30,7 @@ export const ScheduledMessagesView = () => {
   const { filter, setSearchQuery } = useScheduledMessagesSearch();
 
   const editScheduledMessage = useCallback(
-    (scheduledMessage: ScheduledMessageResponse) => {
+    (scheduledMessage: LocalScheduledMessage) => {
       close();
       void openInComposer(scheduledMessage);
     },

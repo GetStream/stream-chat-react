@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 export const matchesScheduledMessageText = (
-  { message }: ScheduledMessageResponse,
+  { message }: LocalScheduledMessage,
   searchQuery: string,
 ) => {
   const query = searchQuery.trim().toLocaleLowerCase();
@@ -11,7 +11,7 @@ export const matchesScheduledMessageText = (
 
 /** Whether a scheduled message matches the search; `searchQuery` is the search field's value. */
 export type ScheduledMessageSearchFilter = (
-  scheduledMessage: ScheduledMessageResponse,
+  scheduledMessage: LocalScheduledMessage,
   searchQuery: string,
 ) => boolean;
 
@@ -32,7 +32,7 @@ export const useScheduledMessagesSearch = ({
 }: UseScheduledMessagesSearchParams = {}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const searchFilter = useCallback(
-    (scheduledMessage: ScheduledMessageResponse) => filter(scheduledMessage, searchQuery),
+    (scheduledMessage: LocalScheduledMessage) => filter(scheduledMessage, searchQuery),
     [filter, searchQuery],
   );
   return { filter: searchFilter, searchQuery, setSearchQuery };

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 import { useTranslationContext } from '../../context';
 import { QuotedMessagePreviewUI } from '../MessageComposer/QuotedMessagePreview';
@@ -8,7 +8,7 @@ import { isFailedScheduledMessage } from './utils';
 
 export type ScheduledMessagePreviewProps = {
   onCancel: () => void;
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
 };
 
 export const ScheduledMessagePreview = ({

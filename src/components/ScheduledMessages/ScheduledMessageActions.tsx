@@ -7,7 +7,7 @@ import React, {
   useMemo,
 } from 'react';
 import { SCHEDULED_MESSAGE_FAILURE_REASON, SCHEDULED_MESSAGE_STATUS } from 'stream-chat';
-import type { ScheduledMessageResponse } from 'stream-chat';
+import type { LocalScheduledMessage } from 'stream-chat';
 
 import {
   useChatContext,
@@ -59,9 +59,9 @@ export type ScheduledMessageActionsContextValue = {
     failure: ScheduledMessageActionNotification,
     success?: ScheduledMessageActionNotification,
   ) => Promise<void>;
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
   /** Opens the message in the composer; without it no edit action is offered. */
-  openInComposer?: (scheduledMessage: ScheduledMessageResponse) => void;
+  openInComposer?: (scheduledMessage: LocalScheduledMessage) => void;
 };
 
 const ScheduledMessageActionsContext = createContext<
@@ -89,7 +89,7 @@ export const useScheduledMessageActionsContext = () => {
 
 /** What an action's `isVisible` rule is checked against. */
 export type ScheduledMessageActionVisibilityFilterParams = {
-  scheduledMessage: ScheduledMessageResponse;
+  scheduledMessage: LocalScheduledMessage;
 };
 
 type BaseScheduledMessageActionSetItem = {
@@ -138,7 +138,7 @@ export type ScheduledMessageActionSetItem =
 const getAllowedDefaultActionTypes = ({
   failure_reason,
   status,
-}: ScheduledMessageResponse): DefaultScheduledMessageActionType[] => {
+}: LocalScheduledMessage): DefaultScheduledMessageActionType[] => {
   if (status === SCHEDULED_MESSAGE_STATUS.Sending) return [];
   if (status !== SCHEDULED_MESSAGE_STATUS.Failed) {
     return ['edit', 'reschedule', 'sendNow', 'delete'];

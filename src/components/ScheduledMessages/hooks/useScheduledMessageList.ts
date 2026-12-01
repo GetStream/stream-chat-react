@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type {
+  LocalScheduledMessage,
   PaginatorState,
-  ScheduledMessageResponse,
   ScheduledMessagesView,
 } from 'stream-chat';
 
@@ -10,7 +10,7 @@ import { useScheduledMessages } from './useScheduledMessages';
 
 const createAwaitsFirstPageSelector =
   (view: ScheduledMessagesView) =>
-  ({ isLoading, lastQueryError }: PaginatorState<ScheduledMessageResponse>) => ({
+  ({ isLoading, lastQueryError }: PaginatorState<LocalScheduledMessage>) => ({
     awaitsFirstPage: !view.paginator.hasLoadedPage && !isLoading && !lastQueryError,
   });
 
