@@ -48,6 +48,7 @@ export const GroupAvatar = ({
 
     return (
       <Avatar
+        className={className}
         FallbackIcon={FallbackIcon}
         imageUrl={firstUser?.imageUrl}
         isOnline={isOnline}

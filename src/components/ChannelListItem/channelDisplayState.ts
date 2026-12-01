@@ -11,6 +11,8 @@ import type { GroupChannelDisplayInfo, GroupChannelDisplayInfoMember } from './u
 /** The channel state a channel's display name, image and group info are derived from. */
 export type ChannelDisplayState = {
   data: Channel['data'];
+  /** `channel.state.memberCount`: the channel's `member_count`, 0 until the server reports it. */
+  memberCount?: number;
   members: Record<string, ChannelMemberResponse>;
 };
 
@@ -23,8 +25,21 @@ export const channelDisplayStateSelector = (
   state: ChannelDataState & MembersState,
 ): ChannelDisplayState => ({
   data: state.data,
+  memberCount: state.memberCount,
   members: state.members,
 });
+
+/**
+ * How many members the channel has: its `member_count` when the server reported one, else the
+ * loaded members. `channel.state.members` holds only the loaded ones, so a group queried with a
+ * member limit would otherwise look like a DM.
+ */
+const getMemberCount = ({ memberCount, members }: ChannelDisplayState) =>
+  memberCount || Object.keys(members).length;
+
+/** Whether the channel has more than two members, counted by its `member_count` when known. */
+export const isGroupChannelState = (state: ChannelDisplayState) =>
+  getMemberCount(state) > 2;
 
 /**
  * 1. data.custom.name
@@ -57,21 +72,22 @@ export const deriveChannelDisplayName = (
 };
 
 /**
- * The name a channel avatar takes its initials from: data.custom.name, else in a DM (2 members)
- * the other member's user.name. Never an ID or a placeholder such as "Direct message", so without
+ * The name a channel avatar takes its initials from: data.custom.name, else in a DM (2 members by
+ * `member_count`) the other member's user.name. Never an ID or a placeholder such as "Direct message", so without
  * one the avatar shows its fallback icon.
  */
 export const deriveChannelAvatarName = (
-  { data, members }: ChannelDisplayState,
+  state: ChannelDisplayState,
   currentUserId: string | undefined,
 ): string | undefined => {
-  const name = data?.custom?.name;
+  const name = state.data?.custom?.name;
   if (name && typeof name === 'string') return name;
 
-  // A DM as `deriveChannelDisplayName` sees one: two members, one of them the current user.
-  const memberList = Object.values(members);
-  const otherMembers = memberList.filter((m) => m.user?.id !== currentUserId);
-  if (memberList.length !== 2 || otherMembers.length !== 1) return undefined;
+  // A DM: two members by `member_count` (or loaded, without one), one of them the current user.
+  const otherMembers = Object.values(state.members).filter(
+    (m) => m.user?.id !== currentUserId,
+  );
+  if (getMemberCount(state) !== 2 || otherMembers.length !== 1) return undefined;
   return otherMembers[0].user?.name || undefined;
 };
 

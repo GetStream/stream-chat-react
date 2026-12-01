@@ -276,6 +276,42 @@ describe('useChannelPreviewInfo', () => {
       expect(result.current.isGroupChannel).toBe(true);
     });
 
+    it('counts a group by its member_count when only two members are loaded', async () => {
+      // queryChannels with a member limit: a 10-member group arrives with two members loaded.
+      const { channel, client } = await getClientAndChannel({
+        channel: { member_count: 10 },
+        members: [
+          generateMember({ user: clientUser }),
+          generateMember({ user: generateUser({ name: 'Anne Smith' }) }),
+        ],
+      });
+
+      const { result } = renderHook(() => useChannelPreviewInfo({ channel }), {
+        wrapper: createWrapper(client),
+      });
+
+      // Not a DM, so the avatar shows the people icon rather than Anne's initials.
+      expect(result.current.isGroupChannel).toBe(true);
+      expect(result.current.avatarName).toBeUndefined();
+    });
+
+    it('treats a channel with member_count 2 as a DM', async () => {
+      const { channel, client } = await getClientAndChannel({
+        channel: { member_count: 2 },
+        members: [
+          generateMember({ user: clientUser }),
+          generateMember({ user: generateUser({ name: 'Anne Smith' }) }),
+        ],
+      });
+
+      const { result } = renderHook(() => useChannelPreviewInfo({ channel }), {
+        wrapper: createWrapper(client),
+      });
+
+      expect(result.current.isGroupChannel).toBe(false);
+      expect(result.current.avatarName).toBe('Anne Smith');
+    });
+
     it('uses overrideImage over channel display image', async () => {
       const { channel, client } = await getClientAndChannel({
         channel: { custom: { image: 'https://channel.jpg' } },

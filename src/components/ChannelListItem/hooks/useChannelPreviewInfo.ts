@@ -9,6 +9,7 @@ import {
   deriveChannelAvatarName,
   deriveChannelDisplayImage,
   deriveGroupChannelDisplayInfo,
+  isGroupChannelState,
 } from '../channelDisplayState';
 import type { GroupChannelDisplayInfo } from '../utils';
 import { useChannelDisplayName } from './useChannelDisplayName';
@@ -37,9 +38,10 @@ export type ChannelPreviewInfoParams = {
  * The channel avatar in the list row, the channel header and channel details is built from it, in
  * this order: `displayImage`; for a group, the `groupChannelDisplayInfo` members; the initials of
  * `avatarName`; the person icon for a DM, the people icon for a group (`isGroupChannel`).
- * - `avatarName`: `overrideTitle`, else the channel's `name`, else in a DM the other member's name.
- *   Never an ID or a placeholder title.
- * - `isGroupChannel`: whether the channel has more than two members.
+ * - `avatarName`: `overrideTitle`, else the channel's `name`, else in a DM (two members by
+ *   `member_count`) the other member's name. Never an ID or a placeholder title.
+ * - `isGroupChannel`: whether the channel has more than two members, by its `member_count` when the
+ *   server reported one, so a group queried with a member limit is not mistaken for a DM.
  */
 export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
   const { channel, overrideImage, overrideTitle } = props;
@@ -60,7 +62,7 @@ export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
       (displayState ? deriveChannelAvatarName(displayState, currentUserId) : undefined),
     [currentUserId, displayState, overrideTitle],
   );
-  const isGroupChannel = !!displayState && Object.keys(displayState.members).length > 2;
+  const isGroupChannel = !!displayState && isGroupChannelState(displayState);
 
   const displayImage = useMemo(
     () =>

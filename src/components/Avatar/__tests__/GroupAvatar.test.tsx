@@ -36,6 +36,13 @@ describe('GroupAvatar', () => {
     expect(getByTestId('custom-fallback')).toBeInTheDocument();
   });
 
+  it('passes className to the single Avatar', () => {
+    const { getByTestId } = render(
+      <GroupAvatar className='custom-class' displayMembers={[member1]} size='xl' />,
+    );
+    expect(getByTestId('avatar')).toHaveClass('str-chat__avatar', 'custom-class');
+  });
+
   it('keeps FallbackIcon off the group element', () => {
     // React warns about an unknown prop that reaches a DOM element.
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
