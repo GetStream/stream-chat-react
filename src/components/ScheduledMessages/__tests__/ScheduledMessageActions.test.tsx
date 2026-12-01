@@ -294,16 +294,12 @@ describe('ScheduledMessageActions', () => {
       expect(openInComposer).toHaveBeenCalledWith(scheduledMessage);
     });
 
-    it('reschedules it as a new message and deletes the failed one', async () => {
+    it('reschedules it through stream-chat', async () => {
       const { client, scheduledMessage } = await renderActions({
         scheduledMessage: failedMessage(),
       });
-      const { messageOperations } = getChannel(client);
-      const scheduleMessage = vi
-        .spyOn(messageOperations, 'scheduleMessage')
-        .mockResolvedValue(fromPartial({}));
-      const deleteScheduledMessage = vi
-        .spyOn(messageOperations, 'deleteScheduledMessage')
+      const rescheduleScheduledMessage = vi
+        .spyOn(getChannel(client).messageOperations, 'rescheduleScheduledMessage')
         .mockResolvedValue(scheduledMessage);
 
       await selectAction('reschedule');
@@ -314,16 +310,12 @@ describe('ScheduledMessageActions', () => {
       enterTime('14:30');
       await act(() => fireEvent.click(screen.getByRole('button', { name: 'Schedule' })));
 
-      expect(scheduleMessage).toHaveBeenCalledWith({
-        message: expect.objectContaining({ text: 'Launch moved to Monday' }),
-        options: { scheduled_at: new Date(2026, 9, 29, 14, 30) },
-      });
-      expect(scheduleMessage.mock.calls[0][0].message).not.toHaveProperty('id');
-      await waitFor(() =>
-        expect(deleteScheduledMessage).toHaveBeenCalledWith(scheduledMessage.id),
+      expect(rescheduleScheduledMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ id: scheduledMessage.id, status: 'failed' }),
+        new Date(2026, 9, 29, 14, 30),
       );
-      expect(scheduleMessage.mock.invocationCallOrder[0]).toBeLessThan(
-        deleteScheduledMessage.mock.invocationCallOrder[0],
+      await waitFor(() =>
+        expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
       );
     });
   });

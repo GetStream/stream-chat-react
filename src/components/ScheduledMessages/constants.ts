@@ -16,20 +16,3 @@ export const SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR =
   '[role="dialog"], [role="alertdialog"]';
 
 export const SCHEDULE_MESSAGE_CAPABILITY = 'schedule-message';
-
-export const RESCHEDULED_MESSAGE_FIELDS = [
-  'attachments',
-  'custom',
-  'mentioned_channel',
-  'mentioned_group_ids',
-  'mentioned_here',
-  'mentioned_roles',
-  'mentioned_users',
-  'parent_id',
-  'poll_id',
-  'quoted_message_id',
-  'restricted_visibility',
-  'show_in_channel',
-  'silent',
-  'text',
-] as const;

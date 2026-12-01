@@ -1,37 +1,19 @@
 import { nsToDate } from 'stream-chat';
-import type { Channel, LocalMessage, LocalScheduledMessage } from 'stream-chat';
+import type { LocalMessage, LocalScheduledMessage } from 'stream-chat';
 
 import { useChatContext, useTranslationContext } from '../../../context';
 import type { ScheduleTimeDialogProps } from '../ScheduleTimeDialog';
-import {
-  getChannelByCid,
-  isFailedScheduledMessage,
-  toRescheduledMessageRequest,
-} from '../utils';
+import { getChannelByCid, isFailedScheduledMessage } from '../utils';
 
 export type UseRescheduleDialogPropsParams = {
   previewMessage: LocalMessage;
   scheduledMessage: LocalScheduledMessage;
 };
 
-const scheduleFailedMessageAgain = async (
-  channel: Channel,
-  failedMessage: LocalScheduledMessage,
-  scheduledAt: Date,
-) => {
-  await channel.messageOperations.scheduleMessage({
-    message: toRescheduledMessageRequest(failedMessage),
-    options: { scheduled_at: scheduledAt },
-  });
-  await channel.messageOperations
-    .deleteScheduledMessage(failedMessage.id)
-    .catch(() => undefined);
-};
-
 /**
  * `ScheduleTimeDialog` props that pick a new send time for a scheduled message. A pending one keeps
- * its message and gets the new time. A failed one is scheduled again as a new message, and the failed
- * one is deleted once the new one is scheduled. The caller adds `channel` and `close`.
+ * its message and gets the new time. stream-chat schedules a failed one again as a new message and
+ * deletes the failed one once the new one is scheduled. The caller adds `channel` and `close`.
  */
 export const useRescheduleDialogProps = ({
   previewMessage,
@@ -49,15 +31,16 @@ export const useRescheduleDialogProps = ({
     'scheduledMessages.couldntRescheduleTheMessageTryAgain',
     "Couldn't reschedule the message. Try again",
   );
+  // a failure keeps the dialog open, showing it
+  const submit = async (scheduledAt: Date) => {
+    await getChannel().messageOperations.rescheduleScheduledMessage(
+      scheduledMessage,
+      scheduledAt,
+    );
+  };
 
   if (isFailedScheduledMessage(scheduledMessage)) {
-    return {
-      errorMessage,
-      previewMessage,
-      submit: (scheduledAt: Date) =>
-        scheduleFailedMessageAgain(getChannel(), scheduledMessage, scheduledAt),
-      title,
-    };
+    return { errorMessage, previewMessage, submit, title };
   }
 
   return {
@@ -67,12 +50,7 @@ export const useRescheduleDialogProps = ({
       time: t('timestamp.ScheduledMessageSendTime', { timestamp: sendTime }),
     }),
     previewMessage,
-    // a failure keeps the dialog open, showing it
-    submit: async (scheduledAt: Date) => {
-      await getChannel().messageOperations.updateScheduledMessage(scheduledMessage.id, {
-        request: { scheduled_at: scheduledAt },
-      });
-    },
+    submit,
     submitLabel: t('scheduledMessages.save', 'Save'),
     title,
     tooSoonMessage: t(

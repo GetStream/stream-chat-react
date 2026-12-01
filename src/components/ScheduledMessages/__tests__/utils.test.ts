@@ -1,7 +1,7 @@
 import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, MessageComposer } from 'stream-chat';
 
-import { generateScheduledMessage, getTestClientWithUser } from '../../../mock-builders';
+import { getTestClientWithUser } from '../../../mock-builders';
 import {
   formatTimeZoneOffset,
   fromInputValues,
@@ -14,7 +14,6 @@ import {
   getScheduleSubmitError,
   getScheduleTimeBounds,
   getScheduleTimeError,
-  toRescheduledMessageRequest,
 } from '../utils';
 
 const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0);
@@ -34,34 +33,6 @@ describe('scheduled message utils', () => {
     const channel = client.channel('messaging', 'general');
 
     expect(getChannelByCid(client, 'messaging:general')).toBe(channel);
-  });
-
-  it('takes the content of a failed message to schedule it again, without its id', () => {
-    const failed = generateScheduledMessage({
-      message: {
-        custom: { priority: 'high' },
-        html: '<p>Launch moved to Monday</p>',
-        mentioned_users: ['user-2'],
-        parent_id: 'parent-id',
-        quoted_message_id: 'quoted-id',
-        show_in_channel: true,
-        text: 'Launch moved to Monday',
-      },
-      status: 'failed',
-    });
-
-    expect(toRescheduledMessageRequest(failed)).toEqual(
-      expect.objectContaining({
-        custom: { priority: 'high' },
-        mentioned_users: ['user-2'],
-        parent_id: 'parent-id',
-        quoted_message_id: 'quoted-id',
-        show_in_channel: true,
-        text: 'Launch moved to Monday',
-      }),
-    );
-    expect(toRescheduledMessageRequest(failed)).not.toHaveProperty('id');
-    expect(toRescheduledMessageRequest(failed)).not.toHaveProperty('html');
   });
 
   describe('time bounds', () => {

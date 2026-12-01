@@ -10,8 +10,6 @@ import type {
   Channel,
   LocalScheduledMessage,
   MessageComposer,
-  MessageRequest,
-  ScheduledMessageResponse,
   ScheduledMessageSubmitResult,
   StreamChat,
   UserResponse,
@@ -19,21 +17,10 @@ import type {
 
 import type { AddNotificationParams } from '../Notifications';
 import {
-  RESCHEDULED_MESSAGE_FIELDS,
   SCHEDULED_MESSAGE_ROW_FALLBACK_FOCUS_SELECTOR,
   SCHEDULED_MESSAGE_ROW_FOCUS_TARGET_SELECTOR,
   SCHEDULED_MESSAGES_EMITTER,
 } from './constants';
-
-const pickFields = <T extends object, K extends keyof T>(
-  source: T,
-  fields: readonly K[],
-) => {
-  const picked = Object.fromEntries(
-    fields.filter((field) => field in source).map((field) => [field, source[field]]),
-  ) as Pick<T, K>;
-  return picked;
-};
 
 const padTwoDigits = (value: number) => String(value).padStart(2, '0');
 
@@ -82,11 +69,6 @@ export const toCompositionPreview = ({
   });
   return preview;
 };
-
-export const toRescheduledMessageRequest = ({
-  message,
-}: ScheduledMessageResponse): MessageRequest =>
-  pickFields(message, RESCHEDULED_MESSAGE_FIELDS);
 
 export const isFailedScheduledMessage = ({ status }: LocalScheduledMessage) =>
   status === SCHEDULED_MESSAGE_STATUS.Failed;
