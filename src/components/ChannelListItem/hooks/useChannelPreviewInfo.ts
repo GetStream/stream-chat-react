@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { Channel } from 'stream-chat';
 
 import { useChatContext } from '../../../context';
-import { useTranslationContext } from '../../../context/TranslationContext';
 import { useStateStore } from '../../../store';
 import {
   channelDisplayStateSelector,
@@ -32,8 +31,9 @@ export type ChannelPreviewInfoParams = {
  * The title, image and group members a channel preview shows. Derived from the channel's `data`
  * and `members`, so a preview re-renders only when its own channel changes.
  *
- * - `displayTitle`: `overrideTitle`, else the name from `useChannelDisplayName`, else the translated
- *   "Unnamed channel". Undefined only without a channel and override.
+ * - `displayTitle`: `overrideTitle`, else the name from `useChannelDisplayName`. Undefined for a
+ *   channel without one; the SDK's channel list row, channel header and channel details then show
+ *   the translated "Unnamed channel" (`common.unnamedChannel.text`).
  *
  * The channel avatar in the list row, the channel header and channel details is built from it, in
  * this order: `displayImage`; for a group, the `groupChannelDisplayInfo` members; the initials of
@@ -46,12 +46,9 @@ export type ChannelPreviewInfoParams = {
 export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
   const { channel, overrideImage, overrideTitle } = props;
   const { client } = useChatContext();
-  const { t } = useTranslationContext();
-  const unnamedChannelTitle = t('common.unnamedChannel.text', 'Unnamed channel');
 
   const channelDisplayName = useChannelDisplayName(channel);
-  const displayTitle =
-    overrideTitle ?? (channel ? (channelDisplayName ?? unnamedChannelTitle) : undefined);
+  const displayTitle = overrideTitle ?? channelDisplayName;
 
   const displayState = useStateStore(channel?.state, channelDisplayStateSelector);
   const currentUserId = client.userID ?? undefined;

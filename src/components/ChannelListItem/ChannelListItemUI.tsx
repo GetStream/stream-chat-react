@@ -49,6 +49,9 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   const { announceInteraction } = useInteractionAnnouncements();
 
   const channelPreviewButton = useRef<HTMLButtonElement | null>(null);
+  // The row's visible and accessible title. `displayTitle` stays undefined for a channel without a
+  // name, so the avatar below never takes the placeholder's initials.
+  const title = displayTitle || t('common.unnamedChannel.text', 'Unnamed channel');
 
   // Built here, in the overridable component, so a custom `ChannelListItemUI` can configure it via
   // `accessibleLabelConfig`.
@@ -59,7 +62,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
           active,
           channel,
           client,
-          displayTitle,
+          displayTitle: title,
           isMessageAIGenerated,
           latestMessage: previewedMessage,
           messageDeliveryStatus,
@@ -78,7 +81,6 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       active,
       channel,
       client,
-      displayTitle,
       isMessageAIGenerated,
       messageDeliveryStatus,
       muted,
@@ -86,6 +88,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       previewedMessage,
       t,
       tDateTimeParser,
+      title,
       unread,
       userLanguage,
     ],
@@ -104,8 +107,8 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       openChannel(channel, { event: e });
       // Announced only when switching channels via the default path; a custom `onSelect` owns its
       // own feedback. Debounced so it lands after the composer's focus announcement.
-      if (!active && displayTitle) {
-        announceInteraction('channel.opened', { name: displayTitle });
+      if (!active) {
+        announceInteraction('channel.opened', { name: title });
       }
     }
     if (channelPreviewButton?.current) {
@@ -146,7 +149,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
         <div className='str-chat__channel-list-item-data'>
           <div className='str-chat__channel-list-item-data__first-row'>
             <div className='str-chat__channel-list-item-data__title'>
-              <span>{displayTitle}</span>
+              <span>{title}</span>
               {pinned && <IconPin />}
               {muted && <IconMute />}
             </div>

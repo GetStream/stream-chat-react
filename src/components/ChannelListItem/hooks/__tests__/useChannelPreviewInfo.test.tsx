@@ -239,7 +239,7 @@ describe('useChannelPreviewInfo', () => {
       expect(result.current.isGroupChannel).toBe(false);
     });
 
-    it('titles a channel without a name "Unnamed channel"', async () => {
+    it('leaves displayTitle undefined for a channel without a name', async () => {
       const { channel, client } = await getClientAndChannel({
         members: [
           generateMember({ user: clientUser }),
@@ -252,7 +252,8 @@ describe('useChannelPreviewInfo', () => {
         wrapper: createWrapper(client),
       });
 
-      expect(result.current.displayTitle).toBe('Unnamed channel');
+      // The views add the "Unnamed channel" fallback when they render, so an app's own `??` applies.
+      expect(result.current.displayTitle).toBeUndefined();
       expect(result.current.avatarName).toBeUndefined();
       expect(result.current.isGroupChannel).toBe(true);
     });

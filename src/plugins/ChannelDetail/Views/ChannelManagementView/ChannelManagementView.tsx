@@ -56,6 +56,7 @@ export const ChannelManagementInfoBody = ({
 }: ChannelManagementInfoBodyProps) => {
   const { IconMute, IconPin, IconUsers } = useComponentContextIcons();
   const { client } = useChatContext();
+  const { t } = useTranslationContext();
   const { channel } = useChannelDetailContext();
   const { Avatar = DefaultChannelAvatar } = useComponentContext();
   const {
@@ -96,7 +97,9 @@ export const ChannelManagementInfoBody = ({
         />
         <div className='str-chat__channel-detail__channel-management-view__profile__details'>
           <div className='str-chat__channel-detail__channel-management-view__profile__details__title'>
-            <span>{displayTitle}</span>
+            <span>
+              {displayTitle || t('common.unnamedChannel.text', 'Unnamed channel')}
+            </span>
             {pinned && <IconPin />}
             {(resolvedIsDmChannel && userMuted) ||
             (!resolvedIsDmChannel && channelMuted) ? (
