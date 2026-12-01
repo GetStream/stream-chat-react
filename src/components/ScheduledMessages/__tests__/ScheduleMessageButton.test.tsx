@@ -170,16 +170,14 @@ describe('ScheduleMessageButton', () => {
       expect(screen.getByTestId('schedule-message-button')).toBeInTheDocument();
     });
 
-    it('hides the chevron once a shared location is attached', async () => {
+    it('stays with a shared location', async () => {
       const { channel } = await renderComposer();
-
-      expect(screen.getByTestId('schedule-message-button')).toBeInTheDocument();
 
       await act(() =>
         channel.messageComposer.locationComposer.setData({ latitude: 50, longitude: 14 }),
       );
 
-      expect(screen.queryByTestId('schedule-message-button')).not.toBeInTheDocument();
+      expect(screen.getByTestId('schedule-message-button')).toBeInTheDocument();
     });
 
     it('can be removed through ComponentContext', async () => {

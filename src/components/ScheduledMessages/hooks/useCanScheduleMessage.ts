@@ -29,12 +29,11 @@ export const useCanScheduleMessage = () => {
   );
 
   useEffect(() => {
-    const { channel, locationComposer, textComposer } = messageComposer;
+    const { channel, textComposer } = messageComposer;
     const update = () => setComposerCanSchedule(readComposerCanSchedule(messageComposer));
     const unsubscribes = [
       messageComposer.state,
       textComposer.state,
-      locationComposer.state,
       channel.state,
       channel.configState,
     ].map((store) => store.subscribe(update));
