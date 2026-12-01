@@ -3,6 +3,7 @@ import {
   type AutoPlacementOptions,
   autoUpdate,
   type Boundary,
+  detectOverflow,
   flip as flipMw,
   type Middleware,
   type MiddlewareState,
@@ -34,11 +35,22 @@ const offsetTopWithin = (element: HTMLElement, container: HTMLElement) => {
   return top;
 };
 
+/** Whether anything inside the popover scrolls vertically, so capped content stays reachable. */
+const containsScrollable = (floating: HTMLElement) => {
+  for (const element of floating.querySelectorAll('*')) {
+    const { overflowY } = getComputedStyle(element);
+    if (overflowY === 'auto' || overflowY === 'scroll') return true;
+  }
+  return false;
+};
+
 /**
  * Room for the popover's first visible item and a half, so a capped popover shows that it scrolls.
- * Measured from layout, not boxes, which an opening animation can still be moving.
+ * Content that cannot scroll keeps its full height. Measured from layout, not boxes, which an
+ * opening animation can still be moving.
  */
 export const getItemsMinHeight: GetPopoverMinHeight = (floating) => {
+  if (!containsScrollable(floating)) return Infinity;
   const items = floating.querySelectorAll<HTMLElement>(
     'button, [role^="menuitem"], [role="option"]',
   );
@@ -76,6 +88,24 @@ function autoMiddlewareFor(p: PopperLikePlacement, getBoundary?: GetPopoverBound
 }
 
 /** Lifts the previous size cap once per update, so flip measures the whole content. */
+/**
+ * Slides a popover that the size cap's minimum height pushed out of its boundary back inside, top
+ * edge first. It covers its reference then, which only happens when no side has that much room.
+ */
+const keepInBoundary = (getBoundary?: GetPopoverBoundary): Middleware => ({
+  async fn(state) {
+    const overflow = await detectOverflow(state, {
+      boundary: getBoundary?.(state.elements.floating) ?? 'clippingAncestors',
+      padding: 8,
+    });
+    if (overflow.top > 0) return { y: state.y + overflow.top };
+    if (overflow.bottom > 0) return { y: state.y - overflow.bottom };
+    return {};
+  },
+  name: 'keepInBoundary',
+  options: getBoundary,
+});
+
 const measureUncappedSize: Middleware = {
   fn({ elements, middlewareData }) {
     if (middlewareData.measureUncappedSize) return {};
@@ -218,6 +248,7 @@ export function usePopoverPosition({
             ),
             [getBoundary, getMinHeight],
           ),
+          keepInBoundary(getBoundary),
         ]
       : []),
   ];

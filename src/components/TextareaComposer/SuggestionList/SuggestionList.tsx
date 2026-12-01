@@ -149,8 +149,8 @@ export const SuggestionList = ({
     [],
   );
 
-  // Opens above the caret, or below it when there is more room, capped to the space left there
-  // (never covering the text being typed).
+  // Placed when the list opens: above the caret, or below it when there is more room there, and
+  // capped to the space left on that side, so it does not cover the text being typed.
   const { refs, strategy, update, x, y } = usePopoverPosition({
     fitAvailableSpace: true,
     getMinHeight: getItemsMinHeight,

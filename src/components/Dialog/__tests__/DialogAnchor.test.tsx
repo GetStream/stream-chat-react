@@ -7,7 +7,17 @@ import { ResizeObserverMock } from '../../../mock-builders/browser';
 
 const dialogId = 'dialog-anchor-test';
 
-const DialogFixture = (props: Partial<React.ComponentProps<typeof DialogAnchor>>) => {
+// Scrollable content, which the size cap may shrink down to one and a half items.
+const scrollableContent = (
+  <div style={{ overflowY: 'auto' }}>
+    <button data-testid='dialog-item'>Dialog item</button>
+  </div>
+);
+
+const DialogFixture = ({
+  children = scrollableContent,
+  ...props
+}: Partial<React.ComponentProps<typeof DialogAnchor>>) => {
   const { dialog } = useDialogOnNearestManager({ id: dialogId });
   const [referenceElement, setReferenceElement] =
     React.useState<HTMLButtonElement | null>(null);
@@ -30,7 +40,7 @@ const DialogFixture = (props: Partial<React.ComponentProps<typeof DialogAnchor>>
         referenceElement={referenceElement}
         {...props}
       >
-        <button data-testid='dialog-item'>Dialog item</button>
+        {children}
       </DialogAnchor>
     </>
   );
@@ -187,6 +197,30 @@ describe('DialogAnchor', () => {
       });
     });
 
+    it('keeps content that cannot scroll at its full height', async () => {
+      // The overlay fits 24px; the 300px content has nothing that could scroll.
+      stubLayout({ itemHeight: 36, overlayHeight: 40 });
+      const { dialogContents } = await renderOpenDialog({
+        children: <button data-testid='dialog-item'>Dialog item</button>,
+      });
+
+      await waitFor(() => {
+        expect(dialogContents.style.maxHeight).toBe('300px');
+      });
+    });
+
+    it('slides a dialog that its minimum height pushes out of the overlay back inside', async () => {
+      // The overlay spans 100–200px around the reference at 150px. Held above it (no flip), the
+      // dialog has 42px, less than the 54px of one and a half items, so it would start at 96px.
+      stubLayout({ itemHeight: 36, overlayHeight: 100, referenceTop: 150 });
+      const { dialogContents } = await renderOpenDialog({ allowFlip: false });
+
+      await waitFor(() => {
+        expect(dialogContents.style.maxHeight).toBe('54px');
+      });
+      expect(dialogContents.style.top).toBe('108px');
+    });
+
     it('falls back to the viewport while the dialog overlay has no area', async () => {
       stubLayout({ overlayHeight: 0 });
       const { dialogContents } = await renderOpenDialog();
@@ -279,6 +313,29 @@ describe('DialogAnchor', () => {
         expect(dialogContents).toHaveAttribute('data-str-chat-placement', 'top-start'),
       );
       expect(dialogContents.style.top).toBe('200px');
+    });
+
+    it('moves back above its reference after opening beside it', async () => {
+      // Too tall for either side, it opens beside the reference; shrunk, it fits above again.
+      const layout = stubLayout({
+        contentHeight: 450,
+        overlayHeight: 500,
+        referenceTop: 300,
+      });
+      const { dialogContents } = await renderOpenDialog({
+        updatePositionOnContentResize: true,
+      });
+      await waitFor(() =>
+        expect(dialogContents).toHaveAttribute('data-str-chat-placement', 'right-start'),
+      );
+
+      layout.contentHeight = 100;
+      triggerResize();
+      runQueuedFrames();
+
+      await waitFor(() =>
+        expect(dialogContents).toHaveAttribute('data-str-chat-placement', 'top-start'),
+      );
     });
 
     it('keeps only the latest pending update when the dialog resizes again before the frame', async () => {

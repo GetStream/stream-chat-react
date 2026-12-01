@@ -42,6 +42,10 @@ const hasArea = (element: Element) => {
 /** Tries the side after the reference (right, left-to-right) when above and below don't fit. */
 const fitFlipOptions = { fallbackAxisSideDirection: 'end' } as const;
 
+/** Whether the placement opens the dialog beside its reference rather than above or below it. */
+const isSidePlacement = (placement: PopperLikePlacement) =>
+  placement.startsWith('left') || placement.startsWith('right');
+
 /** The dialog's overlay, or its clipping ancestors while the overlay has no area. */
 const getDialogOverlayBoundary = (dialogContents: HTMLElement): Boundary => {
   const overlay = dialogContents.closest('.str-chat__dialog-overlay');
@@ -83,7 +87,16 @@ export function useDialogAnchor<T extends HTMLElement>({
     placement: stabilisedChosenPlacement ?? placement,
   });
 
-  if (!stabilisedChosenPlacement && popperElement && placement !== chosenPlacement) {
+  // A side placement that flip only fell back to is not kept: from a side placement there is no
+  // flip, so a dialog that changed size could not move back above or below its reference.
+  const fellBackToSide =
+    fitAvailableSpace && isSidePlacement(chosenPlacement) && !isSidePlacement(placement);
+  if (
+    !stabilisedChosenPlacement &&
+    popperElement &&
+    placement !== chosenPlacement &&
+    !fellBackToSide
+  ) {
     setStabilisedChosenPlacement(chosenPlacement);
   } else if (stabilisedChosenPlacement && !popperElement) {
     setStabilisedChosenPlacement(null);
