@@ -668,6 +668,28 @@ describe('ScheduledMessageList', () => {
       expect(document.activeElement).toBe(getActionButtons(container)[0]);
     });
 
+    it('moves focus to the next message once it is deleted from its confirmation', async () => {
+      const { client, container } = await renderList({
+        scheduledMessages: [earlier(), later()],
+      });
+      getChannelByCid(client, cid).configState.partialNext({
+        requestHandlers: {
+          deleteScheduledMessageRequest: () => new Promise(() => undefined),
+        },
+      });
+
+      await act(() => fireEvent.click(getActionButtons(container)[0]));
+      await act(() =>
+        fireEvent.click(screen.getByTestId('scheduled-message-action-delete')),
+      );
+      await act(() => fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
+
+      await waitFor(() => expect(getListedTexts()).toHaveLength(1));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(getActionButtons(container)[0]),
+      );
+    });
+
     it('leaves focus alone when it was outside the message', async () => {
       const laterMessage = later();
       const { client } = await renderList({

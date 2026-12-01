@@ -3,6 +3,7 @@ import React, {
   type MouseEvent,
   type RefObject,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -130,6 +131,7 @@ export const ScheduledMessageItem = ({
   const rowRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [openDialog, setOpenDialog] = useState<ScheduledMessageItemDialog>();
+  const isDialogOpenRef = useRef(false);
   const [isRequestRunning, setIsRequestRunning] = useState(false);
   const isLocked =
     isRequestRunning || isScheduledMessageRequestInFlight(scheduledMessage);
@@ -199,11 +201,22 @@ export const ScheduledMessageItem = ({
     });
   };
 
+  useEffect(() => {
+    isDialogOpenRef.current = !!openDialog;
+  }, [openDialog]);
+
   useLayoutEffect(
     () => () => {
       const row = rowRef.current;
-      if (!row?.contains(document.activeElement)) return;
-      getFocusTargetAfterRowRemoval(row)?.focus();
+      if (!row) return;
+      const focusTarget = getFocusTargetAfterRowRemoval(row);
+      if (row.contains(document.activeElement)) {
+        focusTarget?.focus();
+        return;
+      }
+      if (isDialogOpenRef.current) {
+        requestAnimationFrame(() => focusTarget?.focus());
+      }
     },
     [],
   );
