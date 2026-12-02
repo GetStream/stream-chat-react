@@ -150,6 +150,12 @@ export const itTranslations = {
   'attachment.modalGallery.openImageGallery.label': 'Apri l’immagine nella galleria',
   'attachment.unableRenderCard.text': 'questo contenuto non può essere visualizzato',
   'attachment.visibilityDisclaimer.onlyVisible.text': 'Visibile solo a te',
+  'attachment.voiceRecording.transcript.language.text': 'Trascritto in {{ languages }}',
+  'attachment.voiceRecording.transcript.noSpeech.text': 'Nessun parlato rilevato',
+  'attachment.voiceRecording.transcript.title': 'Trascrizione',
+  'attachment.voiceRecording.transcript.unavailable.text': 'Trascrizione non disponibile',
+  'attachment.voiceRecording.transcript.viewFull.label':
+    'Visualizza la trascrizione completa',
   'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label':
     'Impossibile spostarsi nella registrazione',
   'audioPlayback.audioPlayerNotifications.failedPlayRecording.label':
@@ -712,6 +718,13 @@ export const itTranslations = {
   'notification.reason.unknownError': 'errore sconosciuto',
   'notification.reason.unsupportedFileType': 'tipo di file non supportato',
   'notification.replySearchFailed': 'Thread non trovato',
+  'notification.scheduledMessageBlocked': 'Questo messaggio non può essere programmato',
+  'notification.scheduledMessageCompositionEnded':
+    'Questo messaggio programmato non può più essere modificato',
+  'notification.scheduledMessageCreateFailed':
+    'Impossibile programmare il messaggio. Riprova',
+  'notification.scheduledMessageUpdateFailed':
+    'Impossibile aggiornare il messaggio programmato. Riprova',
   'poll.actions.suggestOption.label': 'Suggerisci un’opzione',
   'poll.actions.viewComments.label_one': 'Vedi {{count}} commento',
   'poll.actions.viewComments.label_other': 'Vedi {{count}} commenti',

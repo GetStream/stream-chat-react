@@ -157,6 +157,13 @@ export const deTranslations = {
   'attachment.modalGallery.openImageGallery.label': 'Bild in der Galerie öffnen',
   'attachment.unableRenderCard.text': 'dieser Inhalt konnte nicht angezeigt werden',
   'attachment.visibilityDisclaimer.onlyVisible.text': 'Nur für dich sichtbar',
+  'attachment.voiceRecording.transcript.language.text':
+    'Transkribiert auf {{ languages }}',
+  'attachment.voiceRecording.transcript.noSpeech.text': 'Keine Sprache erkannt',
+  'attachment.voiceRecording.transcript.title': 'Transkript',
+  'attachment.voiceRecording.transcript.unavailable.text': 'Transkript nicht verfügbar',
+  'attachment.voiceRecording.transcript.viewFull.label':
+    'Vollständiges Transkript anzeigen',
   'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label':
     'In der Aufnahme kann nicht gesucht werden',
   'audioPlayback.audioPlayerNotifications.failedPlayRecording.label':
@@ -713,6 +720,13 @@ export const deTranslations = {
   'notification.reason.unknownError': 'unbekannter Fehler',
   'notification.reason.unsupportedFileType': 'nicht unterstützter Dateityp',
   'notification.replySearchFailed': 'Thread wurde nicht gefunden',
+  'notification.scheduledMessageBlocked': 'Diese Nachricht kann nicht geplant werden',
+  'notification.scheduledMessageCompositionEnded':
+    'Diese geplante Nachricht kann nicht mehr bearbeitet werden',
+  'notification.scheduledMessageCreateFailed':
+    'Nachricht konnte nicht geplant werden. Versuche es erneut',
+  'notification.scheduledMessageUpdateFailed':
+    'Die geplante Nachricht konnte nicht aktualisiert werden. Versuche es erneut',
   'poll.actions.suggestOption.label': 'Option vorschlagen',
   'poll.actions.viewComments.label_one': '{{count}} Kommentar ansehen',
   'poll.actions.viewComments.label_other': '{{count}} Kommentare ansehen',
