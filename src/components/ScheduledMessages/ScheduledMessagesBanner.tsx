@@ -2,7 +2,6 @@ import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { nsToDate, Thread } from 'stream-chat';
 import type {
-  ChannelConfig,
   LocalScheduledMessage,
   MessageComposerState,
   PaginatorState,
@@ -28,10 +27,6 @@ import { isFailedScheduledMessage } from './utils';
 
 const selectIsLoaded = ({ items }: PaginatorState<LocalScheduledMessage>) => ({
   isLoaded: items !== undefined,
-});
-
-const selectScheduledMessagesEnabled = ({ scheduledMessages }: ChannelConfig) => ({
-  scheduledMessagesEnabled: scheduledMessages.enabled,
 });
 
 const selectIsEditing = ({
@@ -63,10 +58,6 @@ export const ScheduledMessagesBanner = () => {
   // a thread's composer lists the thread's scheduled replies
   const view = isThreadComposer ? compositionContext.scheduledMessages : channelWideView;
   const { parentId } = view;
-  const { scheduledMessagesEnabled } = useStateStore(
-    channel.configState,
-    selectScheduledMessagesEnabled,
-  );
   const { scheduledMessages } = useChannelScheduledMessages(view);
   const { pendingCount, reachedLimit } = useChannelScheduledMessageLimit(channel);
   const { isLoaded } = useStateStore(view.paginator.state, selectIsLoaded);
@@ -77,8 +68,7 @@ export const ScheduledMessagesBanner = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const failedCount = scheduledMessages.filter(isFailedScheduledMessage).length;
-  const hasBanner =
-    !isEditing && scheduledMessagesEnabled && scheduledMessages.length > 0;
+  const hasBanner = !isEditing && scheduledMessages.length > 0;
   const isVisible = hasBanner && !suggestionsOpen;
   const [onlyScheduledMessage] = scheduledMessages.length === 1 ? scheduledMessages : [];
 

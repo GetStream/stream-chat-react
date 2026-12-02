@@ -399,15 +399,14 @@ describe('ScheduledMessagesBanner', () => {
     expect(queryBanner()).toHaveTextContent('Scheduled for');
   });
 
-  it('stays hidden when scheduled messages are disabled for the channel', async () => {
+  it('shows the scheduled messages it has even when the channel config disables the feature', async () => {
     const { channel } = await renderComposer({
       scheduledMessages: [generateScheduledMessage({ cid })],
     });
-    expect(queryBanner()).toBeInTheDocument();
 
     act(() => channel.initializeConfig({ scheduledMessages: { enabled: false } }));
 
-    expect(queryBanner()).not.toBeInTheDocument();
+    expect(queryBanner()).toHaveTextContent('Scheduled for');
   });
 
   it('shows failed scheduled messages without the schedule-message capability', async () => {
