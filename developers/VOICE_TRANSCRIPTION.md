@@ -236,9 +236,8 @@ stream-chat 10.3.0  ── voice_transcript types ──► React phase 1–3
 stream-chat next    ── transcribeMessage (#2044) + phase 3/4 LLC work ──► React phase 3–4
 ```
 
-- `stream-chat-react` `master` locks `stream-chat` 10.2.0 (`package.json` `^10.2.0`), which has no `voice_transcript`. Phase 1 type-checks only against 10.3.x.
-- `yarn types` and the build fail on this branch until `master` requires `stream-chat` ≥ 10.3.0. The bump lands separately; this branch does not duplicate it.
-- So phase 1 merges once `master` has that bump.
+- `stream-chat-react` `master` locks `stream-chat` 10.2.0, which has no `voice_transcript`. This branch bumps it to `^10.5.0` (`package.json` `peerDependencies` and `devDependencies`, the examples, `yarn.lock`).
+- 10.3.0 also added four scheduled-message notification types, so `translatorsByNotificationType` gets plain translators for them; without them `yarn types` fails.
 - Phases 3 and 4 need an LLC release containing #2044 and the LLC work above (a `feat` commit, so semantic-release cuts the next minor), then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
 
 ### Local development against an unreleased LLC
@@ -263,13 +262,13 @@ stream-chat next    ── transcribeMessage (#2044) + phase 3/4 LLC work ──
 
 ## 8. Delivery plan
 
-| Phase | Repo        | Scope                                                                                                                                                                            | Depends on                         |
-| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 1     | React       | Show the transcript text under the player, slot, styles, i18n, tests. **Done.**                                                                                                  | `stream-chat` ≥ 10.3.0 on `master` |
-| 2     | React       | Design polish without LLC changes: sparkle icon, 3-line clamp with chevron, 12-line cap + "View full transcript" modal, language line, `aria-describedby`, caption sizing check. | Phase 1, Figma SVG                 |
-| 3     | LLC → React | `ChannelConfig.voiceTranscription`, `VoiceTranscriptError` / `VoiceTranscriptStatus`, `getVoiceTranscriptStatus`; React pending ("Transcribing…") and unavailable states.        | LLC release                        |
-| 4     | LLC → React | `VoiceTranscriptionRequests` store, failed-request notification; React "Transcribe" button, capability check, notification translator, arrival announcement.                     | LLC release with #2044             |
-| 5     | React       | Docs page for React, `examples/vite` toggle, cookbook recipe if wanted.                                                                                                          | Phases 1–4                         |
+| Phase | Repo        | Scope                                                                                                                                                                            | Depends on             |
+| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 1     | React       | Show the transcript text under the player, slot, styles, i18n, tests. **Done.**                                                                                                  | `stream-chat` ≥ 10.3.0 |
+| 2     | React       | Design polish without LLC changes: sparkle icon, 3-line clamp with chevron, 12-line cap + "View full transcript" modal, language line, `aria-describedby`, caption sizing check. | Phase 1, Figma SVG     |
+| 3     | LLC → React | `ChannelConfig.voiceTranscription`, `VoiceTranscriptError` / `VoiceTranscriptStatus`, `getVoiceTranscriptStatus`; React pending ("Transcribing…") and unavailable states.        | LLC release            |
+| 4     | LLC → React | `VoiceTranscriptionRequests` store, failed-request notification; React "Transcribe" button, capability check, notification translator, arrival announcement.                     | LLC release with #2044 |
+| 5     | React       | Docs page for React, `examples/vite` toggle, cookbook recipe if wanted.                                                                                                          | Phases 1–4             |
 
 Each phase ships tests in the matching `__tests__/` folder: pure utils with unit tests, hooks, components with an axe check, and a test that `message.updated` turns pending into transcribed.
 
