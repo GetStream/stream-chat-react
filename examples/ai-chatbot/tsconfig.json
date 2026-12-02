@@ -17,6 +17,9 @@
     "paths": {
       "@/*": ["./src/*"],
       "@stream-io/state-store": ["./node_modules/@stream-io/state-store"],
+      "@stream-io/state-store/react-bindings": [
+        "./node_modules/@stream-io/state-store/dist/bindings/react/index.d.ts"
+      ],
       "stream-chat": ["./node_modules/stream-chat"]
     }
   },
