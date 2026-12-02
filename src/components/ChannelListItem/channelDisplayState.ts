@@ -26,14 +26,12 @@ export const channelDisplayStateSelector = (
   members: state.members,
 });
 
-const hasChannelDisplayData = ({ data = {}, members }: ChannelDisplayState) =>
-  Object.keys(data).length > 0 || Object.keys(members).length > 0;
-
 export const resolveChannelDisplayState = (
   channelDisplayState: ChannelDisplayState | undefined,
   fallbackDisplayState: ChannelDisplayState | undefined,
 ) => {
-  if (channelDisplayState && hasChannelDisplayData(channelDisplayState)) {
+  const { data = {}, members = {} } = channelDisplayState ?? {};
+  if (Object.keys(data).length > 0 || Object.keys(members).length > 0) {
     return channelDisplayState;
   }
 
