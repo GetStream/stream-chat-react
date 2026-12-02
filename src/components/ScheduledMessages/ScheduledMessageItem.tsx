@@ -10,7 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { nsToDate, SCHEDULED_MESSAGE_STATUS } from 'stream-chat';
-import type { LocalScheduledMessage } from 'stream-chat';
+import type { ChannelDataState, LocalScheduledMessage } from 'stream-chat';
 
 import {
   useChatContext,
@@ -26,6 +26,7 @@ import { ContextMenu, useDialogIsOpen, useDialogOnNearestManager } from '../Dial
 import { useSplitActionSet } from '../Chat/hooks/useSplitActionSet';
 import { GlobalModal } from '../Modal';
 import { useNotificationApi } from '../Notifications';
+import { useStateStore } from '../../store';
 import { SummarizedMessagePreview } from '../SummarizedMessagePreview';
 import { useStableId } from '../UtilityComponents/useStableId';
 import { VisuallyHidden } from '../VisuallyHidden';
@@ -61,6 +62,10 @@ import {
   isFailedScheduledMessage,
   isScheduledMessageRequestInFlight,
 } from './utils';
+
+const selectHasKnownCapabilities = ({ data }: ChannelDataState) => ({
+  hasKnownCapabilities: Array.isArray(data?.own_capabilities),
+});
 
 const ROW_INTERACTIVE_ELEMENT_SELECTOR = 'a, button, input, textarea, [role="menu"]';
 
@@ -109,6 +114,8 @@ export const ScheduledMessageItem = ({
     fallbackDisplayState: fallbackChannelDisplayState,
   });
   const capabilities = useChannelCapabilities({ channel: loadedChannel });
+  const { hasKnownCapabilities = false } =
+    useStateStore(loadedChannel?.state, selectHasKnownCapabilities) ?? {};
   const editUnavailableId = useStableId();
   const getChannel = () => getChannelByCid(client, cid);
   const previewMessage = useScheduledMessagePreview(scheduledMessage);
@@ -129,9 +136,9 @@ export const ScheduledMessageItem = ({
       : (failureReasonTranslation?.(t) ??
         t('scheduledMessages.couldntSendTryAgain', "Couldn't send. Try again"));
   // a pending message is saved by scheduling it, a failed one is scheduled or sent again; a frozen
-  // channel allows neither. Unknown for a channel not loaded, so left on there.
+  // channel allows neither. Unknown until the channel is loaded, so left on until then.
   const canEdit =
-    !loadedChannel ||
+    !hasKnownCapabilities ||
     capabilities.has(SCHEDULE_MESSAGE_CAPABILITY) ||
     (isFailed && capabilities.has('send-message'));
 

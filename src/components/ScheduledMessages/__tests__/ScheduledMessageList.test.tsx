@@ -172,8 +172,7 @@ describe('ScheduledMessageList', () => {
     ) =>
       act(() => {
         const channel = client.channel('messaging', 'general');
-        channel.data = { ...channel.data, frozen };
-        channel.state.partialNext({ ownCapabilities });
+        channel.data = { ...channel.data, frozen, own_capabilities: ownCapabilities };
       });
 
     it('says a frozen channel will not send them', async () => {

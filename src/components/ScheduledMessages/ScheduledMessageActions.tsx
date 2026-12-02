@@ -40,11 +40,12 @@ export type ScheduledMessageActionNotification = { message: string; type: string
 export type ScheduledMessageActionsContextValue = {
   /**
    * Whether the message's channel lets the user schedule it (or send a failed one again). Unknown
-   * for a channel that is not loaded, and then `true`. The default edit actions stay focusable but
-   * do nothing while it is `false`, described by `editUnavailableDescriptionId`.
+   * for a channel that is not loaded, and then `true`. While it is `false`, as in a frozen channel,
+   * the default edit, reschedule, send now and delete actions stay focusable but do nothing,
+   * described by `editUnavailableDescriptionId`.
    */
   canEdit: boolean;
-  /** The ID of the element that says why editing is unavailable. */
+  /** The ID of the element that says why the actions changing the message are unavailable. */
   editUnavailableDescriptionId: string;
   /**
    * A request changing the message is running, started from its actions or anywhere else. The
@@ -300,12 +301,15 @@ const DropdownReschedule = () => {
   const { t } = useTranslationContext();
   const { IconClock } = useComponentContextIcons();
   const { closeMenu } = useContextMenuContext();
-  const { openDialog } = useScheduledMessageActionsContext();
+  const { canEdit, openDialog } = useScheduledMessageActionsContext();
+  const { unavailableProps } = useEditActionProps();
   return (
     <ContextMenuButton
       data-testid='scheduled-message-action-reschedule'
       Icon={IconClock}
+      {...unavailableProps}
       onClick={() => {
+        if (!canEdit) return;
         closeMenu();
         openDialog('reschedule');
       }}
@@ -320,12 +324,15 @@ const DropdownSendNow = () => {
   const { client } = useChatContext();
   const { IconSend } = useComponentContextIcons();
   const { closeMenu } = useContextMenuContext();
-  const { runRequest, scheduledMessage } = useScheduledMessageActionsContext();
+  const { canEdit, runRequest, scheduledMessage } = useScheduledMessageActionsContext();
+  const { unavailableProps } = useEditActionProps();
   return (
     <ContextMenuButton
       data-testid='scheduled-message-action-sendNow'
       Icon={IconSend}
+      {...unavailableProps}
       onClick={() => {
+        if (!canEdit) return;
         closeMenu();
         void runRequest(
           () =>
@@ -393,12 +400,15 @@ const DropdownDelete = () => {
   const { t } = useTranslationContext();
   const { IconDelete } = useComponentContextIcons();
   const { closeMenu } = useContextMenuContext();
-  const { openDialog } = useScheduledMessageActionsContext();
+  const { canEdit, openDialog } = useScheduledMessageActionsContext();
+  const { unavailableProps } = useEditActionProps();
   return (
     <ContextMenuButton
       data-testid='scheduled-message-action-delete'
       Icon={IconDelete}
+      {...unavailableProps}
       onClick={() => {
+        if (!canEdit) return;
         closeMenu();
         openDialog('delete');
       }}

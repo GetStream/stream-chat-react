@@ -98,12 +98,14 @@ const notFoundError = new StreamAPIError('not found', {
 
 type RenderActionsOptions = {
   components?: Parameters<typeof WithComponents>[0]['overrides'];
+  isChannelLoaded?: boolean;
   openInComposer?: OpenInComposer;
   scheduledMessage?: ScheduledMessageResponse;
 };
 
 const renderActions = async ({
   components = {},
+  isChannelLoaded = true,
   openInComposer,
   scheduledMessage = generateScheduledMessage({
     cid,
@@ -113,9 +115,13 @@ const renderActions = async ({
 }: RenderActionsOptions = {}) => {
   const client = await getTestClientWithUser({ id: 'user-id' });
   hydrateScheduledMessages(client, cid, [scheduledMessage]);
-  client
-    .channel('messaging', 'general')
-    .state.partialNext({ ownCapabilities: ['send-message', 'schedule-message'] });
+  if (isChannelLoaded) {
+    const channel = getChannel(client);
+    channel.data = {
+      ...channel.data,
+      own_capabilities: ['send-message', 'schedule-message'],
+    };
+  }
 
   const { t, tDateTimeParser } = await new Streami18n({ language: 'en' }).init();
 
@@ -243,9 +249,10 @@ describe('ScheduledMessageActions', () => {
   describe('in a channel that allows neither sending nor scheduling', () => {
     // as a frozen channel does
     const removeComposeCapabilities = (client: StreamChat) =>
-      act(() =>
-        client.channel('messaging', 'general').state.partialNext({ ownCapabilities: [] }),
-      );
+      act(() => {
+        const channel = getChannel(client);
+        channel.data = { ...channel.data, own_capabilities: [] };
+      });
 
     it('disables Edit, keeping it focusable and saying why', async () => {
       const openInComposer = vi.fn();
@@ -261,6 +268,36 @@ describe('ScheduledMessageActions', () => {
         "Unavailable: you can't send messages in this channel",
       );
       expect(openInComposer).not.toHaveBeenCalled();
+    });
+
+    it('disables Reschedule, Send now and Delete, keeping them focusable and saying why', async () => {
+      const { client } = await renderActions();
+      removeComposeCapabilities(client);
+      const sendScheduledMessageNow = vi.spyOn(
+        getChannel(client).messageOperations,
+        'sendScheduledMessageNow',
+      );
+
+      await openActionsMenu();
+
+      for (const action of ['reschedule', 'sendNow', 'delete']) {
+        const menuItem = screen.getByTestId(`scheduled-message-action-${action}`);
+        expect(menuItem).toHaveAttribute('aria-disabled', 'true');
+        expect(menuItem).not.toBeDisabled();
+        expect(menuItem).toHaveAccessibleDescription(
+          "Unavailable: you can't send messages in this channel",
+        );
+        await act(() => fireEvent.click(menuItem));
+      }
+
+      expect(screen.getByTestId('scheduled-message-actions-menu')).toBeInTheDocument();
+      expect(
+        screen.queryByTestId('delete-scheduled-message-alert'),
+      ).not.toBeInTheDocument();
+      expect(
+        document.querySelector('.str-chat__reschedule-message-modal'),
+      ).not.toBeInTheDocument();
+      expect(sendScheduledMessageNow).not.toHaveBeenCalled();
     });
 
     it('disables Edit of a failed message, keeping it focusable and saying why', async () => {
@@ -871,8 +908,29 @@ describe('ScheduledMessageActions', () => {
         ...data,
       });
 
+    it('keeps every action available while its instance holds no capabilities yet', async () => {
+      const { client } = await renderActions({
+        isChannelLoaded: false,
+        openInComposer: vi.fn(),
+      });
+      act(() => {
+        getChannel(client);
+      });
+
+      await openActionsMenu();
+
+      expect(screen.getByTestId('scheduled-message-edit-button')).not.toHaveAttribute(
+        'aria-disabled',
+      );
+      for (const action of ['reschedule', 'sendNow', 'delete']) {
+        expect(
+          screen.getByTestId(`scheduled-message-action-${action}`),
+        ).not.toHaveAttribute('aria-disabled');
+      }
+    });
+
     it('names the member the server sent in the delete confirmation', async () => {
-      await renderActions({ scheduledMessage: toSara() });
+      await renderActions({ isChannelLoaded: false, scheduledMessage: toSara() });
 
       await selectAction('delete');
       const alert = await screen.findByTestId('delete-scheduled-message-alert');
@@ -884,6 +942,7 @@ describe('ScheduledMessageActions', () => {
 
     it('names the member the server sent when rescheduling a failed message', async () => {
       await renderActions({
+        isChannelLoaded: false,
         scheduledMessage: toSara({
           failure_reason: SCHEDULED_MESSAGE_FAILURE_REASON.InternalError,
           scheduled_at: convertDateToTimestamp(new Date(2026, 9, 27, 9, 0)),
