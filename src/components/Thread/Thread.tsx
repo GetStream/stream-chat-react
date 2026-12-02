@@ -6,6 +6,7 @@ import { WithAudioPlayback } from '../AudioPlayback';
 import { useChatContext } from '../../context';
 import { ThreadProvider } from '../Threads';
 import { useStateStore } from '../../store';
+import { useReturnToLatestMessagesOnLeave } from '../../hooks/useReturnToLatestMessagesOnLeave';
 
 import type { Thread as StreamThread, ThreadState } from 'stream-chat';
 import type { ChannelConfig } from 'stream-chat';
@@ -83,6 +84,11 @@ export const Thread = ({ children, thread }: ThreadProps) => {
     // `reload()` rethrows a failed load; the thread keeps its state, so nothing handles it here.
     thread.reload().catch(() => undefined);
   }, [hasReplies, isLoading, isStateStale, thread]);
+
+  useReturnToLatestMessagesOnLeave({
+    channel: thread.channel,
+    messagePaginator: thread.messagePaginator,
+  });
 
   if (!parentMessage || repliesEnabled === false) return null;
 

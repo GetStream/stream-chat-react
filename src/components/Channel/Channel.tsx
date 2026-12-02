@@ -14,6 +14,7 @@ import {
   useImageFlagEmojisOnWindowsClass,
 } from './hooks/useChannelContainerClasses';
 import { WithAudioPlayback } from '../AudioPlayback';
+import { useReturnToLatestMessagesOnLeave } from '../../hooks/useReturnToLatestMessagesOnLeave';
 
 export type ChannelProps = {
   /**
@@ -56,6 +57,11 @@ export const Channel = (props: PropsWithChildren<ChannelProps>) => {
   // re-seed its message list (`channel.reload()` owns that window). Claims are refcounted; the
   // returned function ends only this mount's claim.
   useEffect(() => channel.activate(), [channel]);
+
+  useReturnToLatestMessagesOnLeave({
+    channel,
+    messagePaginator: channel.messagePaginator,
+  });
 
   // Depends on the instance, not the `cid`: children subscribe to this channel's stores.
   const channelInstanceContextValue = useMemo(() => ({ channel }), [channel]);
