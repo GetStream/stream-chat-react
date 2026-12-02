@@ -236,6 +236,48 @@ describe('Slot', () => {
     expect(screen.getByTestId('swapped')).toBeVisible();
   });
 
+  it('hides a base that is bare text while a layer covers it', () => {
+    const controller = renderSlot(<Slot fallback='Pick a channel' slot='secondary' />);
+    const text = screen.getByText('Pick a channel');
+    expect(text.parentElement).toHaveAttribute('data-slot', 'secondary');
+
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+    expect(text).not.toBeVisible();
+
+    act(() => controller.popLayer('secondary'));
+    expect(text).toBeVisible();
+  });
+
+  it("keeps the base's own changes made while covered, and hides it meanwhile", async () => {
+    let setMinimized: (minimized: boolean) => void = () => undefined;
+    const MinimizableBase = () => {
+      const [minimized, setMinimizedState] = useState(false);
+      setMinimized = setMinimizedState;
+      return (
+        <div
+          aria-hidden={minimized || undefined}
+          data-testid='own'
+          style={{ display: minimized ? 'block' : 'grid' }}
+        />
+      );
+    };
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: () => <MinimizableBase />,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+
+    act(() => setMinimized(true));
+    await waitFor(() =>
+      expect(screen.getByTestId('own')).toHaveStyle({ display: 'none' }),
+    );
+
+    act(() => controller.popLayer('secondary'));
+    expect(screen.getByTestId('own')).toHaveStyle({ display: 'block' });
+    expect(screen.getByTestId('own')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('own')).not.toHaveAttribute('inert');
+  });
+
   it('runs each renderer in its own entry, so renderers may call hooks', () => {
     const controller = renderSlot(<Slot slot='secondary' />, {
       channel: HookedChannelRenderer,

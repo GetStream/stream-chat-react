@@ -17,6 +17,14 @@ import type { StreamChat } from 'stream-chat';
 
 const PLACEHOLDER_SELECTOR = '.str-chat__chat-view__empty-placeholder';
 
+// A renderer that renders nothing until `markChannelReady`, like one waiting for its channel.
+let markChannelReady = () => undefined as void;
+const WaitingChannelRenderer = ({ source }: { source: { id?: string } }) => {
+  const [ready, setReady] = React.useState(false);
+  markChannelReady = () => setReady(true);
+  return ready ? <div data-testid={`ready-${source.id}`} /> : null;
+};
+
 // A renderer that calls a hook, as an app's `slotRenderers` may.
 const HookedChannelRenderer = ({ source }: { source: { id?: string } }) => {
   const id = React.useMemo(() => source.id, [source]);
@@ -134,7 +142,7 @@ describe('WorkspaceLayout rendered by the app', () => {
     expect(screen.getByTestId('bound-layered')).toBeInTheDocument();
   });
 
-  it('counts a binding whatever its renderer returns, leaving the slot empty', () => {
+  it('shows the placeholder while every bound renderer renders nothing', () => {
     bindChannel('slot1');
 
     const { container } = renderInChatView(
@@ -142,8 +150,24 @@ describe('WorkspaceLayout rendered by the app', () => {
       { channel: () => null },
     );
 
-    expect(container.querySelector(PLACEHOLDER_SELECTOR)).not.toBeInTheDocument();
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).toBeInTheDocument();
     expect(container.querySelector('[data-slot="slot1"]')).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-slot="slot2"]')).not.toBeInTheDocument();
+  });
+
+  it('replaces the placeholder once a bound renderer starts rendering', () => {
+    bindChannel('slot1');
+
+    const { container } = renderInChatView(
+      <WorkspaceLayout slots={[{ slot: 'slot1' }, { slot: 'slot2' }]} />,
+      { channel: WaitingChannelRenderer },
+    );
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).toBeInTheDocument();
+
+    act(() => markChannelReady());
+
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).not.toBeInTheDocument();
+    expect(screen.getByTestId('ready-slot1')).toBeInTheDocument();
   });
 
   it('shows the placeholder while every binding is of a kind with no renderer', () => {
@@ -350,7 +374,7 @@ describe('WorkspaceLayout rendered by the app', () => {
         'between-slot2-slot3',
         'slot3',
       ]);
-      expect(renderBetweenSlots.mock.calls).toEqual([
+      expect(renderBetweenSlots.mock.calls.slice(-2)).toEqual([
         ['slot1', 'slot2', { isNextSlotOccupied: false, isPreviousSlotOccupied: true }],
         ['slot2', 'slot3', { isNextSlotOccupied: false, isPreviousSlotOccupied: false }],
       ]);

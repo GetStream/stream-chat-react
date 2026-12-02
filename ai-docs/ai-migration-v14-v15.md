@@ -802,9 +802,9 @@ const ChannelsView = () => {
 ```
 
 - **Each slot is a `<Slot>`.** Without `content` it renders its binding through `slotRenderers`, with its layers over it. `fallback` shows while it renders nothing. Each renderer runs in a component of its own (one per slot entry: the base and each layer), so it may call hooks.
-- **The placeholder** (`ChatViewEmptyPlaceholder`) replaces the slots while none of them shows anything: no `content`, no binding of a kind with a renderer, no `fallback` and no layer. A binding counts whatever its renderer returns. Hidden slots count too, so the placeholder never unmounts a hidden list. `navRail` and `sidebar` stay.
+- **The placeholder** (`ChatViewEmptyPlaceholder`) replaces the slots while none of them shows anything: no `content`, no binding whose renderer renders something, no `fallback` and no layer. Hidden slots count too, so the placeholder never unmounts a hidden list. `navRail` and `sidebar` stay.
 - **Your columns.** `sidebar` renders as given between `navRail` and the slots. `renderBetweenSlots(previousSlot, nextSlot, { isPreviousSlotOccupied, isNextSlotOccupied })` renders between each two neighbouring slots, for every pair, including a slot that shows nothing. The third argument says whether each neighbour shows anything and is not hidden, so a resize handle can hide itself next to a closed slot. Each slot's `className`, `style` and `elementRef` go on its `section`, and `className` and `ref` on the layout's root.
-- **Breakpoints stay in your CSS.** The SDK hides a slot that renders nothing (`.str-chat__chat-view__slot:empty`); use the same selector to tell which columns are open. What a slot shows is the slot's direct child. While a layer covers it, it stays mounted and gets an inline `display: none` (plus `aria-hidden` and `inert`), and the layer renders in a `div.str-chat__chat-view__slot-layer`.
+- **Breakpoints stay in your CSS.** The SDK hides a slot that renders nothing (`.str-chat__chat-view__slot:empty`); use the same selector to tell which columns are open. What a slot shows is the slot's direct child (bare text in a `<span>`). While a layer covers it, it stays mounted and gets an inline `display: none` (plus `aria-hidden` and `inert`), and the layer renders in a `div.str-chat__chat-view__slot-layer`.
 
 #### Where an opened entity lands
 

@@ -1,5 +1,11 @@
 import clsx from 'clsx';
-import React, { forwardRef, useCallback, useRef } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import { WorkspacePanelProvider } from '../../../context/WorkspaceNavigationContext';
 import { useLayoutViewState } from '../hooks/useLayoutViewState';
@@ -9,6 +15,7 @@ import {
 } from '../hooks/useHideCoveredSlotBase';
 import { getChatViewEntityBinding } from '../slotBinding';
 import { hasSlotContent, renderSlotFromRegistry, useSlotRegistry } from '../slotRegistry';
+import { SlotBaseReportContext } from './SlotBaseReportContext';
 
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChatViewEntityBinding } from '../slotBinding';
@@ -33,15 +40,30 @@ type SlotBaseProps = {
   slot: string;
 };
 
+const isText = (node: ReactNode): node is number | string =>
+  typeof node === 'string' || typeof node === 'number';
+
 /**
  * What a slot shows beneath its layers, rendered as the slot's own children, with no element of
  * the SDK's around it. The entity's renderer runs here, so the hooks it calls belong to the base:
  * layers and other slots opening or closing do not change them.
+ *
+ * Bare text gets a `<span>`, because a layer hides a covered base through its elements. Whether
+ * the base renders anything is reported to the enclosing layout (see `SlotBaseReportContext`).
  */
 const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) => {
   const rendered = content ?? renderSlotFromRegistry(entity, slot, registry);
   const shown = hasSlotContent(rendered) ? rendered : fallback;
-  return hasSlotContent(shown) ? <>{shown}</> : null;
+  const rendersSomething = hasSlotContent(shown);
+
+  const reportSlotBase = useContext(SlotBaseReportContext);
+  useLayoutEffect(() => {
+    reportSlotBase?.(slot, rendersSomething);
+  }, [reportSlotBase, rendersSomething, slot]);
+  useLayoutEffect(() => () => reportSlotBase?.(slot, undefined), [reportSlotBase, slot]);
+
+  if (!rendersSomething) return null;
+  return isText(shown) ? <span>{shown}</span> : <>{shown}</>;
 };
 
 type SlotLayerProps = {
@@ -72,9 +94,10 @@ const SlotLayer = ({ entity, isTop, registry, slot }: SlotLayerProps) => (
  * slot's layers over it. `children` replace the bound content as the slot's base, and `fallback`
  * shows while the base renders nothing.
  *
- * The base renders as the slot's own children, as it would without layers. While a layer covers
- * it, it stays mounted (keeping its state and scroll position) and is hidden: its top-level
- * elements get an inline `display: none`, `aria-hidden` and `inert` until the last layer closes.
+ * The base renders as the slot's own children, as it would without layers (bare text in a
+ * `<span>`). While a layer covers it, it stays mounted (keeping its state and scroll position) and
+ * is hidden: its top-level elements get an inline `display: none`, `aria-hidden` and `inert` until
+ * the last layer closes.
  * Each layer renders in a `div.str-chat__chat-view__slot-layer`.
  *
  * The base and every layer are components of their own, so a renderer may call hooks. The base
