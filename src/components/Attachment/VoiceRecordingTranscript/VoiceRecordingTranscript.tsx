@@ -36,16 +36,16 @@ export const VoiceRecordingTranscript = ({
   const { voice_transcript: voiceTranscript } = attachment;
   const { languages, text = '' } = voiceTranscript ?? {};
 
-  const transcriptState = getTranscriptState({ voiceTranscript });
+  const transcriptState = getTranscriptState(voiceTranscript);
   const languageCodes = useMemo(
     () => (showLanguage && languages ? languages.map(({ code }) => code) : []),
     [languages, showLanguage],
   );
-  const { exceedsExpandedLimit, isCollapsible } = getTranscriptOverflow({
+  const { exceedsExpandedLimit, isCollapsible } = getTranscriptOverflow(
+    text,
     collapsedCharacterLimit,
     expandedCharacterLimit,
-    text,
-  });
+  );
   const isClamped = isCollapsible && !isExpanded;
   const isCapped = isExpanded && exceedsExpandedLimit;
   const showsLanguage = languageCodes.length > 0 && !isClamped;
@@ -58,10 +58,7 @@ export const VoiceRecordingTranscript = ({
 
   if (transcriptState !== TranscriptState.Text) {
     return (
-      <div
-        className={clsx(rootClassName, `${rootClassName}--${transcriptState}`)}
-        data-testid='voice-recording-transcript'
-      >
+      <div className={rootClassName} data-testid='voice-recording-transcript'>
         <VoiceRecordingTranscriptStatus state={transcriptState} />
       </div>
     );
@@ -101,11 +98,7 @@ export const VoiceRecordingTranscript = ({
         )}
       </div>
       {exceedsExpandedLimit && (
-        <Modal
-          className='str-chat__voice-recording-transcript-modal'
-          onClose={closeFullTranscript}
-          open={isFullTranscriptOpen}
-        >
+        <Modal onClose={closeFullTranscript} open={isFullTranscriptOpen}>
           <FullTranscriptViewer languageCodes={languageCodes} text={text} />
         </Modal>
       )}

@@ -1,11 +1,24 @@
-import type { Attachment, AttachmentTranscriptResponse } from 'stream-chat';
+import type { Attachment } from 'stream-chat';
 
 import type { TranscriptState } from './constants';
 
 export type VoiceRecordingTranscriptProps = {
+  /** The voice recording attachment whose `voice_transcript` is shown. */
   attachment: Attachment;
+  /**
+   * Past this many characters the transcript collapses to 3 lines behind a toggle in its header.
+   * Defaults to 120.
+   */
   collapsedCharacterLimit?: number;
+  /**
+   * Past this many characters the expanded transcript stops at 12 lines and offers the full text
+   * in a modal. Defaults to 480.
+   */
   expandedCharacterLimit?: number;
+  /**
+   * Shows the languages detected in the recording under the transcript, e.g. "Transcribed in
+   * English, Spanish". Defaults to false.
+   */
   showLanguage?: boolean;
 };
 
@@ -27,29 +40,4 @@ export type VoiceRecordingTranscriptStatusProps = {
 export type FullTranscriptViewerProps = {
   text: string;
   languageCodes?: string[];
-};
-
-export type TranscriptOverflowParams = {
-  collapsedCharacterLimit: number;
-  expandedCharacterLimit: number;
-  text: string;
-};
-
-export type TranscriptOverflow = {
-  exceedsExpandedLimit: boolean;
-  isCollapsible: boolean;
-};
-
-export type TranscriptLanguageLabelParams = {
-  displayLanguage: string;
-  languageCode: string;
-};
-
-export type TranscriptLanguagesLabelParams = {
-  displayLanguage: string;
-  languageCodes: string[];
-};
-
-export type TranscriptStateParams = {
-  voiceTranscript?: AttachmentTranscriptResponse;
 };

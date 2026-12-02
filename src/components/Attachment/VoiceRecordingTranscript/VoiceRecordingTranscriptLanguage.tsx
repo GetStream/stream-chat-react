@@ -11,7 +11,7 @@ export const VoiceRecordingTranscriptLanguage = ({
   const { t, userLanguage } = useTranslationContext();
 
   const languages = useMemo(
-    () => getTranscriptLanguagesLabel({ displayLanguage: userLanguage, languageCodes }),
+    () => getTranscriptLanguagesLabel(languageCodes, userLanguage),
     [languageCodes, userLanguage],
   );
 

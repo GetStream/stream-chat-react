@@ -172,13 +172,10 @@ src/components/Attachment/VoiceRecordingTranscript/
 ├── hooks/
 │   ├── useVoiceTranscriptStatus.ts         # configState + ownCapabilities + request store → status (phase 3)
 │   └── useTranscribeVoiceMessage.ts        # (phase 4)
-├── utils/
-│   ├── getTranscriptOverflow.ts            # character limits → isCollapsible, exceedsExpandedLimit
-│   ├── getTranscriptState.ts               # voice_transcript → text | failed | noSpeech | none
-│   ├── getTranscriptLanguageLabel.ts       # code → "English" via Intl.DisplayNames, falls back to the code
-│   └── getTranscriptLanguagesLabel.ts      # codes → "English, Spanish, German" via Intl.ListFormat
+├── utils.ts                                # getTranscriptState (text | failed | noSpeech | none), getTranscriptOverflow
+│                                           # (character limits), getTranscriptLanguagesLabel ("English, Spanish, German")
 ├── constants.ts                            # character limits, root class name; RECENT_MESSAGE_WINDOW_MS later
-├── types.ts
+├── types.ts                                # component props; only VoiceRecordingTranscriptProps is public
 ├── __tests__/
 └── index.ts
 ```
@@ -216,15 +213,15 @@ Branch `feat/voice-note-transcript` (from `master`):
 
 ## 6b. Phase 2, implemented
 
-| File                                                                | Change                                                                                                                       |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/Attachment/VoiceRecordingTranscript/`               | The phase 1 file became a folder: header toggle, 3-line clamp, 12-line cap, "View full transcript" modal, language line.     |
-| `src/components/Icons/icons.tsx`                                    | `IconSparkles` (placeholder path).                                                                                           |
-| `src/components/Attachment/styling/VoiceRecordingTranscript.scss`   | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                            |
-| `src/i18n/keys.ts`, `catalog.fixture.json`                          | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                 |
-| `__tests__/`, `utils/__tests__/`                                    | Collapse, expand, cap, modal open and close, language line, custom limits, whitespace-only text, axe collapsed and expanded. |
-| `VoiceRecordingTranscriptStatus.tsx`, `utils/getTranscriptState.ts` | "Transcript unavailable" for `voice_transcript.error`, "No speech detected" for a `voice_transcript` without text or error.  |
-| `utils/getTranscriptLanguagesLabel.ts`, `showLanguage` prop         | The language line is opt-in and lists every detected language.                                                               |
+| File                                                              | Change                                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/Attachment/VoiceRecordingTranscript/`             | The phase 1 file became a folder: header toggle, 3-line clamp, 12-line cap, "View full transcript" modal, language line.     |
+| `src/components/Icons/icons.tsx`                                  | `IconSparkles` (placeholder path).                                                                                           |
+| `src/components/Attachment/styling/VoiceRecordingTranscript.scss` | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                            |
+| `src/i18n/keys.ts`, `catalog.fixture.json`                        | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                 |
+| `__tests__/` (component and `utils.test.ts`)                      | Collapse, expand, cap, modal open and close, language line, custom limits, whitespace-only text, axe collapsed and expanded. |
+| `VoiceRecordingTranscriptStatus.tsx`, `getTranscriptState`        | "Transcript unavailable" for `voice_transcript.error`, "No speech detected" for a `voice_transcript` without text or error.  |
+| `getTranscriptLanguagesLabel`, `showLanguage` prop                | The language line is opt-in and lists every detected language.                                                               |
 
 Behaviour: with `showLanguage`, the language line shows whenever the text is not clamped (short transcripts and expanded ones), listing every detected language named in the user's language. Expanded state is React state, so it resets when a virtualized row remounts.
 
