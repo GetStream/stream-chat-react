@@ -30,7 +30,7 @@ const hideElement = (element: HTMLElement) => {
  * nothing covers them.
  *
  * While covered, an element the base adds is hidden as it appears, one it removes is forgotten,
- * and a change the base makes to one of those values (through its own props) is kept as the
+ * one it moves keeps its own values, and a change the base makes to one of those values (through its own props) is kept as the
  * value to give back, while the element stays hidden.
  *
  * The base stays mounted throughout, so it keeps its state and scroll position.
@@ -63,11 +63,14 @@ export const useHideCoveredSlotBase = (
     // Every record left here is the base's own doing: the hook's writes are taken off the queue
     // right after it makes them. All records are read before any element is hidden again, so one
     // record's re-hiding cannot mask a change another record reports.
+    // The DOM reports a moved element as removed and added again, so an element is forgotten only
+    // if it has left the section once all records are read; a moved one keeps its own values.
     const applyRecords = (records: MutationRecord[]) => {
       const changed = new Set<HTMLElement>();
+      const removed = new Set<Node>();
       records.forEach((record) => {
         if (record.type === 'childList') {
-          record.removedNodes.forEach((node) => ownValues.delete(node as HTMLElement));
+          record.removedNodes.forEach((node) => removed.add(node));
           record.addedNodes.forEach(hide);
           return;
         }
@@ -82,6 +85,9 @@ export const useHideCoveredSlotBase = (
         } else if (element.style.display !== 'none') {
           own.display = element.style.display;
         }
+      });
+      removed.forEach((node) => {
+        if (node.parentNode !== section) ownValues.delete(node as HTMLElement);
       });
       changed.forEach(hideElement);
       observer?.takeRecords();

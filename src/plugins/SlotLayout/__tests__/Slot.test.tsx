@@ -236,6 +236,41 @@ describe('Slot', () => {
     expect(screen.getByTestId('swapped')).toBeVisible();
   });
 
+  it('gives elements the base reorders while covered their own values back', () => {
+    let reverse = () => undefined as void;
+    const ReorderingBase = () => {
+      const [ids, setIds] = useState(['a', 'b', 'c']);
+      reverse = () => setIds((current) => [...current].reverse());
+      return (
+        <>
+          {ids.map((id) => (
+            <div data-testid={`pane-${id}`} key={id} />
+          ))}
+        </>
+      );
+    };
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: () => <ReorderingBase />,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+
+    act(() => reverse());
+    act(() => controller.popLayer('secondary'));
+
+    ['a', 'b', 'c'].forEach((id) => {
+      const pane = screen.getByTestId(`pane-${id}`);
+      expect(pane).toBeVisible();
+      expect(pane).not.toHaveAttribute('aria-hidden');
+      expect(pane).not.toHaveAttribute('inert');
+    });
+    expect(
+      Array.from(document.querySelector('[data-slot="secondary"]')?.children ?? [])
+        .slice(0, 3)
+        .map((element) => element.getAttribute('data-testid')),
+    ).toEqual(['pane-c', 'pane-b', 'pane-a']);
+  });
+
   it('hides a base that is bare text while a layer covers it', () => {
     const controller = renderSlot(<Slot fallback='Pick a channel' slot='secondary' />);
     const text = screen.getByText('Pick a channel');
