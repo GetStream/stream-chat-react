@@ -1,3 +1,25 @@
+## [14.18.0](https://github.com/GetStream/stream-chat-react/compare/v14.17.0...v14.18.0) (2026-12-02)
+
+### Bug Fixes
+
+* **AIConversation:** stop the question before an edit from taking its key ([#3483](https://github.com/GetStream/stream-chat-react/issues/3483)) ([ee22052](https://github.com/GetStream/stream-chat-react/commit/ee2205270c6a7594f975a9a6d8c02b6269a998fa))
+* **MediaRecorder:** stop the recording timer when the preview unmounts ([#3485](https://github.com/GetStream/stream-chat-react/issues/3485)) ([93bb9ea](https://github.com/GetStream/stream-chat-react/commit/93bb9ea069fc30c2361ed6178d80e0201360b2c0))
+* **Poll:** catch a suggested option that duplicates a translated one ([99194fb](https://github.com/GetStream/stream-chat-react/commit/99194fbd6617cc701548481f318b860822fd9991))
+* **Poll:** hide the translation indicator on deleted poll messages ([d335127](https://github.com/GetStream/stream-chat-react/commit/d3351274248048d7237fd37da7df7bc8205609fb))
+
+### Features
+
+* **ai-components:** regenerate and edit with ‹ i/n › message versions (v14) ([#3454](https://github.com/GetStream/stream-chat-react/issues/3454)) ([b253f61](https://github.com/GetStream/stream-chat-react/commit/b253f612aa6dd62757b0b3264d2172f3eff39fe8))
+* **Poll:** render poll translations in the reader's language ([8fa9b5f](https://github.com/GetStream/stream-chat-react/commit/8fa9b5f9228ba3b61abe25dc6c298a724516c236))
+* **Poll:** render poll translations in the reader's language ([#3341](https://github.com/GetStream/stream-chat-react/issues/3341)) ([2751d98](https://github.com/GetStream/stream-chat-react/commit/2751d98cea51e5bd7e64cd350f448c41b4cc8010)), closes [#3338](https://github.com/GetStream/stream-chat-react/issues/3338) [GetStream/stream-chat-js#1878](https://github.com/GetStream/stream-chat-js/issues/1878) [#3338](https://github.com/GetStream/stream-chat-react/issues/3338) [GetStream/stream-chat-js#1938](https://github.com/GetStream/stream-chat-js/issues/1938)
+
+### Refactors
+
+* **MessageTranslationIndicator:** drop the optional chain on the client ([54e486b](https://github.com/GetStream/stream-chat-react/commit/54e486b17905d0dc31b57d5fc528b2ede4dbeb3f))
+* **MessageTranslationIndicator:** name the text and poll translation checks ([9cdf04f](https://github.com/GetStream/stream-chat-react/commit/9cdf04f5a943611d0e7a295bcb1624eb4fd6b0b0))
+* **MessageTranslationViewContext:** rename hasI18n to defaultToTranslated ([7ebdb3e](https://github.com/GetStream/stream-chat-react/commit/7ebdb3e78bf98e71ff99b9622fdd7231da07ed6e))
+* **Poll:** pass translationView through PollContext ([676b232](https://github.com/GetStream/stream-chat-react/commit/676b232a2fcf0dac62ad417c6d175c60353b91b7))
+
 ## [14.17.0](https://github.com/GetStream/stream-chat-react/compare/v14.16.1...v14.17.0) (2026-11-11)
 
 ### Bug Fixes
