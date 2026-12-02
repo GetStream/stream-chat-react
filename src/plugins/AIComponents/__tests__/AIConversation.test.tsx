@@ -550,6 +550,30 @@ describe('AIPendingMessageTracker', () => {
     expect(entries[3].pending).toBe(pending);
   });
 
+  it('takes no older question for the copy of an edit first seen once the edited one is gone', () => {
+    const tracker = new AIPendingMessageTracker();
+    const q1 = user('u1', 'Hello');
+    const r1 = reply('a1', 'Hi!');
+    tracker.entries([q1, r1, user('u2', 'Plan my day'), reply('a2', 'Sure.')]);
+    // Editing u2 hides it and its reply as soon as the edit is answered, which can be before the
+    // edit's message on its way is first seen.
+    const pending = { id: 'local-edit', text: 'Plan my week' };
+    const whilePending = tracker.entries([q1, r1], pending);
+    expect(whilePending.map((entry) => entry.id)).toEqual(['u1', 'a1', 'local-edit']);
+    expect(whilePending[2].pending).toBe(pending);
+
+    const copy = user('local-edit', 'Plan my week');
+    for (const entries of [
+      tracker.entries([q1, r1, copy], pending),
+      tracker.entries([q1, r1, copy]),
+    ]) {
+      const ids = entries.map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(entries.find((entry) => entry.message === q1)?.id).toBe('u1');
+      expect(ids).toEqual(['u1', 'a1', 'local-edit']);
+    }
+  });
+
   it('shows a question once when its copy arrives in the update that first passes it', () => {
     const history = [user('u1', 'Hello'), reply('a1', 'Hi!')];
     const { rerender } = render(<AIConversation messages={history} />);
