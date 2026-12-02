@@ -283,7 +283,9 @@ describe('useChannelPreviewInfo', () => {
         channel: { member_count: 10 },
         members: [
           generateMember({ user: clientUser }),
-          generateMember({ user: generateUser({ name: 'Anne Smith' }) }),
+          generateMember({
+            user: generateUser({ image: 'https://anne.jpg', name: 'Anne Smith' }),
+          }),
         ],
       });
 
@@ -291,9 +293,45 @@ describe('useChannelPreviewInfo', () => {
         wrapper: createWrapper(client),
       });
 
-      // Not a DM, so the avatar shows the people icon rather than Anne's initials.
+      // Not a DM: no title, image or avatar name from Anne, and the group shows its loaded members.
+      expect(result.current.isGroupChannel).toBe(true);
+      expect(result.current.displayTitle).toBeUndefined();
+      expect(result.current.displayImage).toBeUndefined();
+      expect(result.current.avatarName).toBeUndefined();
+      expect(result.current.groupChannelDisplayInfo.members).toEqual(
+        expect.arrayContaining([expect.objectContaining({ userName: 'Anne Smith' })]),
+      );
+    });
+
+    it('counts a member added after the query before member_count catches up', async () => {
+      const { channel, client } = await getClientAndChannel({
+        channel: { member_count: 2 },
+        members: [
+          generateMember({ user: clientUser }),
+          generateMember({ user: generateUser({ name: 'Anne Smith' }) }),
+        ],
+      });
+
+      const { result } = renderHook(() => useChannelPreviewInfo({ channel }), {
+        wrapper: createWrapper(client),
+      });
+      expect(result.current.isGroupChannel).toBe(false);
+
+      // `member.added` adds the member to `channel.state.members` but leaves `member_count` at 2.
+      act(() => {
+        client.dispatchEvent({
+          channel_id: channel.id,
+          channel_type: channel.type,
+          cid: channel.cid,
+          member: generateMember({ user: generateUser({ name: 'Bob Lee' }) }),
+          type: 'member.added',
+        } as Event);
+      });
+
+      expect(channel.state.member_count).toBe(2);
       expect(result.current.isGroupChannel).toBe(true);
       expect(result.current.avatarName).toBeUndefined();
+      expect(result.current.displayTitle).toBe('Anne Smith, Bob Lee');
     });
 
     it('treats a channel with member_count 2 as a DM', async () => {
@@ -310,6 +348,7 @@ describe('useChannelPreviewInfo', () => {
       });
 
       expect(result.current.isGroupChannel).toBe(false);
+      expect(result.current.displayTitle).toBe('Anne Smith');
       expect(result.current.avatarName).toBe('Anne Smith');
     });
 

@@ -173,6 +173,16 @@ describe('channel title and avatar', () => {
     expect(container.querySelector('[title="SmithAnne"]')).toBeNull();
   });
 
+  it('counts a group by its member_count when only one other member is loaded', async () => {
+    // queryChannels with a member limit: a 10-member group arrives with two members loaded.
+    const { places } = await renderChannel({
+      channelData: { member_count: 10 },
+      users: [unnamedUser('bob')],
+    });
+
+    expectEverywhere(places, { avatar: { icon: 'users' }, title: 'Unnamed channel' });
+  });
+
   it('shows the people icon and "Unnamed channel" for a group without a name', async () => {
     const { container, places } = await renderChannel({
       users: [unnamedUser('bob'), unnamedUser('SmithAnne')],
