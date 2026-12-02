@@ -546,6 +546,10 @@ export type TranslationCatalog = {
   'notification.reason.unknownError': 'unknown error';
   'notification.reason.unsupportedFileType': 'unsupported file type';
   'notification.replySearchFailed': 'Thread has not been found';
+  'notification.scheduledMessageBlocked': "This message can't be scheduled";
+  'notification.scheduledMessageCompositionEnded': 'This scheduled message can no longer be edited';
+  'notification.scheduledMessageCreateFailed': "Couldn't schedule message. Try again";
+  'notification.scheduledMessageUpdateFailed': "Couldn't update the scheduled message. Try again";
   'poll.actions.suggestOption.label': 'Suggest an Option';
   'poll.actions.viewComments.label_one': 'View {{count}} Comment';
   'poll.actions.viewComments.label_other': 'View {{count}} Comments';

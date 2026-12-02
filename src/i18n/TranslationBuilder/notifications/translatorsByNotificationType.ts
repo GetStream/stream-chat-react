@@ -51,6 +51,23 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
         'Reached the vote limit. Remove an existing vote first.',
       ),
     [CORE_NOTIFICATION_TYPE.pollCreateFailed]: translatePollCreateFailed,
+    [CORE_NOTIFICATION_TYPE.scheduledMessageBlocked]: ({ t }) =>
+      t('notification.scheduledMessageBlocked', "This message can't be scheduled"),
+    [CORE_NOTIFICATION_TYPE.scheduledMessageCompositionEnded]: ({ t }) =>
+      t(
+        'notification.scheduledMessageCompositionEnded',
+        'This scheduled message can no longer be edited',
+      ),
+    [CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed]: ({ t }) =>
+      t(
+        'notification.scheduledMessageCreateFailed',
+        "Couldn't schedule message. Try again",
+      ),
+    [CORE_NOTIFICATION_TYPE.scheduledMessageUpdateFailed]: ({ t }) =>
+      t(
+        'notification.scheduledMessageUpdateFailed',
+        "Couldn't update the scheduled message. Try again",
+      ),
   };
 
 /**
