@@ -5,6 +5,7 @@ import type { Channel, LocalMessage } from 'stream-chat';
 import { useComponentContext, useTranslationContext } from '../../context';
 import { useIsMounted } from '../Channel/hooks/useIsMounted';
 import { useWSConnectionState } from '../Chat/hooks/useWSConnectionState';
+import type { ChannelDisplayState } from '../ChannelListItem/channelDisplayState';
 import { useChannelDisplayName } from '../ChannelListItem/hooks/useChannelDisplayName';
 import { Prompt } from '../Dialog';
 import { QuotedMessagePreviewUI } from '../MessageComposer/QuotedMessagePreview';
@@ -52,6 +53,7 @@ export type ScheduleTimeDialogProps = {
   /** Closes the dialog once it resolves. */
   submit: (scheduledAt: Date) => Promise<unknown>;
   title: string;
+  fallbackChannelDisplayState?: ChannelDisplayState;
   initialScheduledAt?: Date;
   /** Above the preview; "Message to {{ name }}" by default. */
   previewLabel?: string;
@@ -90,6 +92,7 @@ export const ScheduleTimeDialog = ({
   channel,
   close,
   errorMessage,
+  fallbackChannelDisplayState,
   initialScheduledAt,
   previewLabel,
   previewMessage,
@@ -103,7 +106,7 @@ export const ScheduleTimeDialog = ({
     ScheduleDateInput = DefaultScheduleDateInput,
     ScheduleTimeInput = DefaultScheduleTimeInput,
   } = useComponentContext();
-  const channelDisplayName = useChannelDisplayName(channel);
+  const channelDisplayName = useChannelDisplayName(channel, fallbackChannelDisplayState);
   const isOnline = useWSConnectionState()?.isHealthy ?? false;
   const isMounted = useIsMounted();
 

@@ -27,7 +27,10 @@ import { WithComponents } from '../../../context/WithComponents';
 import { Streami18n } from '../../../i18n';
 import {
   convertDateToTimestamp,
+  generateMember,
   generateScheduledMessage,
+  generateScheduledMessageChannel,
+  generateUser,
   getTestClientWithUser,
   hydrateScheduledMessages,
   mockChatContext,
@@ -849,6 +852,50 @@ describe('ScheduledMessageActions', () => {
     await openActionsMenu();
 
     expect(getMenuLabels()).toEqual(['Reschedule', 'Delete', 'Copy link']);
+  });
+
+  describe('for a channel the client has not loaded', () => {
+    const sara = generateUser({ id: 'sara', name: 'Sara Lee' });
+
+    const toSara = (data: Partial<ScheduledMessageResponse> = {}) =>
+      generateScheduledMessage({
+        channel: generateScheduledMessageChannel({
+          members: [
+            generateMember({ user: sara }),
+            generateMember({ user: generateUser({ id: 'user-id' }) }),
+          ],
+        }),
+        cid,
+        message: { custom: {}, text: 'Happy birthday Sara!' },
+        scheduled_at: convertDateToTimestamp(new Date(2026, 9, 29, 9, 0)),
+        ...data,
+      });
+
+    it('names the member the server sent in the delete confirmation', async () => {
+      await renderActions({ scheduledMessage: toSara() });
+
+      await selectAction('delete');
+      const alert = await screen.findByTestId('delete-scheduled-message-alert');
+
+      expect(alert).toHaveTextContent(
+        "This message to Sara Lee won't be sent. This can't be undone.",
+      );
+    });
+
+    it('names the member the server sent when rescheduling a failed message', async () => {
+      await renderActions({
+        scheduledMessage: toSara({
+          failure_reason: SCHEDULED_MESSAGE_FAILURE_REASON.InternalError,
+          scheduled_at: convertDateToTimestamp(new Date(2026, 9, 27, 9, 0)),
+          status: SCHEDULED_MESSAGE_STATUS.Failed,
+        }),
+      });
+
+      await selectAction('reschedule');
+      const dialog = await screen.findByTestId('schedule-message-dialog');
+
+      expect(dialog).toHaveTextContent('Message to Sara Lee');
+    });
   });
 
   it('has no accessibility violations with the menu open', async () => {

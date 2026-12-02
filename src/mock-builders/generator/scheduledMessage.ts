@@ -1,5 +1,9 @@
 import { nanoid } from 'nanoid';
-import type { ScheduledMessageResponse, UserResponse } from 'stream-chat';
+import type {
+  ScheduledMessageChannelResponse,
+  ScheduledMessageResponse,
+  UserResponse,
+} from 'stream-chat';
 
 import { convertDateToTimestamp } from './time';
 
@@ -25,4 +29,21 @@ export const generateScheduledMessage = (
   };
 
   return scheduledMessage;
+};
+
+export const generateScheduledMessageChannel = (
+  data: Partial<ScheduledMessageChannelResponse> = {},
+): ScheduledMessageChannelResponse => {
+  const { members = [] } = data;
+
+  const scheduledMessageChannel: ScheduledMessageChannelResponse = {
+    cid: 'messaging:general',
+    id: 'general',
+    member_count: members.length,
+    members,
+    type: 'messaging',
+    ...data,
+  };
+
+  return scheduledMessageChannel;
 };

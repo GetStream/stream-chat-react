@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -55,6 +56,7 @@ import {
 } from './translations';
 import {
   getChannelByCid,
+  getChannelDisplayStateFromSummary,
   getFocusTargetAfterRowRemoval,
   isFailedScheduledMessage,
   isScheduledMessageRequestInFlight,
@@ -96,10 +98,15 @@ export const ScheduledMessageItem = ({
   const isMounted = useIsMounted();
 
   const { cid, failure_reason, id, scheduled_at, status } = scheduledMessage;
-  // shown from a loaded channel only; an action creates the instance it needs
+  // an action creates the instance it needs
   const loadedChannel = client.channelManager.get(cid);
+  const fallbackChannelDisplayState = useMemo(
+    () => getChannelDisplayStateFromSummary(scheduledMessage.channel),
+    [scheduledMessage.channel],
+  );
   const { displayImage, displayTitle, groupChannelDisplayInfo } = useChannelPreviewInfo({
     channel: loadedChannel,
+    fallbackDisplayState: fallbackChannelDisplayState,
   });
   const capabilities = useChannelCapabilities({ channel: loadedChannel });
   const editUnavailableId = useStableId();
@@ -308,6 +315,7 @@ export const ScheduledMessageItem = ({
           <ScheduleTimeDialog
             channel={getChannel()}
             close={closeDialog}
+            fallbackChannelDisplayState={fallbackChannelDisplayState}
             {...rescheduleDialogProps}
           />
         )}

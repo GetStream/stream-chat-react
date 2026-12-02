@@ -22,11 +22,15 @@ import { WithComponents } from '../../../context/WithComponents';
 import { Streami18n } from '../../../i18n';
 import {
   convertDateToTimestamp,
+  generateMember,
   generatePoll,
   generateScheduledMessage,
+  generateScheduledMessageChannel,
+  generateUser,
   getScheduledMessagesPaginator,
   getTestClientWithUser,
   hydrateScheduledMessages,
+  initClientWithChannels,
   mockChatContext,
 } from '../../../mock-builders';
 import type { ScheduledMessageSearchFilter } from '../hooks';
@@ -118,6 +122,25 @@ const getListedTexts = () =>
     .map(
       (item) => item.querySelector('.str-chat__summarized-message-preview')?.textContent,
     );
+
+const getRowChannelName = () =>
+  screen
+    .getByTestId('scheduled-message-item')
+    .querySelector('.str-chat__scheduled-message-item__channel-name')?.textContent;
+
+const getRowImageSources = () =>
+  Array.from(
+    screen.getByTestId('scheduled-message-item').querySelectorAll('img'),
+    (image) => image.getAttribute('src'),
+  );
+
+const currentUser = generateUser({ id: 'user-id', name: 'Me' });
+const sara = generateUser({ id: 'sara', image: 'sara.png', name: 'Sara Lee' });
+const ana = generateUser({ id: 'ana', image: 'ana.png', name: 'Ana Kovač' });
+const marko = generateUser({ id: 'marko', image: 'marko.png', name: 'Marko Petrov' });
+
+const inChannel = (channel: ScheduledMessageResponse['channel']) =>
+  generateScheduledMessage({ channel, cid });
 
 const getPaginator = (client: StreamChat) => getScheduledMessagesPaginator(client, cid);
 
@@ -703,6 +726,95 @@ describe('ScheduledMessageList', () => {
 
       expect(document.activeElement).toBe(outside);
       outside.remove();
+    });
+  });
+
+  describe('for a channel the client has not loaded', () => {
+    it('names a direct message after the other member the server sent', async () => {
+      await renderList({
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              members: [
+                generateMember({ user: sara }),
+                generateMember({ user: currentUser }),
+              ],
+            }),
+          ),
+        ],
+      });
+
+      expect(getRowChannelName()).toBe('Sara Lee');
+      expect(getRowImageSources()).toContain('sara.png');
+    });
+
+    it('names a channel after the name and image the server sent', async () => {
+      await renderList({
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              image: 'team.png',
+              member_count: 12,
+              name: 'Design team',
+            }),
+          ),
+        ],
+      });
+
+      expect(getRowChannelName()).toBe('Design team');
+      expect(getRowImageSources()).toContain('team.png');
+    });
+
+    it('names an unnamed group after the members the server sent', async () => {
+      await renderList({
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              members: [
+                generateMember({ user: ana }),
+                generateMember({ user: marko }),
+                generateMember({ user: currentUser }),
+              ],
+            }),
+          ),
+        ],
+      });
+
+      expect(getRowChannelName()).toBe('Ana Kovač, Marko Petrov');
+      expect(getRowImageSources()).toEqual(
+        expect.arrayContaining(['ana.png', 'marko.png']),
+      );
+    });
+
+    it("draws a loaded channel from its own state, not the server's summary", async () => {
+      const { client } = await initClientWithChannels({
+        channelsData: [
+          {
+            channel: { id: 'general', type: 'messaging' },
+            members: [
+              generateMember({ user: sara }),
+              generateMember({ user: currentUser }),
+            ],
+          },
+        ],
+        customUser: currentUser,
+      });
+
+      await renderList({
+        client,
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              members: [
+                generateMember({ user: generateUser({ id: 'ghost', name: 'Ghost' }) }),
+                generateMember({ user: currentUser }),
+              ],
+            }),
+          ),
+        ],
+      });
+
+      expect(getRowChannelName()).toBe('Sara Lee');
     });
   });
 

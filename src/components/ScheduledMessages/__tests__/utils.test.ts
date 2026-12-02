@@ -1,11 +1,18 @@
 import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, MessageComposer } from 'stream-chat';
 
-import { generateScheduledMessage, getTestClientWithUser } from '../../../mock-builders';
+import {
+  generateMember,
+  generateScheduledMessage,
+  generateScheduledMessageChannel,
+  generateUser,
+  getTestClientWithUser,
+} from '../../../mock-builders';
 import {
   formatTimeZoneOffset,
   fromInputValues,
   getChannelByCid,
+  getChannelDisplayStateFromSummary,
   getDefaultScheduledAt,
   getFocusTargetAfterRowRemoval,
   getScheduleDialogId,
@@ -34,6 +41,33 @@ describe('scheduled message utils', () => {
     const channel = client.channel('messaging', 'general');
 
     expect(getChannelByCid(client, 'messaging:general')).toBe(channel);
+  });
+
+  describe('channel display state from a scheduled message channel', () => {
+    it('is undefined without a channel', () => {
+      expect(getChannelDisplayStateFromSummary(undefined)).toBeUndefined();
+    });
+
+    it("takes the channel's name and image as its custom data", () => {
+      const displayState = getChannelDisplayStateFromSummary(
+        generateScheduledMessageChannel({ image: 'team.png', name: 'Team room' }),
+      );
+
+      expect(displayState?.data).toEqual({
+        custom: { image: 'team.png', name: 'Team room' },
+      });
+    });
+
+    it('keys the members by user ID', () => {
+      const neil = generateUser({ id: 'neil', name: 'Neil Hannah' });
+      const neilMember = generateMember({ user: neil });
+
+      const displayState = getChannelDisplayStateFromSummary(
+        generateScheduledMessageChannel({ members: [neilMember] }),
+      );
+
+      expect(displayState?.members).toEqual({ neil: neilMember });
+    });
   });
 
   it('tells a scheduled message whose request is in flight from one whose request is queued', () => {

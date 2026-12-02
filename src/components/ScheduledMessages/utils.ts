@@ -10,11 +10,13 @@ import type {
   Channel,
   LocalScheduledMessage,
   MessageComposer,
+  ScheduledMessageChannelResponse,
   ScheduledMessageSubmitResult,
   StreamChat,
   UserResponse,
 } from 'stream-chat';
 
+import type { ChannelDisplayState } from '../ChannelListItem/channelDisplayState';
 import type { AddNotificationParams } from '../Notifications';
 import {
   SCHEDULED_MESSAGE_REQUEST_STATE,
@@ -36,6 +38,20 @@ export const getChannelByCid = (client: StreamChat, cid: string) => {
   const [type, id] = cid.split(':');
   const channel = client.channel(type, id);
   return channel;
+};
+
+export const getChannelDisplayStateFromSummary = (
+  channelSummary: ScheduledMessageChannelResponse | undefined,
+): ChannelDisplayState | undefined => {
+  if (!channelSummary) return undefined;
+
+  const { image, members, name } = channelSummary;
+
+  const membersByUserId = Object.fromEntries(
+    members.map((member) => [member.user_id, member]),
+  );
+
+  return { data: { custom: { image, name } }, members: membersByUserId };
 };
 
 export const getScheduleDialogId = ({
