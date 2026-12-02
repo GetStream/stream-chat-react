@@ -1,9 +1,12 @@
-import type { Attachment } from 'stream-chat';
+import type { Attachment, AttachmentTranscriptResponse } from 'stream-chat';
+
+import type { TranscriptState } from './constants';
 
 export type VoiceRecordingTranscriptProps = {
   attachment: Attachment;
   collapsedCharacterLimit?: number;
   expandedCharacterLimit?: number;
+  showLanguage?: boolean;
 };
 
 export type VoiceRecordingTranscriptHeaderProps = {
@@ -14,12 +17,16 @@ export type VoiceRecordingTranscriptHeaderProps = {
 };
 
 export type VoiceRecordingTranscriptLanguageProps = {
-  languageCode: string;
+  languageCodes: string[];
+};
+
+export type VoiceRecordingTranscriptStatusProps = {
+  state: typeof TranscriptState.Failed | typeof TranscriptState.NoSpeech;
 };
 
 export type FullTranscriptViewerProps = {
   text: string;
-  languageCode?: string;
+  languageCodes?: string[];
 };
 
 export type TranscriptOverflowParams = {
@@ -36,4 +43,13 @@ export type TranscriptOverflow = {
 export type TranscriptLanguageLabelParams = {
   displayLanguage: string;
   languageCode: string;
+};
+
+export type TranscriptLanguagesLabelParams = {
+  displayLanguage: string;
+  languageCodes: string[];
+};
+
+export type TranscriptStateParams = {
+  voiceTranscript?: AttachmentTranscriptResponse;
 };

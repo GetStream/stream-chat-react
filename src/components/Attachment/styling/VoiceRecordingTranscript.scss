@@ -73,6 +73,21 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     @include utils.ellipsis-text-clamp-lines(12);
   }
 
+  #{$transcript}__status {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-xxs);
+    margin: 0;
+    color: var(--str-chat__text-secondary);
+    font: var(--str-chat__font-caption-emphasis);
+
+    #{$transcript}__status__icon {
+      flex-shrink: 0;
+      width: var(--str-chat__size-16);
+      height: var(--str-chat__size-16);
+    }
+  }
+
   #{$transcript}__view-full-button {
     @include utils.unset-button(var(--str-chat__radius-sm));
     align-self: flex-start;

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 
 import { useComponentContext, useTranslationContext } from '../../../context';
@@ -7,13 +7,15 @@ import { useStableId } from '../../UtilityComponents/useStableId';
 import {
   COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT,
   EXPANDED_TRANSCRIPT_CHARACTER_LIMIT,
+  TranscriptState,
   VOICE_RECORDING_TRANSCRIPT_CLASS_NAME,
 } from './constants';
 import { FullTranscriptViewer } from './FullTranscriptViewer';
 import type { VoiceRecordingTranscriptProps } from './types';
-import { getTranscriptOverflow } from './utils';
+import { getTranscriptOverflow, getTranscriptState } from './utils';
 import { VoiceRecordingTranscriptHeader } from './VoiceRecordingTranscriptHeader';
 import { VoiceRecordingTranscriptLanguage } from './VoiceRecordingTranscriptLanguage';
+import { VoiceRecordingTranscriptStatus } from './VoiceRecordingTranscriptStatus';
 
 const rootClassName = VOICE_RECORDING_TRANSCRIPT_CLASS_NAME;
 const textClassName = `${rootClassName}__text`;
@@ -22,6 +24,7 @@ export const VoiceRecordingTranscript = ({
   attachment,
   collapsedCharacterLimit = COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT,
   expandedCharacterLimit = EXPANDED_TRANSCRIPT_CHARACTER_LIMIT,
+  showLanguage = false,
 }: VoiceRecordingTranscriptProps) => {
   const { t } = useTranslationContext();
   const { Modal = GlobalModal } = useComponentContext();
@@ -30,8 +33,14 @@ export const VoiceRecordingTranscript = ({
   const [isFullTranscriptOpen, setIsFullTranscriptOpen] = useState(false);
   const contentId = useStableId();
 
-  const { voice_transcript: { languages = [], text = '' } = {} } = attachment;
-  const [{ code: languageCode } = { code: undefined }] = languages;
+  const { voice_transcript: voiceTranscript } = attachment;
+  const { languages, text = '' } = voiceTranscript ?? {};
+
+  const transcriptState = getTranscriptState({ voiceTranscript });
+  const languageCodes = useMemo(
+    () => (showLanguage && languages ? languages.map(({ code }) => code) : []),
+    [languages, showLanguage],
+  );
   const { exceedsExpandedLimit, isCollapsible } = getTranscriptOverflow({
     collapsedCharacterLimit,
     expandedCharacterLimit,
@@ -39,13 +48,24 @@ export const VoiceRecordingTranscript = ({
   });
   const isClamped = isCollapsible && !isExpanded;
   const isCapped = isExpanded && exceedsExpandedLimit;
-  const showsLanguage = !!languageCode && !isClamped;
+  const showsLanguage = languageCodes.length > 0 && !isClamped;
 
   const toggleExpanded = useCallback(() => setIsExpanded((expanded) => !expanded), []);
   const openFullTranscript = useCallback(() => setIsFullTranscriptOpen(true), []);
   const closeFullTranscript = useCallback(() => setIsFullTranscriptOpen(false), []);
 
-  if (!text.trim()) return null;
+  if (transcriptState === TranscriptState.None) return null;
+
+  if (transcriptState !== TranscriptState.Text) {
+    return (
+      <div
+        className={clsx(rootClassName, `${rootClassName}--${transcriptState}`)}
+        data-testid='voice-recording-transcript'
+      >
+        <VoiceRecordingTranscriptStatus state={transcriptState} />
+      </div>
+    );
+  }
 
   return (
     <div className={rootClassName} data-testid='voice-recording-transcript'>
@@ -65,7 +85,7 @@ export const VoiceRecordingTranscript = ({
           {text}
         </p>
         {showsLanguage && (
-          <VoiceRecordingTranscriptLanguage languageCode={languageCode} />
+          <VoiceRecordingTranscriptLanguage languageCodes={languageCodes} />
         )}
         {isCapped && (
           <button
@@ -86,7 +106,7 @@ export const VoiceRecordingTranscript = ({
           onClose={closeFullTranscript}
           open={isFullTranscriptOpen}
         >
-          <FullTranscriptViewer languageCode={languageCode} text={text} />
+          <FullTranscriptViewer languageCodes={languageCodes} text={text} />
         </Modal>
       )}
     </div>

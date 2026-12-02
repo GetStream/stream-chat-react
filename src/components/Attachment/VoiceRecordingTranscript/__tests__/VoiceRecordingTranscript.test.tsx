@@ -45,6 +45,8 @@ const renderTranscript = (
 
 const getToggle = () => screen.getByRole('button', { name: 'Transcript' });
 const getText = (text: string) => screen.getByText(text);
+const queryViewFull = () =>
+  screen.queryByRole('button', { name: 'View full transcript' });
 
 describe('VoiceRecordingTranscript', () => {
   it('renders the title and the transcript text', () => {
@@ -61,22 +63,67 @@ describe('VoiceRecordingTranscript', () => {
     expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
   });
 
-  it('renders nothing when the transcription failed', () => {
-    renderTranscript({ error: 'unsupported_format' });
+  describe('without a transcript text', () => {
+    it('reports a failed transcription', () => {
+      renderTranscript({ error: 'unsupported_format' });
 
-    expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
+      expect(screen.getByText('Transcript unavailable')).toBeInTheDocument();
+      expect(screen.queryByText('Transcript')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('reports a recording without speech', () => {
+      renderTranscript({});
+
+      expect(screen.getByText('No speech detected')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('treats a whitespace-only transcript as no speech', () => {
+      renderTranscript({ text: '  \n ' });
+
+      expect(screen.getByText('No speech detected')).toBeInTheDocument();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = renderTranscript({ error: 'too_large' });
+
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
-  it('renders nothing when the recording has no speech', () => {
-    renderTranscript({});
+  describe('language', () => {
+    it('is hidden by default', () => {
+      renderTranscript({ languages: [{ code: 'en' }], text: SHORT_TEXT });
 
-    expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
-  });
+      expect(screen.queryByText(/Transcribed in/)).not.toBeInTheDocument();
+    });
 
-  it('renders nothing when the transcript is only whitespace', () => {
-    renderTranscript({ text: '  \n ' });
+    it('shows the detected language when turned on', () => {
+      renderTranscript(
+        { languages: [{ code: 'en' }], text: SHORT_TEXT },
+        { showLanguage: true },
+      );
 
-    expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
+      expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
+    });
+
+    it('lists every detected language', () => {
+      renderTranscript(
+        { languages: [{ code: 'en' }, { code: 'es' }, { code: 'de' }], text: SHORT_TEXT },
+        { showLanguage: true },
+      );
+
+      expect(
+        screen.getByText('Transcribed in English, Spanish, German'),
+      ).toBeInTheDocument();
+    });
+
+    it('is omitted when no language was detected', () => {
+      renderTranscript({ text: SHORT_TEXT }, { showLanguage: true });
+
+      expect(screen.queryByText(/Transcribed in/)).not.toBeInTheDocument();
+    });
   });
 
   describe('short transcript', () => {
@@ -86,29 +133,14 @@ describe('VoiceRecordingTranscript', () => {
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
       expect(getText(SHORT_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
     });
-
-    it('shows the detected language', () => {
-      renderTranscript({ languages: [{ code: 'en' }], text: SHORT_TEXT });
-
-      expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
-    });
-
-    it('names the first of several detected languages', () => {
-      renderTranscript({ languages: [{ code: 'fr' }, { code: 'en' }], text: SHORT_TEXT });
-
-      expect(screen.getByText('Transcribed in French')).toBeInTheDocument();
-    });
-
-    it('omits the language line when no language was detected', () => {
-      renderTranscript({ text: SHORT_TEXT });
-
-      expect(screen.queryByText(/Transcribed in/)).not.toBeInTheDocument();
-    });
   });
 
   describe('collapsible transcript', () => {
     it('starts collapsed with the text clamped and the language hidden', () => {
-      renderTranscript({ languages: [{ code: 'en' }], text: MEDIUM_TEXT });
+      renderTranscript(
+        { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
+        { showLanguage: true },
+      );
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
       expect(getText(MEDIUM_TEXT)).toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
@@ -125,7 +157,10 @@ describe('VoiceRecordingTranscript', () => {
     });
 
     it('expands to the full text and the language, without the full transcript link', () => {
-      renderTranscript({ languages: [{ code: 'en' }], text: MEDIUM_TEXT });
+      renderTranscript(
+        { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
+        { showLanguage: true },
+      );
 
       fireEvent.click(getToggle());
 
@@ -133,9 +168,7 @@ describe('VoiceRecordingTranscript', () => {
       expect(getText(MEDIUM_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
       expect(getText(MEDIUM_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--capped`);
       expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'View full transcript' }),
-      ).not.toBeInTheDocument();
+      expect(queryViewFull()).not.toBeInTheDocument();
     });
 
     it('collapses again', () => {
@@ -159,20 +192,19 @@ describe('VoiceRecordingTranscript', () => {
     it('caps the expanded text and offers the full transcript', () => {
       renderTranscript({ text: LONG_TEXT });
 
-      expect(
-        screen.queryByRole('button', { name: 'View full transcript' }),
-      ).not.toBeInTheDocument();
+      expect(queryViewFull()).not.toBeInTheDocument();
 
       fireEvent.click(getToggle());
 
       expect(getText(LONG_TEXT)).toHaveClass(`${TEXT_CLASS_NAME}--capped`);
-      expect(
-        screen.getByRole('button', { name: 'View full transcript' }),
-      ).toBeInTheDocument();
+      expect(queryViewFull()).toBeInTheDocument();
     });
 
     it('opens and closes the full transcript in a modal', () => {
-      renderTranscript({ languages: [{ code: 'en' }], text: LONG_TEXT });
+      renderTranscript(
+        { languages: [{ code: 'en' }], text: LONG_TEXT },
+        { showLanguage: true },
+      );
 
       fireEvent.click(getToggle());
       fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
@@ -186,22 +218,31 @@ describe('VoiceRecordingTranscript', () => {
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+
+    it('leaves the language out of the modal unless it is turned on', () => {
+      renderTranscript({ languages: [{ code: 'en' }], text: LONG_TEXT });
+
+      fireEvent.click(getToggle());
+      fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
+
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Transcribed in');
+    });
   });
 
   it('has no accessibility violations when collapsed', async () => {
-    const { container } = renderTranscript({
-      languages: [{ code: 'en' }],
-      text: MEDIUM_TEXT,
-    });
+    const { container } = renderTranscript(
+      { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
+      { showLanguage: true },
+    );
 
     expect(await axe(container)).toHaveNoViolations();
   });
 
   it('has no accessibility violations when expanded', async () => {
-    const { container } = renderTranscript({
-      languages: [{ code: 'en' }],
-      text: LONG_TEXT,
-    });
+    const { container } = renderTranscript(
+      { languages: [{ code: 'en' }], text: LONG_TEXT },
+      { showLanguage: true },
+    );
 
     fireEvent.click(getToggle());
 
