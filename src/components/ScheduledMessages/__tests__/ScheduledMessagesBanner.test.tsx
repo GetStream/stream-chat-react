@@ -393,8 +393,19 @@ describe('ScheduledMessagesBanner', () => {
     return { channel, client };
   };
 
-  it('stays hidden without the schedule-message capability', async () => {
+  it('shows scheduled messages without the schedule-message capability, as in a frozen channel', async () => {
     await renderWithoutCapability([generateScheduledMessage({ cid })]);
+
+    expect(queryBanner()).toHaveTextContent('Scheduled for');
+  });
+
+  it('stays hidden when scheduled messages are disabled for the channel', async () => {
+    const { channel } = await renderComposer({
+      scheduledMessages: [generateScheduledMessage({ cid })],
+    });
+    expect(queryBanner()).toBeInTheDocument();
+
+    act(() => channel.initializeConfig({ scheduledMessages: { enabled: false } }));
 
     expect(queryBanner()).not.toBeInTheDocument();
   });

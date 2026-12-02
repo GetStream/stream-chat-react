@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { nsToDate, Thread } from 'stream-chat';
 import type {
+  ChannelConfig,
   LocalScheduledMessage,
   MessageComposerState,
   PaginatorState,
@@ -14,10 +15,8 @@ import {
 } from '../../context';
 import { useStateStore } from '../../store';
 import { useAriaLiveAnnouncer } from '../Accessibility';
-import { useChannelCapabilities } from '../Channel/hooks/useChannelCapabilities';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import { useSuggestionsOpen } from '../TextareaComposer/hooks/useSuggestionsOpen';
-import { SCHEDULE_MESSAGE_CAPABILITY } from './constants';
 import {
   useChannelScheduledMessages,
   useChannelWideScheduledMessagesView,
@@ -29,6 +28,10 @@ import { isFailedScheduledMessage } from './utils';
 
 const selectIsLoaded = ({ items }: PaginatorState<LocalScheduledMessage>) => ({
   isLoaded: items !== undefined,
+});
+
+const selectScheduledMessagesEnabled = ({ scheduledMessages }: ChannelConfig) => ({
+  scheduledMessagesEnabled: scheduledMessages.enabled,
 });
 
 const selectIsEditing = ({
@@ -60,8 +63,9 @@ export const ScheduledMessagesBanner = () => {
   // a thread's composer lists the thread's scheduled replies
   const view = isThreadComposer ? compositionContext.scheduledMessages : channelWideView;
   const { parentId } = view;
-  const canSchedule = useChannelCapabilities({ channel }).has(
-    SCHEDULE_MESSAGE_CAPABILITY,
+  const { scheduledMessagesEnabled } = useStateStore(
+    channel.configState,
+    selectScheduledMessagesEnabled,
   );
   const { scheduledMessages } = useChannelScheduledMessages(view);
   const { pendingCount, reachedLimit } = useChannelScheduledMessageLimit(channel);
@@ -74,7 +78,7 @@ export const ScheduledMessagesBanner = () => {
 
   const failedCount = scheduledMessages.filter(isFailedScheduledMessage).length;
   const hasBanner =
-    !isEditing && (failedCount > 0 || (canSchedule && scheduledMessages.length > 0));
+    !isEditing && scheduledMessagesEnabled && scheduledMessages.length > 0;
   const isVisible = hasBanner && !suggestionsOpen;
   const [onlyScheduledMessage] = scheduledMessages.length === 1 ? scheduledMessages : [];
 
