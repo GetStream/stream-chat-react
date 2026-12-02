@@ -7,7 +7,7 @@ import type {
   UserResponse,
 } from 'stream-chat';
 
-import { useStateStore } from '../../../store/hooks/useStateStore';
+import { useStateStore } from '../../../store';
 
 export type ReceiptKind = 'delivered' | 'read';
 
