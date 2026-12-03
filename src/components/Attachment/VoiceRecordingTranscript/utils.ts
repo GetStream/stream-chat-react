@@ -1,18 +1,18 @@
-import type { AttachmentTranscriptResponse } from 'stream-chat';
-
-import { TranscriptState } from './constants';
+import { TranscriptState, TranscriptStatus } from './constants';
+import type { VoiceTranscript } from './types';
 
 export const getTranscriptState = (
-  voiceTranscript?: AttachmentTranscriptResponse,
+  voiceTranscript?: VoiceTranscript,
 ): TranscriptState => {
   if (!voiceTranscript) return TranscriptState.None;
 
-  const { error, text = '' } = voiceTranscript;
+  const { error, status = TranscriptStatus.Completed, text = '' } = voiceTranscript;
 
   if (text.trim()) return TranscriptState.Text;
-  if (error) return TranscriptState.Failed;
+  if (error || status === TranscriptStatus.Failed) return TranscriptState.Failed;
+  if (status === TranscriptStatus.Completed) return TranscriptState.NoSpeech;
 
-  return TranscriptState.NoSpeech;
+  return TranscriptState.None;
 };
 
 export const getTranscriptOverflow = (

@@ -1,7 +1,5 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { AttachmentTranscriptResponse } from 'stream-chat';
-
 import { axe } from '../../../../../axe-helper';
 import {
   ChatProvider,
@@ -13,8 +11,9 @@ import {
   mockChatContext,
 } from '../../../../mock-builders';
 import type { NotificationListProps } from '../../../Notifications';
+import { TranscriptStatus } from '../constants';
 import { VoiceRecordingTranscript } from '../VoiceRecordingTranscript';
-import type { VoiceRecordingTranscriptProps } from '../types';
+import type { VoiceRecordingTranscriptProps, VoiceTranscript } from '../types';
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
 const SHORT_TEXT = 'Running ten minutes late, start without me.';
@@ -25,7 +24,7 @@ const TEXT_CLASS_NAME = 'str-chat__message-attachment__voice-recording-transcrip
 const NoopNotificationList: React.ComponentType<NotificationListProps> = () => null;
 
 const renderTranscript = (
-  voiceTranscript?: AttachmentTranscriptResponse,
+  voiceTranscript?: VoiceTranscript,
   props: Partial<VoiceRecordingTranscriptProps> = {},
 ) =>
   render(
@@ -61,6 +60,13 @@ describe('VoiceRecordingTranscript', () => {
     renderTranscript();
 
     expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
+  });
+
+  it('renders nothing while the transcript is pending', () => {
+    renderTranscript({ status: TranscriptStatus.Pending });
+
+    expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
+    expect(screen.queryByText('No speech detected')).not.toBeInTheDocument();
   });
 
   describe('without a transcript text', () => {

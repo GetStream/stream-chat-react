@@ -12,3 +12,10 @@ export const TranscriptState = {
   Text: 'text',
 } as const;
 export type TranscriptState = (typeof TranscriptState)[keyof typeof TranscriptState];
+
+export const TranscriptStatus = {
+  Completed: 'completed',
+  Failed: 'failed',
+  Pending: 'pending',
+} as const;
+export type TranscriptStatus = (typeof TranscriptStatus)[keyof typeof TranscriptStatus];

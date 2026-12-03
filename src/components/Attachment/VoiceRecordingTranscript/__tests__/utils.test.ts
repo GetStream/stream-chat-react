@@ -1,4 +1,4 @@
-import { TranscriptState } from '../constants';
+import { TranscriptState, TranscriptStatus } from '../constants';
 import {
   getTranscriptLanguagesLabel,
   getTranscriptOverflow,
@@ -25,6 +25,33 @@ describe('getTranscriptState', () => {
 
   it('prefers the text over an error', () => {
     expect(getTranscriptState({ error: 'x', text: 'Hello' })).toBe(TranscriptState.Text);
+  });
+
+  it('has no state while the recording is still being transcribed', () => {
+    expect(getTranscriptState({ status: TranscriptStatus.Pending })).toBe(
+      TranscriptState.None,
+    );
+  });
+
+  it('shows the text of a completed transcript', () => {
+    expect(
+      getTranscriptState({ status: TranscriptStatus.Completed, text: 'Hello' }),
+    ).toBe(TranscriptState.Text);
+  });
+
+  it('reports no speech for a completed transcript without text', () => {
+    expect(getTranscriptState({ status: TranscriptStatus.Completed })).toBe(
+      TranscriptState.NoSpeech,
+    );
+  });
+
+  it('reports a failed status as failed, with or without an error', () => {
+    expect(getTranscriptState({ status: TranscriptStatus.Failed })).toBe(
+      TranscriptState.Failed,
+    );
+    expect(
+      getTranscriptState({ error: 'unavailable', status: TranscriptStatus.Failed }),
+    ).toBe(TranscriptState.Failed);
   });
 });
 

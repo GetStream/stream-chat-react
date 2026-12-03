@@ -1,6 +1,10 @@
-import type { Attachment } from 'stream-chat';
+import type { Attachment, AttachmentTranscriptResponse } from 'stream-chat';
 
-import type { TranscriptState } from './constants';
+import type { TranscriptState, TranscriptStatus } from './constants';
+
+export type VoiceTranscript = AttachmentTranscriptResponse & {
+  status?: TranscriptStatus;
+};
 
 export type VoiceRecordingTranscriptProps = {
   /** The voice recording attachment whose `voice_transcript` is shown. */
