@@ -283,6 +283,35 @@ describe('Slot', () => {
     expect(text).toBeVisible();
   });
 
+  it.each([
+    [
+      'children',
+      <Slot key='slot' slot='secondary'>
+        Hello {'Nikola'}
+      </Slot>,
+    ],
+    [
+      'a fragment fallback',
+      <Slot fallback={<>Hello {'Nikola'}</>} key='slot' slot='secondary' />,
+    ],
+  ])('hides text mixed into its base (%s) while a layer covers it', (_, slotElement) => {
+    const controller = renderSlot(slotElement);
+    const section = document.querySelector('[data-slot="secondary"]');
+    const greeting = screen.getByText('Hello');
+    const name = screen.getByText('Nikola');
+    expect(greeting.parentElement).toBe(section);
+    expect(name.parentElement).toBe(section);
+
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+    expect(greeting).not.toBeVisible();
+    expect(name).not.toBeVisible();
+
+    act(() => controller.popLayer('secondary'));
+    expect(greeting).toBeVisible();
+    expect(name).toBeVisible();
+    expect(section).toHaveTextContent('Hello Nikola');
+  });
+
   it("keeps the base's own changes made while covered, and hides it meanwhile", async () => {
     let setMinimized: (minimized: boolean) => void = () => undefined;
     const MinimizableBase = () => {

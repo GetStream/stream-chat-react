@@ -1,6 +1,10 @@
 import clsx from 'clsx';
 import React, {
+  Children,
+  cloneElement,
   forwardRef,
+  Fragment,
+  isValidElement,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -17,7 +21,7 @@ import { getChatViewEntityBinding } from '../slotBinding';
 import { hasSlotContent, renderSlotFromRegistry, useSlotRegistry } from '../slotRegistry';
 import { SlotBaseReportContext } from './SlotBaseReportContext';
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { ChatViewEntityBinding } from '../slotBinding';
 import type { SlotKindRegistry } from '../slotRegistry';
 
@@ -43,13 +47,31 @@ type SlotBaseProps = {
 const isText = (node: ReactNode): node is number | string =>
   typeof node === 'string' || typeof node === 'number';
 
+const isFragment = (node: ReactNode): node is ReactElement<{ children?: ReactNode }> =>
+  isValidElement(node) && node.type === Fragment;
+
+/**
+ * Puts each top-level piece of text in a `<span>`, e.g. both parts of `Hello {name}`, including
+ * text in a top-level fragment.
+ */
+const wrapTopLevelText = (node: ReactNode): ReactNode =>
+  Children.map(node, (child) => {
+    if (isText(child)) return <span>{child}</span>;
+    if (isFragment(child)) {
+      return cloneElement(child, undefined, wrapTopLevelText(child.props.children));
+    }
+    return child;
+  });
+
 /**
  * What a slot shows beneath its layers, rendered as the slot's own children, with no element of
  * the SDK's around it. The entity's renderer runs here, so the hooks it calls belong to the base:
  * layers and other slots opening or closing do not change them.
  *
- * Bare text gets a `<span>`, because a layer hides a covered base through its elements. Whether
- * the base renders anything is reported to the enclosing layout (see `SlotBaseReportContext`).
+ * Top-level text gets a `<span>`, because a layer hides a covered base through its elements. Text
+ * that a component in the base renders at its own top level is not reached, so it stays visible
+ * under a layer: render it inside an element. Whether the base renders anything is reported to the
+ * enclosing layout (see `SlotBaseReportContext`).
  */
 const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) => {
   const rendered = content ?? renderSlotFromRegistry(entity, slot, registry);
@@ -63,7 +85,7 @@ const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) 
   useLayoutEffect(() => () => reportSlotBase?.(slot, undefined), [reportSlotBase, slot]);
 
   if (!rendersSomething) return null;
-  return isText(shown) ? <span>{shown}</span> : <>{shown}</>;
+  return <>{wrapTopLevelText(shown)}</>;
 };
 
 type SlotLayerProps = {
@@ -94,7 +116,7 @@ const SlotLayer = ({ entity, isTop, registry, slot }: SlotLayerProps) => (
  * slot's layers over it. `children` replace the bound content as the slot's base, and `fallback`
  * shows while the base renders nothing.
  *
- * The base renders as the slot's own children, as it would without layers (bare text in a
+ * The base renders as the slot's own children, as it would without layers (top-level text in a
  * `<span>`). While a layer covers it, it stays mounted (keeping its state and scroll position) and
  * is hidden: its top-level elements get an inline `display: none`, `aria-hidden` and `inert` until
  * the last layer closes.
