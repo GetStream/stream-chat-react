@@ -12,6 +12,9 @@ import type { NextConfig } from 'next';
  */
 const singleCopyPackages = {
   '@stream-io/state-store': './node_modules/@stream-io/state-store',
+  // The SDK's `useStateStore` is a re-export from this subpath.
+  '@stream-io/state-store/react-bindings':
+    './node_modules/@stream-io/state-store/dist/bindings/react/index.mjs',
   'stream-chat': './node_modules/stream-chat',
 };
 

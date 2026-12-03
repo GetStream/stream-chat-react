@@ -15,9 +15,16 @@ import { ThreadMessageList } from './ThreadMessageList';
 
 // A reply thread in the channels view's secondary slot, opened from a message: as the slot's base,
 // or as a layer over a 2nd channel. The SDK header's back reveals what it covers; its close
-// dismisses the whole secondary panel. `useActiveThread` keeps it activated with window focus.
-export const ChannelThreadPanel = ({ thread }: { thread: ThreadType }) => {
-  useActiveThread({ activeThread: thread });
+// dismisses the whole secondary panel. `useActiveThread` keeps it activated with window focus,
+// except while `isClosing`: the thread is then only shown while the panel animates closed.
+export const ChannelThreadPanel = ({
+  isClosing,
+  thread,
+}: {
+  isClosing?: boolean;
+  thread: ThreadType;
+}) => {
+  useActiveThread({ activeThread: isClosing ? undefined : thread });
   const memberDetailClickHandlers = useMemberDetailClickHandlers(thread.channel);
 
   return (

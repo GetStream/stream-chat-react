@@ -1,10 +1,12 @@
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ChannelAvatar, WithComponents } from 'stream-chat-react';
 import {
   type ChatViewSelectorEntry,
   useChatViewNavigation,
+  useLayoutViewState,
   useSlotChannel,
+  useSlotThread,
   WorkspaceLayout,
 } from 'stream-chat-react/slot-layout';
 import {
@@ -24,8 +26,13 @@ import {
   DESKTOP_LAYOUT_BREAKPOINT,
   MAIN_CHANNEL_SLOT,
 } from '../constants';
-import { useIsSlotOccupied, useTagSkipNavigationListbox } from '../hooks';
+import {
+  useClosingThread,
+  useIsSlotOccupied,
+  useTagSkipNavigationListbox,
+} from '../hooks';
 import { MemberDetailProvider } from '../MemberDetail';
+import { ChannelThreadPanel } from '../Panels/ChannelThreadPanel';
 import { ThreadResizeHandle } from '../Resize';
 import { useSidebar } from '../../Sidebar/SidebarContext.tsx';
 
@@ -50,6 +57,26 @@ export const ChannelsView = ({
   // reality: at narrow widths the open secondary panel collapses the main column to ~0.
   const registerMainSlot = useRegisterSlotGeometry(MAIN_CHANNEL_SLOT);
   const registerSecondarySlot = useRegisterSlotGeometry(CHANNEL_THREAD_SLOT);
+  const secondarySlotElementRef = useRef<HTMLElement | null>(null);
+  const setSecondarySlotElement = useCallback(
+    (element: HTMLElement | null) => {
+      secondarySlotElementRef.current = element;
+      registerSecondarySlot(element);
+    },
+    [registerSecondarySlot],
+  );
+
+  // A reply thread on top of the secondary slot stays in the panel while the panel animates closed.
+  const { slotLayers } = useLayoutViewState();
+  const secondaryBaseThread = useSlotThread({ slot: CHANNEL_THREAD_SLOT });
+  const secondaryTopThread = slotLayers?.[CHANNEL_THREAD_SLOT]?.length
+    ? undefined
+    : secondaryBaseThread;
+  const closingThread = useClosingThread(
+    secondaryTopThread,
+    isSecondaryOpen,
+    secondarySlotElementRef,
+  );
 
   useEffect(() => {
     if (!mainChannelId || typeof window === 'undefined') return;
@@ -116,7 +143,10 @@ export const ChannelsView = ({
             className: clsx('app-chat-secondary-panel', {
               'app-chat-secondary-panel--open': isSecondaryOpen,
             }),
-            elementRef: registerSecondarySlot,
+            content: closingThread ? (
+              <ChannelThreadPanel isClosing thread={closingThread} />
+            ) : undefined,
+            elementRef: setSecondarySlotElement,
             slot: CHANNEL_THREAD_SLOT,
           },
         ]}

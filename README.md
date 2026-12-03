@@ -21,6 +21,7 @@
 - [Register](https://getstream.io/chat/trial/) to get an API key for Stream Chat
 - [React Chat Tutorial](https://getstream.io/chat/react-chat/tutorial/)
 - [AI Agent Skills](#build-with-ai-agents) for Claude Code, Cursor, and Codex
+- [MCP Server](https://mcp.getstream.io/mcp)
 - [Demo Apps](https://getstream.io/chat/demos/)
 - [Component Docs](https://getstream.io/chat/docs/sdk/react/)
 - [Chat UI Kit](https://getstream.io/chat/ui-kit/)

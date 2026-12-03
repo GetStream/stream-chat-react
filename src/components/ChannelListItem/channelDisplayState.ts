@@ -26,6 +26,19 @@ export const channelDisplayStateSelector = (
   members: state.members,
 });
 
+export const resolveChannelDisplayState = (
+  channelDisplayState: ChannelDisplayState | undefined,
+  fallbackDisplayState: ChannelDisplayState | undefined,
+) => {
+  const { data = {}, members = {} } = channelDisplayState ?? {};
+  if (Object.keys(data).length > 0 || Object.keys(members).length > 0) {
+    return channelDisplayState;
+  }
+
+  const resolvedDisplayState = fallbackDisplayState ?? channelDisplayState;
+  return resolvedDisplayState;
+};
+
 /**
  * 1. data.custom.name
  * 2. DM (exactly 2 members): other member's name, then directMessageLabel
