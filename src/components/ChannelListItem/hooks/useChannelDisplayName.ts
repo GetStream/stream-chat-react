@@ -7,7 +7,9 @@ import { useStateStore } from '../../../store';
 import {
   channelDisplayStateSelector,
   deriveChannelDisplayName,
+  resolveChannelDisplayState,
 } from '../channelDisplayState';
+import type { ChannelDisplayState } from '../channelDisplayState';
 
 /**
  * Channel display name, resolved in order:
@@ -19,11 +21,12 @@ import {
  * Re-derived from the channel's `data` and `members`, so it changes only when this channel does:
  * an updated user reaches it through the member the client replaces.
  *
- * @param channel - Channel to name. Returns undefined without one.
+ * @param channel - Channel to name.
  * @returns The display name, or undefined.
  */
 export const useChannelDisplayName = (
   channel: Channel | undefined,
+  fallbackDisplayState?: ChannelDisplayState,
 ): string | undefined => {
   const { client } = useChatContext();
   const { t } = useTranslationContext();
@@ -31,14 +34,21 @@ export const useChannelDisplayName = (
     'channelListItem.channelDisplayName.directMessage.label',
     'Direct message',
   );
-  const displayState = useStateStore(channel?.state, channelDisplayStateSelector);
+  const channelDisplayState = useStateStore(channel?.state, channelDisplayStateSelector);
   const currentUserId = client.userID ?? undefined;
 
-  return useMemo(
-    () =>
-      displayState
-        ? deriveChannelDisplayName(displayState, directMessageLabel, currentUserId)
-        : undefined,
-    [currentUserId, directMessageLabel, displayState],
-  );
+  return useMemo(() => {
+    const displayState = resolveChannelDisplayState(
+      channelDisplayState,
+      fallbackDisplayState,
+    );
+    if (!displayState) return undefined;
+
+    const displayName = deriveChannelDisplayName(
+      displayState,
+      directMessageLabel,
+      currentUserId,
+    );
+    return displayName;
+  }, [channelDisplayState, currentUserId, directMessageLabel, fallbackDisplayState]);
 };

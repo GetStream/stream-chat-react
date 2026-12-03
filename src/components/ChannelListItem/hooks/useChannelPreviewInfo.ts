@@ -9,7 +9,9 @@ import {
   deriveChannelDisplayImage,
   deriveGroupChannelDisplayInfo,
   isGroupChannelState,
+  resolveChannelDisplayState,
 } from '../channelDisplayState';
+import type { ChannelDisplayState } from '../channelDisplayState';
 import type { GroupChannelDisplayInfo } from '../utils';
 import { useChannelDisplayName } from './useChannelDisplayName';
 
@@ -19,8 +21,9 @@ const emptyGroupInfo: GroupChannelDisplayInfo = {
 };
 
 export type ChannelPreviewInfoParams = {
-  /** Channel to read display info from. Without one, only the overrides give a title and image. */
+  /** Channel to read display info from. */
   channel?: Channel;
+  fallbackDisplayState?: ChannelDisplayState;
   /** Image to render instead of the channel image. */
   overrideImage?: string;
   /** Title to render instead of the channel display name. Also the avatar name. */
@@ -44,15 +47,19 @@ export type ChannelPreviewInfoParams = {
  *   server reported one, so a group queried with a member limit is not mistaken for a DM.
  */
 export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
-  const { channel, overrideImage, overrideTitle } = props;
+  const { channel, fallbackDisplayState, overrideImage, overrideTitle } = props;
   const { client } = useChatContext();
 
-  const channelDisplayName = useChannelDisplayName(channel);
+  const channelDisplayName = useChannelDisplayName(channel, fallbackDisplayState);
   const displayTitle = overrideTitle ?? channelDisplayName;
 
-  const displayState = useStateStore(channel?.state, channelDisplayStateSelector);
+  const channelDisplayState = useStateStore(channel?.state, channelDisplayStateSelector);
   const currentUserId = client.userID ?? undefined;
 
+  const displayState = resolveChannelDisplayState(
+    channelDisplayState,
+    fallbackDisplayState,
+  );
   const avatarName = useMemo(
     () =>
       overrideTitle ??

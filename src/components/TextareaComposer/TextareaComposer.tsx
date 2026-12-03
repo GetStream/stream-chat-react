@@ -12,7 +12,6 @@ import React, {
 } from 'react';
 import Textarea from 'react-textarea-autosize';
 import { useCooldownRemaining } from '../MessageComposer/hooks/useCooldownRemaining';
-import { useMessageComposerCommands } from '../MessageComposer/hooks/useMessageComposerCommands';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import type {
   AttachmentManagerState,
@@ -28,14 +27,12 @@ import {
 } from '../../context';
 import { useStateStore } from '../../store';
 import { useStableId } from '../UtilityComponents/useStableId';
-import {
-  SuggestionList as DefaultSuggestionList,
-  hasEnabledCommandSuggestions,
-} from './SuggestionList';
+import { SuggestionList as DefaultSuggestionList } from './SuggestionList';
+import { useSuggestionsOpen } from './hooks/useSuggestionsOpen';
 import { useTextareaPlaceholder } from './hooks/useTextareaPlaceholder';
 import { useAriaLiveAnnouncer, useInteractionAnnouncements } from '../Accessibility';
 import { useMessageComposerHasSendableData } from '../MessageComposer/hooks/useMessageComposerHasSendableData';
-import { useMessageComposerSubmitFn } from '../MessageComposer/hooks/useMessageComposerSubmitFn';
+import { useSubmitOrScheduleAgain } from '../ScheduledMessages/hooks/useSubmitOrScheduleAgain';
 
 const textComposerStateSelector = (state: TextComposerState) => ({
   selection: state.selection,
@@ -45,7 +42,6 @@ const textComposerStateSelector = (state: TextComposerState) => ({
 
 const searchSourceStateSelector = (state: SearchSourceState) => ({
   isLoadingItems: state.isLoading,
-  items: state.items,
 });
 
 const configStateSelector = (state: MessageComposerConfig) => ({
@@ -156,7 +152,7 @@ const TextareaComposerWithLiveAnnouncements = ({
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
       } satisfies React.CSSProperties);
-  const submitMessage = useMessageComposerSubmitFn();
+  const submitMessage = useSubmitOrScheduleAgain();
 
   const { enabled } = useStateStore(messageComposer.configState, configStateSelector);
   const { quotedMessage } = useStateStore(
@@ -168,7 +164,7 @@ const TextareaComposerWithLiveAnnouncements = ({
     attachmentManagerStateSelector,
   );
 
-  const { isLoadingItems, items } =
+  const { isLoadingItems } =
     useStateStore(suggestions?.searchSource.state, searchSourceStateSelector) ?? {};
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -186,12 +182,7 @@ const TextareaComposerWithLiveAnnouncements = ({
   // attribute dangles. `listboxId` lives here because the attributes are on the textarea; the list
   // derives option IDs as `{listboxId}-option-{index}`.
   const listboxId = useStableId();
-  const commands = useMessageComposerCommands();
-  const suggestionsOpen = !!(
-    suggestions &&
-    items?.length &&
-    hasEnabledCommandSuggestions({ commands, type: suggestions?.searchSource.type })
-  );
+  const suggestionsOpen = useSuggestionsOpen();
   const activeDescendantId =
     suggestionsOpen && activeOptionFromKeyboard
       ? `${listboxId}-option-${focusedItemIndex}`
@@ -405,18 +396,28 @@ const TextareaComposerWithLiveAnnouncements = ({
     return unsubscribe;
   }, [announceInteraction, textComposer.state]);
 
+  // Writes the composer's text into the textarea. A `value` prop would block composed characters
+  // (ô). The ref re-attaches whenever `text` changes, before react-textarea-autosize measures the
+  // height in its layout effect.
+  const attachTextarea = useCallback(
+    (textarea: HTMLTextAreaElement | null) => {
+      textareaRef.current = textarea;
+      if (!textarea || isComposing || textarea.value === text) return;
+      textarea.value = text;
+    },
+    [isComposing, text, textareaRef],
+  );
+
   useLayoutEffect(() => {
-    // Set the text and then the range in the same effect, or the cursor resets to the end.
     const textarea = textareaRef.current;
     if (!textarea || isComposing) return;
 
-    // The value is set here, not through a `value` prop: that would stop `compositionend` from
-    // firing and block composed characters (ô), while no override at all would drop text changes
-    // from middleware (e.g. replacing characters with emojis).
+    // Restores the text when the composer rejected the input (e.g. over the length limit).
     if (textarea.value !== text) {
       textarea.value = text;
     }
 
+    // Writing the text moves the cursor to the end, so the selection is restored after it.
     const length = textarea.value.length;
     const start = Math.max(0, Math.min(selection.start, length));
     const end = Math.max(start, Math.min(selection.end, length));
@@ -458,9 +459,7 @@ const TextareaComposerWithLiveAnnouncements = ({
         onScroll={scrollHandler}
         onSelect={setSelection}
         placeholder={placeholder}
-        ref={(ref) => {
-          textareaRef.current = ref;
-        }}
+        ref={attachTextarea}
         style={textareaStyle}
       />
       {/* todo: X document the layout change for the accessibility purpose (tabIndex) */}

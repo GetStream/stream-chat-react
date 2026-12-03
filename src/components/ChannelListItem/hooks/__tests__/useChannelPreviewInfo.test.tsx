@@ -15,6 +15,7 @@ import {
   mockTranslationContextValue,
   useMockedApis,
 } from '../../../../mock-builders';
+import type { ChannelDisplayState } from '../../channelDisplayState';
 import { useChannelPreviewInfo } from '../useChannelPreviewInfo';
 
 const clientUser = generateUser({ id: 'current-user' });
@@ -36,6 +37,20 @@ const getClientAndChannel = async (channelOverrides = {}) => {
   await channel.watch();
 
   return { channel, client };
+};
+
+const fallbackOther = generateUser({
+  id: 'fallback-other',
+  image: 'fallback-other.jpg',
+  name: 'Fallback Other',
+});
+
+const directMessageFallback: ChannelDisplayState = {
+  data: { custom: {} },
+  members: {
+    [clientUser.id]: generateMember({ user: clientUser }),
+    [fallbackOther.id]: generateMember({ user: fallbackOther }),
+  },
 };
 
 const createWrapper = (client) =>
@@ -71,6 +86,96 @@ describe('useChannelPreviewInfo', () => {
         overflowCount: undefined,
       });
       expect(client.on).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with fallbackDisplayState', () => {
+    it('draws the title and image from the fallback without a channel', async () => {
+      const client = await getTestClientWithUser(clientUser);
+
+      const { result } = renderHook(
+        () => useChannelPreviewInfo({ fallbackDisplayState: directMessageFallback }),
+        { wrapper: createWrapper(client) },
+      );
+
+      expect(result.current.displayTitle).toBe('Fallback Other');
+      expect(result.current.displayImage).toBe('fallback-other.jpg');
+    });
+
+    it('draws the group members from the fallback', async () => {
+      const client = await getTestClientWithUser(clientUser);
+      const groupFallback: ChannelDisplayState = {
+        data: { custom: {} },
+        members: {
+          a: generateMember({
+            user: generateUser({ id: 'a', image: 'a.jpg', name: 'A' }),
+          }),
+          b: generateMember({
+            user: generateUser({ id: 'b', image: 'b.jpg', name: 'B' }),
+          }),
+          [clientUser.id]: generateMember({ user: clientUser }),
+        },
+      };
+
+      const { result } = renderHook(
+        () => useChannelPreviewInfo({ fallbackDisplayState: groupFallback }),
+        { wrapper: createWrapper(client) },
+      );
+
+      expect(result.current.displayTitle).toBe('A, B');
+      expect(result.current.groupChannelDisplayInfo.members).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ imageUrl: 'a.jpg', userName: 'A' }),
+          expect.objectContaining({ imageUrl: 'b.jpg', userName: 'B' }),
+        ]),
+      );
+    });
+
+    it('draws from the fallback while the channel is not loaded', async () => {
+      const client = await getTestClientWithUser(clientUser);
+      const channel = client.channel('messaging', 'not-loaded');
+
+      const { result } = renderHook(
+        () =>
+          useChannelPreviewInfo({ channel, fallbackDisplayState: directMessageFallback }),
+        { wrapper: createWrapper(client) },
+      );
+
+      expect(result.current.displayTitle).toBe('Fallback Other');
+      expect(result.current.displayImage).toBe('fallback-other.jpg');
+    });
+
+    it('draws a loaded channel from its own state, not the fallback', async () => {
+      const other = generateUser({ id: 'other', image: 'own.jpg', name: 'Own Other' });
+      const { channel, client } = await getClientAndChannel({
+        members: [generateMember({ user: clientUser }), generateMember({ user: other })],
+      });
+
+      const { result } = renderHook(
+        () =>
+          useChannelPreviewInfo({ channel, fallbackDisplayState: directMessageFallback }),
+        { wrapper: createWrapper(client) },
+      );
+
+      expect(result.current.displayTitle).toBe('Own Other');
+      expect(result.current.displayImage).toBe('own.jpg');
+    });
+
+    it('keeps the overrides over the fallback', async () => {
+      const client = await getTestClientWithUser(clientUser);
+
+      const { result } = renderHook(
+        () =>
+          useChannelPreviewInfo({
+            fallbackDisplayState: directMessageFallback,
+            overrideImage: 'override.jpg',
+            overrideTitle: 'Override',
+          }),
+        { wrapper: createWrapper(client) },
+      );
+
+      expect(result.current.displayTitle).toBe('Override');
+      expect(result.current.displayImage).toBe('override.jpg');
     });
   });
 

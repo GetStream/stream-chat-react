@@ -29,6 +29,19 @@ export const channelDisplayStateSelector = (
   members: state.members,
 });
 
+export const resolveChannelDisplayState = (
+  channelDisplayState: ChannelDisplayState | undefined,
+  fallbackDisplayState: ChannelDisplayState | undefined,
+) => {
+  const { data = {}, members = {} } = channelDisplayState ?? {};
+  if (Object.keys(data).length > 0 || Object.keys(members).length > 0) {
+    return channelDisplayState;
+  }
+
+  const resolvedDisplayState = fallbackDisplayState ?? channelDisplayState;
+  return resolvedDisplayState;
+};
+
 /**
  * How many members the channel has: the larger of its `member_count` and the loaded members.
  * `channel.state.members` holds only the loaded ones, so a group queried with a member limit would

@@ -17,6 +17,7 @@ import {
   useUnreadMessagesNotificationVirtualized,
 } from './hooks/VirtualizedMessageList';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 import { useScrollerViewport } from './hooks/VirtualizedMessageList/useScrollerViewport';
 import { useMessageFocusSignalViewed } from './hooks/VirtualizedMessageList/useMessageFocusSignalViewed';
 
@@ -471,6 +472,8 @@ const VirtualizedMessageListWithContext = (
     messageListIsThread: isThreadList,
   });
 
+  usePruningSuspension({ isMessageListScrolledToBottom });
+
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
@@ -737,7 +740,10 @@ export type VirtualizedMessageListProps = Partial<
   groupByUser?: boolean;
   /** Hides deleted messages from the list. Defaults to `false`. */
   hideDeletedMessages?: boolean;
-  /** Hides the date separator before the first unread incoming message. Defaults to `false`. */
+  /**
+   * Has no effect on separators. To hide the unread marker, override `UnreadMessagesSeparator`.
+   * @deprecated Use `UnreadMessagesSeparator`. Removed in the next major version.
+   */
   hideNewMessageSeparator?: boolean;
   /** Maximum time (ms) between two messages for them to stay in the same group. */
   maxTimeBetweenGroupedMessages?: number;
