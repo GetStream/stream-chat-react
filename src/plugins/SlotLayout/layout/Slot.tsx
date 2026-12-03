@@ -52,17 +52,37 @@ const isFragment = (node: ReactNode): node is ReactElement<{ children?: ReactNod
   isValidElement(node) && node.type === Fragment;
 
 /**
- * Puts each top-level piece of text in a `<span>`, e.g. both parts of `Hello {name}`, including
- * text in a top-level fragment.
+ * Puts each run of adjacent top-level text in one `<span>`, e.g. all of `Hello {name}`, including
+ * text in a top-level fragment. One span per run, not per piece: the slot is a flex container, so
+ * each span is a flex item, and separate items would drop the spaces between the pieces.
  */
-const wrapTopLevelText = (node: ReactNode): ReactNode =>
-  Children.map(node, (child) => {
-    if (isText(child)) return <span>{child}</span>;
-    if (isFragment(child)) {
-      return cloneElement(child, undefined, wrapTopLevelText(child.props.children));
+const wrapTopLevelText = (node: ReactNode): ReactNode => {
+  const wrapped: ReactNode[] = [];
+  let run: Array<number | string> = [];
+  let runStart = 0;
+  const endRun = () => {
+    // Keys from `Children.toArray` start with `.`, so a run's key never collides with them.
+    if (run.length) wrapped.push(<span key={`text:${runStart}`}>{run}</span>);
+    run = [];
+  };
+
+  Children.toArray(node).forEach((child, index) => {
+    if (isText(child)) {
+      if (!run.length) runStart = index;
+      run.push(child);
+      return;
     }
-    return child;
+    endRun();
+    wrapped.push(
+      isFragment(child)
+        ? cloneElement(child, undefined, wrapTopLevelText(child.props.children))
+        : child,
+    );
   });
+  endRun();
+
+  return wrapped;
+};
 
 /**
  * What a slot shows beneath its layers, rendered as the slot's own children, with no element of

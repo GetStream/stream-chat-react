@@ -322,19 +322,36 @@ describe('Slot', () => {
   ])('hides text mixed into its base (%s) while a layer covers it', (_, slotElement) => {
     const controller = renderSlot(slotElement);
     const section = document.querySelector('[data-slot="secondary"]');
-    const greeting = screen.getByText('Hello');
-    const name = screen.getByText('Nikola');
+    // One span for the whole run: the slot is a flex container, so a span per piece would be a
+    // flex item each and lose the space between them.
+    const greeting = screen.getByText('Hello Nikola');
+    expect(greeting.tagName).toBe('SPAN');
     expect(greeting.parentElement).toBe(section);
-    expect(name.parentElement).toBe(section);
 
     act(() => controller.pushLayer('secondary', profileBinding('first')));
     expect(greeting).not.toBeVisible();
-    expect(name).not.toBeVisible();
 
     act(() => controller.popLayer('secondary'));
     expect(greeting).toBeVisible();
-    expect(name).toBeVisible();
-    expect(section).toHaveTextContent('Hello Nikola');
+  });
+
+  it('puts each run of text between elements in a span of its own', () => {
+    renderSlot(
+      <Slot slot='secondary'>
+        {'Hello '}
+        {'Nikola'}
+        <b>!</b>
+        {' and '}
+        {2}
+      </Slot>,
+    );
+    const section = document.querySelector('[data-slot="secondary"]');
+
+    expect(Array.from(section?.children ?? []).map((child) => child.outerHTML)).toEqual([
+      '<span>Hello Nikola</span>',
+      '<b>!</b>',
+      '<span> and 2</span>',
+    ]);
   });
 
   it("keeps the base's own changes made while covered, and hides it meanwhile", async () => {
