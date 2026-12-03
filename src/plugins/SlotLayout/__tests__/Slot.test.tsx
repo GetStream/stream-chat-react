@@ -409,6 +409,34 @@ describe('Slot', () => {
     expect(document.querySelector('[data-user-id="base"]')).toBeInTheDocument();
   });
 
+  it('keeps two layers of a kind without a binding key apart', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const keylessProfile = (userId: string) =>
+        createChatViewSlotBinding({ kind: 'userProfile', source: { userId } });
+      const controller = renderSlot(<Slot slot='secondary' />, {
+        channel: () => <StatefulBase />,
+        userProfile: HookedProfileRenderer,
+      });
+      act(() => controller.bind('secondary', channelBinding('messaging:base')));
+      act(() => controller.pushLayer('secondary', keylessProfile('first')));
+      const first = document.querySelector('[data-user-id="first"]');
+      act(() => controller.pushLayer('secondary', keylessProfile('second')));
+
+      expect(document.querySelector('[data-user-id="first"]')).toBe(first);
+      expect(document.querySelector('[data-user-id="second"]')).toBeInTheDocument();
+
+      act(() => controller.popLayer('secondary'));
+      expect(document.querySelector('[data-user-id="first"]')).toBe(first);
+      expect(document.querySelector('[data-user-id="second"]')).not.toBeInTheDocument();
+      expect(first).toBeVisible();
+      // React reports duplicate keys through console.error.
+      expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('puts `className`, `style` and the ref on its section', () => {
     const ref = createRef<HTMLElement>();
     renderSlot(

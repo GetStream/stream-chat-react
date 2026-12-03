@@ -23,6 +23,7 @@ import { SlotBaseReportContext } from './SlotBaseReportContext';
 
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { ChatViewEntityBinding } from '../slotBinding';
+import type { LayoutSlotBinding } from '../layoutController/layoutControllerTypes';
 import type { SlotKindRegistry } from '../slotRegistry';
 
 export type SlotProps = {
@@ -88,6 +89,21 @@ const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) 
   return <>{wrapTopLevelText(shown)}</>;
 };
 
+/**
+ * React keys of a slot's layers, from each layer's binding key, else its kind. Layers that share
+ * one (two layers of a kind without a binding key) are told apart by how many came before them,
+ * which pushing and popping the top layer leave unchanged.
+ */
+const getLayerKeys = (layers: LayoutSlotBinding[]) => {
+  const counts = new Map<string, number>();
+  return layers.map((layer) => {
+    const name = layer.key ?? getChatViewEntityBinding(layer)?.kind ?? 'unknown';
+    const count = counts.get(name) ?? 0;
+    counts.set(name, count + 1);
+    return `layer:${count}:${name}`;
+  });
+};
+
 type SlotLayerProps = {
   entity?: ChatViewEntityBinding;
   isTop: boolean;
@@ -150,6 +166,7 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
   );
   useHideCoveredSlotBase(sectionRef, layers.length > 0);
 
+  const layerKeys = getLayerKeys(layers);
   const baseEntity = getChatViewEntityBinding(slotBindings[slot]);
   // Explicit children win over the renderer the registry picks for the slot's binding.
   const baseKey = children != null ? 'content' : (baseEntity?.kind ?? 'none');
@@ -170,7 +187,7 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
       <WorkspacePanelProvider panel={slot}>
         {/* The base keeps the same key and position with or without layers, so the first layer
             opening and the last one closing leave it mounted. Layers are keyed by binding key, not
-            index, and prefixed so no binding key can collide with the base's. */}
+            index (see getLayerKeys), and prefixed so no binding key can collide with the base's. */}
         {[
           <SlotBase
             content={children}
@@ -186,7 +203,7 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
               <SlotLayer
                 entity={entity}
                 isTop={index === layers.length - 1}
-                key={`layer:${layer.key ?? entity?.kind ?? 'unknown'}`}
+                key={layerKeys[index]}
                 registry={registry}
                 slot={slot}
               />
