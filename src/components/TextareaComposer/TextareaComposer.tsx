@@ -12,7 +12,6 @@ import React, {
 } from 'react';
 import Textarea from 'react-textarea-autosize';
 import { useCooldownRemaining } from '../MessageComposer/hooks/useCooldownRemaining';
-import { useMessageComposerCommands } from '../MessageComposer/hooks/useMessageComposerCommands';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import type {
   AttachmentManagerState,
@@ -28,14 +27,12 @@ import {
 } from '../../context';
 import { useStateStore } from '../../store';
 import { useStableId } from '../UtilityComponents/useStableId';
-import {
-  SuggestionList as DefaultSuggestionList,
-  hasEnabledCommandSuggestions,
-} from './SuggestionList';
+import { SuggestionList as DefaultSuggestionList } from './SuggestionList';
+import { useSuggestionsOpen } from './hooks/useSuggestionsOpen';
 import { useTextareaPlaceholder } from './hooks/useTextareaPlaceholder';
 import { useAriaLiveAnnouncer, useInteractionAnnouncements } from '../Accessibility';
 import { useMessageComposerHasSendableData } from '../MessageComposer/hooks/useMessageComposerHasSendableData';
-import { useMessageComposerSubmitFn } from '../MessageComposer/hooks/useMessageComposerSubmitFn';
+import { useSubmitOrScheduleAgain } from '../ScheduledMessages/hooks/useSubmitOrScheduleAgain';
 
 const textComposerStateSelector = (state: TextComposerState) => ({
   selection: state.selection,
@@ -45,7 +42,6 @@ const textComposerStateSelector = (state: TextComposerState) => ({
 
 const searchSourceStateSelector = (state: SearchSourceState) => ({
   isLoadingItems: state.isLoading,
-  items: state.items,
 });
 
 const configStateSelector = (state: MessageComposerConfig) => ({
@@ -156,7 +152,7 @@ const TextareaComposerWithLiveAnnouncements = ({
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
       } satisfies React.CSSProperties);
-  const submitMessage = useMessageComposerSubmitFn();
+  const submitMessage = useSubmitOrScheduleAgain();
 
   const { enabled } = useStateStore(messageComposer.configState, configStateSelector);
   const { quotedMessage } = useStateStore(
@@ -168,7 +164,7 @@ const TextareaComposerWithLiveAnnouncements = ({
     attachmentManagerStateSelector,
   );
 
-  const { isLoadingItems, items } =
+  const { isLoadingItems } =
     useStateStore(suggestions?.searchSource.state, searchSourceStateSelector) ?? {};
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -186,12 +182,7 @@ const TextareaComposerWithLiveAnnouncements = ({
   // attribute dangles. `listboxId` lives here because the attributes are on the textarea; the list
   // derives option IDs as `{listboxId}-option-{index}`.
   const listboxId = useStableId();
-  const commands = useMessageComposerCommands();
-  const suggestionsOpen = !!(
-    suggestions &&
-    items?.length &&
-    hasEnabledCommandSuggestions({ commands, type: suggestions?.searchSource.type })
-  );
+  const suggestionsOpen = useSuggestionsOpen();
   const activeDescendantId =
     suggestionsOpen && activeOptionFromKeyboard
       ? `${listboxId}-option-${focusedItemIndex}`

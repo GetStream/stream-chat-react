@@ -1,0 +1,113 @@
+@use '../../../styling/utils';
+
+$banner-selector: '.str-chat__scheduled-messages-banner';
+$composer-container-selector: '.str-chat__message-composer-container';
+
+.str-chat {
+  --str-chat__scheduled-messages-banner-background-color: var(
+    --str-chat__background-core-surface-subtle
+  );
+  --str-chat__scheduled-messages-banner-input-overlap: var(--str-chat__spacing-md);
+
+  &.str-chat__theme-dark {
+    --str-chat__scheduled-messages-banner-background-color: var(
+      --str-chat__background-core-elevation-2
+    );
+  }
+
+  #{$composer-container-selector} {
+    --str-chat__scheduled-messages-banner-inline-offset: calc(
+      #{utils.$message-composer-attachment-slot-width} + var(--str-chat__spacing-xs)
+    );
+  }
+
+  #{$composer-container-selector} > #{$banner-selector} {
+    width: calc(
+      min(100%, var(--str-chat__message-composer-max-width)) - var(
+          --str-chat__scheduled-messages-banner-inline-offset
+        )
+    );
+    margin-inline-start: var(--str-chat__scheduled-messages-banner-inline-offset);
+    margin-block-end: calc(
+      -1 *
+        (
+          var(--str-chat__spacing-md) +
+            var(--str-chat__scheduled-messages-banner-input-overlap)
+        )
+    );
+    transition:
+      width var(--str-chat__message-composer-command-transition-duration)
+        var(--str-chat__message-composer-command-ease),
+      margin var(--str-chat__message-composer-command-transition-duration)
+        var(--str-chat__message-composer-command-ease);
+  }
+
+  #{$composer-container-selector}:has(> .str-chat__message-composer--command-active),
+  #{$composer-container-selector}:has(
+    > .str-chat__message-composer > .str-chat__audio_recorder
+  ) {
+    --str-chat__scheduled-messages-banner-inline-offset: 0px;
+  }
+
+  #{$composer-container-selector}:has(> #{$banner-selector})
+    > .str-chat__message-composer {
+    .str-chat__message-composer-compose-area,
+    > .str-chat__audio_recorder {
+      background-color: var(--composer-bg, var(--str-chat__background-core-elevation-1));
+    }
+  }
+
+  #{$banner-selector} {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-xs);
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md)
+      calc(
+        var(--str-chat__spacing-xs) +
+          var(--str-chat__scheduled-messages-banner-input-overlap)
+      );
+    border-start-start-radius: var(--str-chat__radius-2xl);
+    border-start-end-radius: var(--str-chat__radius-2xl);
+    background-color: var(--str-chat__scheduled-messages-banner-background-color);
+    color: var(--str-chat__text-primary);
+    font: var(--str-chat__font-metadata-emphasis);
+
+    .str-chat__scheduled-messages-banner__icon {
+      flex-shrink: 0;
+      height: var(--str-chat__icon-size-md);
+      width: var(--str-chat__icon-size-md);
+      color: var(--str-chat__accent-primary);
+    }
+
+    .str-chat__scheduled-messages-banner__label {
+      @include utils.ellipsis-text();
+      flex: 1;
+      min-width: 0;
+    }
+
+    &.str-chat__scheduled-messages-banner--failed
+      .str-chat__scheduled-messages-banner__icon {
+      color: var(--str-chat__accent-error);
+    }
+
+    .str-chat__scheduled-messages-banner__view-button {
+      @include utils.button-reset;
+      flex-shrink: 0;
+      cursor: pointer;
+      color: var(--str-chat__text-link);
+      font: var(--str-chat__font-metadata-default);
+
+      &:focus-visible {
+        @include utils.focusable;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #{$composer-container-selector} > #{$banner-selector} {
+      transition: none;
+    }
+  }
+}

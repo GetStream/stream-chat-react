@@ -228,8 +228,7 @@ stream-chat 10.3.0  ── voice_transcript types ──► React phase 1–3
 stream-chat next    ── transcribeMessage + phase 3/4 LLC work ──► React phase 3–4
 ```
 
-- `stream-chat-react` `master` locks `stream-chat` 10.2.0, which has no `voice_transcript`. This branch bumps it to `^10.5.0` (`package.json` `peerDependencies` and `devDependencies`, the examples, `yarn.lock`).
-- 10.3.0 also added four scheduled-message notification types, so `translatorsByNotificationType` gets plain translators for them; without them `yarn types` fails.
+- `master` already requires `stream-chat` `^10.5.0` (added with scheduled messages, #3489), which carries `voice_transcript`, so this branch needs no bump of its own.
 - Phases 3 and 4 need an LLC release containing `transcribeMessage` and the LLC work above (a `feat` commit, so semantic-release cuts the next minor), then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
 
 ### Local development against an unreleased LLC

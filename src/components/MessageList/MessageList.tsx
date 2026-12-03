@@ -14,6 +14,7 @@ import {
 } from './messageFocus';
 import { getMessageSourceKey } from './messageSourceKey';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import {
@@ -210,6 +211,8 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     isMessageListScrolledToBottom,
     messageListIsThread: isThreadList,
   });
+
+  usePruningSuspension({ isMessageListScrolledToBottom });
 
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
