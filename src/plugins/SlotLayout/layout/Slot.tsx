@@ -123,7 +123,8 @@ const SlotLayer = ({ entity, isTop, registry, slot }: SlotLayerProps) => (
  * Each layer renders in a `div.str-chat__chat-view__slot-layer`.
  *
  * The base and every layer are components of their own, so a renderer may call hooks. The base
- * remounts when what it shows changes kind (`children` or another bound kind).
+ * remounts when what it shows changes kind (`children` or another bound kind), not when the slot
+ * switches to another binding of the same kind (see `ChatViewSlotRenderers`).
  *
  * The slot is `:empty` while its base and fallback render nothing and it has no layers.
  *

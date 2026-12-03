@@ -68,7 +68,10 @@ export type ChatViewSlotFallbackProps = {
  * Per-kind render overrides: `slotRenderers[kind]` replaces only that kind's `Component` and keeps
  * its built-in `persistent` and `view` policy. A renderer runs inside the slot entry it renders
  * (the slot's base or one of its layers), and each entry is a component of its own, so a renderer
- * may call hooks. The entry remounts when the bound kind changes.
+ * may call hooks. The entry remounts when the bound kind changes. Switching to another binding of
+ * the same kind (e.g. another channel) keeps it, as React keeps any component whose type and place
+ * stay: the renderer's hook state carries over and what it renders gets the new `source`. Give what
+ * must start afresh per source a `key`, e.g. `<ProfileCard key={source.userId} />`.
  */
 export type ChatViewSlotRenderers = Partial<{
   [TKind in ChatViewEntityKind]: (props: ChatViewSlotRendererProps<TKind>) => ReactNode;

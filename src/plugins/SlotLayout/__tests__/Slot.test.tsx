@@ -137,6 +137,31 @@ describe('Slot', () => {
     expect(screen.getByTestId('base')).toHaveTextContent('2');
   });
 
+  // As React keeps any component whose type and place stay; a renderer keys what must start afresh.
+  it('keeps its base when the slot switches to another binding of the same kind', () => {
+    const controller = renderSlot();
+    act(() => controller.bind('secondary', channelBinding('messaging:first')));
+    fireEvent.click(screen.getByTestId('base'));
+
+    act(() => controller.bind('secondary', channelBinding('messaging:second')));
+
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('base')).toHaveTextContent('1');
+  });
+
+  it('remounts what a renderer keys by its source when the slot switches source', () => {
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: HookedChannelRenderer,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:first')));
+    fireEvent.click(screen.getByTestId('base'));
+
+    act(() => controller.bind('secondary', channelBinding('messaging:second')));
+
+    expect(mounts).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('base')).toHaveTextContent('0');
+  });
+
   it('shows only the topmost of its base and layers', () => {
     const controller = renderSlot();
     act(() => controller.bind('secondary', channelBinding('messaging:base')));
