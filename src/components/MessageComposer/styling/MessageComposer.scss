@@ -1,3 +1,5 @@
+@use '../../../styling/utils';
+
 .str-chat {
   --str-chat__message-composer-max-width: 1120px;
   --str-chat__message-composer-padding: var(--str-chat__spacing-md);
@@ -58,14 +60,8 @@
   .str-chat__message-composer > .str-chat__attachment-selector {
     flex-shrink: 0;
     flex-grow: 0;
-    width: var(
-      --str-chat__message-composer-attachment-slot-width,
-      calc(var(--str-chat__button-visual-height-lg) + 2 * var(--str-chat__spacing-xxs))
-    );
-    max-width: var(
-      --str-chat__message-composer-attachment-slot-width,
-      calc(var(--str-chat__button-visual-height-lg) + 2 * var(--str-chat__spacing-xxs))
-    );
+    width: utils.$message-composer-attachment-slot-width;
+    max-width: utils.$message-composer-attachment-slot-width;
     box-sizing: border-box;
     opacity: 1;
     transform: scale(1);
@@ -127,7 +123,10 @@
     display: flex;
     flex-direction: column;
     max-height: 400px;
-    overflow: hidden;
+    // scrolls once the previews outgrow the cap: only the attachment list shrinks to fit, so
+    // stacked previews (quote, link, location, poll) would otherwise be cut off
+    overflow-x: hidden;
+    overflow-y: auto;
     width: 100%;
     padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-xs) 0;
     gap: var(--str-chat__spacing-xxs);
