@@ -17,6 +17,7 @@ import {
   useUnreadMessagesNotificationVirtualized,
 } from './hooks/VirtualizedMessageList';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 import { useScrollerViewport } from './hooks/VirtualizedMessageList/useScrollerViewport';
 import { useMessageFocusSignalViewed } from './hooks/VirtualizedMessageList/useMessageFocusSignalViewed';
 
@@ -470,6 +471,8 @@ const VirtualizedMessageListWithContext = (
     isMessageListScrolledToBottom,
     messageListIsThread: isThreadList,
   });
+
+  usePruningSuspension({ isMessageListScrolledToBottom });
 
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,

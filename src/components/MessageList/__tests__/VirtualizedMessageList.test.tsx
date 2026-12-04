@@ -648,6 +648,38 @@ describe('VirtualizedMessageList', () => {
           await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
         ).toBeInTheDocument();
       });
+
+      describe('pruning', () => {
+        const scrollBackToBottom = () =>
+          act(() => {
+            virtuosoProps[virtuosoProps.length - 1].atBottomStateChange(true);
+          });
+
+        it('suspends pruning while scrolled up', async () => {
+          const { channel } = await renderListWithChannel();
+          const setPruningSuspended = vi.spyOn(
+            channel.messagePaginator,
+            'setPruningSuspended',
+          );
+
+          scrollUp();
+
+          expect(setPruningSuspended).toHaveBeenLastCalledWith(true);
+        });
+
+        it('resumes pruning once scrolled back to the bottom', async () => {
+          const { channel } = await renderListWithChannel();
+          const setPruningSuspended = vi.spyOn(
+            channel.messagePaginator,
+            'setPruningSuspended',
+          );
+
+          scrollUp();
+          scrollBackToBottom();
+
+          expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
+        });
+      });
     });
 
     it('anchors scrollToBottom to the end of the last item', async () => {

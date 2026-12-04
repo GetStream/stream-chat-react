@@ -2943,4 +2943,36 @@ describe('MessageList NewMessageNotification', () => {
       await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
     ).toBeInTheDocument();
   });
+
+  describe('pruning', () => {
+    const scrollBackToBottom = () => {
+      const listElement = screen.getByTestId('reverse-infinite-scroll');
+      fireEvent.scroll(listElement, { target: { scrollTop: 750 } });
+    };
+
+    it('suspends pruning while scrolled up', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(true);
+    });
+
+    it('resumes pruning once scrolled back to the bottom', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+      act(() => scrollBackToBottom());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
+    });
+  });
 });
