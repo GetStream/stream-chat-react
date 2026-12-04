@@ -1,3 +1,9 @@
+## [14.18.1](https://github.com/GetStream/stream-chat-react/compare/v14.18.0...v14.18.1) (2026-12-04)
+
+### Bug Fixes
+
+* **ai-components:** fromStreamMessage takes the caller's message type (v14) ([#3500](https://github.com/GetStream/stream-chat-react/issues/3500)) ([f80e893](https://github.com/GetStream/stream-chat-react/commit/f80e893f63b2815c4fa2d0e5c9eedab816600f49)), closes [#3390](https://github.com/GetStream/stream-chat-react/issues/3390) [#3390](https://github.com/GetStream/stream-chat-react/issues/3390) [#3390](https://github.com/GetStream/stream-chat-react/issues/3390)
+
 ## [14.18.0](https://github.com/GetStream/stream-chat-react/compare/v14.17.0...v14.18.0) (2026-12-02)
 
 ### Bug Fixes
