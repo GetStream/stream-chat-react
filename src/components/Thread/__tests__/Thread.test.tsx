@@ -67,6 +67,8 @@ const makeThread = (
     deactivate,
     id: parent.id,
     messagePaginator: {
+      clearMessageFocusSignal: vi.fn(),
+      isActiveIntervalAtHead: true,
       state: new StateStore(fromPartial({ isLoading, items, lastQueryError: undefined })),
     },
     reload,
