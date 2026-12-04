@@ -756,6 +756,18 @@ export const IconShield = createIcon(
   />,
 );
 
+export const IconSparkles = createIcon(
+  'IconSparkles',
+  <path
+    d='M8 5C8.6 8.6 9.4 10.4 14 11C9.4 11.6 8.6 13.4 8 17C7.4 13.4 6.6 11.6 2 11C6.6 10.4 7.4 8.6 8 5ZM15 2C15.3 3.8 15.7 4.7 18 5C15.7 5.3 15.3 6.2 15 8C14.7 6.2 14.3 5.3 12 5C14.3 4.7 14.7 3.8 15 2Z'
+    fill='none'
+    stroke='currentColor'
+    strokeLinecap='round'
+    strokeLinejoin='round'
+    strokeWidth='1.5'
+  />,
+);
+
 export const IconAttachment = createIcon(
   'IconAttachment',
   <path
