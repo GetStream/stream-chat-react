@@ -764,7 +764,47 @@ export const App = ({ client }: { client: StreamChat }) => (
 - **`<Slot>` children replace the renderer.** A `<Slot>` with children renders them for the slot's own binding; one without children renders the `slotRenderers` entry for the bound kind. Layers stacked over a slot always render through `slotRenderers`, so register a renderer for every kind that can land there.
 - **`ChannelSlot` / `ThreadSlot`** resolve the entity bound to their slot and render `<Channel>` / `<Thread>` around their children. Without one bound they render `fallback`. UI that used to live inside `<Channel>` but must show while no channel is open (an empty state, a "create channel" panel) goes in `ChannelSlot`'s `fallback`, wrapped in `ChannelPlaceholder` so it fills the same column.
 - **`ThreadSlot` hides its slot while empty.** `hideIfEmpty` defaults to `true`: with no thread bound it calls `layoutController.hide(slot)`, which marks that `<Slot>` section `str-chat__chat-view__slot--hidden`, and unhides it when a thread opens. Pass `hideIfEmpty={false}` to keep the slot visible (for example to show a `fallback`).
-- [`examples/vite/src/ChatLayout/Panels.tsx`](https://github.com/GetStream/stream-chat-react/blob/master/examples/vite/src/ChatLayout/Panels.tsx) (`ChannelsPanels`, `ThreadsPanels`) is a complete app layout built this way, with resizable side panels.
+- **Layers come from `<Slot>`.** `ChannelSlot` and `ThreadSlot` show only the slot's base binding. Wrapped in a `<Slot>` for the same slot, as above, they get the layers stacked over it (a member's profile, a second channel), and they stay mounted beneath, keeping their scroll position, until the last layer closes.
+- [`examples/vite/src/ChatLayout/`](https://github.com/GetStream/stream-chat-react/tree/master/examples/vite/src/ChatLayout) (`Views/` with `ChannelsView` and `ThreadsView`, `Panels/` with `chatViewSlotRenderers`) is a complete app layout built on `WorkspaceLayout` ([below](#composing-a-layout-with-workspacelayout)), with a collapsible, resizable sidebar and a resizable secondary panel.
+
+#### Composing a layout with `WorkspaceLayout`
+
+`WorkspaceLayout` (`stream-chat-react/slot-layout`) is the layout the built-in `layout='nav-rail-entity-list-workspace'` renders. A view can render it too, to keep the SDK's slot behaviour while laying out its own columns:
+
+```tsx
+import { useRef } from 'react';
+import { ChannelNavigation } from 'stream-chat-react';
+import { ChatView, WorkspaceLayout } from 'stream-chat-react/slot-layout';
+
+// Your own handle; `layoutRef` lets one measure the layout while resizing.
+const ResizeHandle = () => <div aria-hidden className='app-resize-handle' />;
+
+const ChannelsView = () => {
+  const layoutRef = useRef<HTMLDivElement>(null);
+  return (
+    <WorkspaceLayout
+      className='app-channels-layout'
+      ref={layoutRef}
+      renderBetweenSlots={() => <ResizeHandle />}
+      sidebar={
+        <div className='app-sidebar'>
+          <ChatView.Selector />
+          <ChannelNavigation />
+        </div>
+      }
+      slots={[
+        { className: 'app-main-panel', slot: 'channel' },
+        { className: 'app-secondary-panel', slot: 'channel-thread' },
+      ]}
+    />
+  );
+};
+```
+
+- **Each slot is a `<Slot>`.** Without `content` it renders its binding through `slotRenderers`, with its layers over it. `fallback` shows while it renders nothing. Each renderer runs in a component of its own (one per slot entry: the base and each layer), so it may call hooks. Switching the slot to another binding of the same kind (another channel, say) keeps that component, so its hook state carries over and what it renders gets the new `source`; give what must start afresh per source a `key`.
+- **The placeholder** (`ChatViewEmptyPlaceholder`) replaces the slots while none of them shows anything: no `content`, no binding whose renderer renders something, no `fallback` and no layer. Hidden slots count too, so the placeholder never unmounts a hidden list. `navRail` and `sidebar` stay.
+- **Your columns.** `sidebar` renders as given between `navRail` and the slots. `renderBetweenSlots(previousSlot, nextSlot, { isPreviousSlotOccupied, isNextSlotOccupied })` renders between each two neighbouring slots, for every pair, including a slot that shows nothing. The third argument says whether each neighbour shows anything and is not hidden, so a resize handle can hide itself next to a closed slot. Each slot's `className`, `style` and `elementRef` go on its `section`, and `className` and `ref` on the layout's root.
+- **Breakpoints stay in your CSS.** The SDK hides a slot that renders nothing (`.str-chat__chat-view__slot:empty`); use the same selector to tell which columns are open. What a slot shows is the slot's direct child (top-level text in a `<span>`; text a component renders at its own top level stays bare, so render it inside an element if a layer may cover it). While a layer covers it, it stays mounted and gets an inline `display: none` (plus `aria-hidden` and `inert`), and the layer renders in a `div.str-chat__chat-view__slot-layer`.
 
 #### Where an opened entity lands
 
@@ -813,7 +853,7 @@ The channel-detail "send direct message" member action and the pinned-message en
 
 Nothing to wire. `ChatView` provides the navigation and binds what is opened into a layout slot. To customize it (for example, open beside the current channel on ⌘/ctrl-click), pass `deriveWorkspaceNavigation`, which receives the SDK-derived navigation and returns the members to override. It must be referentially stable.
 
-The same holds for your own components. Anything that reads `useWorkspaceNavigation()` (an "in a call" panel, a header badge for the open channel) has to render inside `ChatView`. Pass it as a `ChatView` child in a `views` layout: children render inside the provider, before the active view, and stay mounted when the view switches. The built-in `layout="nav-rail-entity-list-workspace"` does not render `children`. `openChannels` lists the active view's channels, so it is empty while the threads view is shown.
+The same holds for your own components. Anything that reads `useWorkspaceNavigation()` (an "in a call" panel, a header badge for the open channel) has to render inside `ChatView`. Pass it as a `ChatView` child, with `views` or with the built-in `layout="nav-rail-entity-list-workspace"`: children render inside the provider, before the active view or the layout, and stay mounted when the view switches. Children that render markup sit next to the view or layout in `ChatView`'s root, so position them with your own CSS. `openChannels` lists the active view's channels, so it is empty while the threads view is shown.
 
 ```tsx
 // `CallControls` stands for a component of your own.
@@ -3753,7 +3793,7 @@ v14 laid the thread beside the channel inside `Channel` itself: `.str-chat__chan
 }
 ```
 
-A panel your layout renders without `<Slot>` (for example a `ThreadSlot` placed directly in a view, as [`examples/vite`](https://github.com/GetStream/stream-chat-react/tree/master/examples/vite) does) has no slot section; size the element you wrap it in.
+A panel your layout renders without `<Slot>` (for example a `ThreadSlot` placed directly in a view) has no slot section; size the element you wrap it in. `WorkspaceLayout` renders each of its slots as a `<Slot>`, and takes a `className` and a `style` for each ([composing a layout](#composing-a-layout-with-workspacelayout)).
 
 **Give the lists a width.** `ChannelNavigation` / `ChannelList` and `ThreadList` size themselves from `--str-chat__channel-list-width` and `--str-chat__thread-list-width`. Both default to `100%` with `flex-shrink: 0`. In a view that puts a list beside a `<Slot>` (the [channels and threads views](#channels-and-threads-views) above), the list takes the whole row, the slot collapses to nothing and the page scrolls sideways. Set both on the `ChatView` root (`div.str-chat.str-chat__chat-view`):
 
