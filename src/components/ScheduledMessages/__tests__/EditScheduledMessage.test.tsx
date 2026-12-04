@@ -6,6 +6,9 @@ import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';
 import { MessageComposer } from '../../MessageComposer';
 import { useMessageComposerSubmitFn } from '../../MessageComposer/hooks/useMessageComposerSubmitFn';
+import { NotificationList } from '../../Notifications';
+import { ThreadProvider } from '../../Threads';
+import { SCHEDULED_MESSAGE_NOTIFICATION_TYPE } from '../constants';
 import {
   convertDateToTimestamp,
   generateMessage,
@@ -46,6 +49,7 @@ const renderComposer = async () => {
     render(
       <Chat client={client}>
         <Channel channel={channel}>
+          <NotificationList panel='channel' />
           <MessageComposer />
           <SubmitFnProbe />
         </Channel>
@@ -73,10 +77,14 @@ const renderComposer = async () => {
   const startSchedulingAgain = () =>
     act(() => messageComposer.editScheduledMessage(failedMessage));
 
+  const getNotifications = () =>
+    client.notifications.store.getLatestValue().notifications;
+
   return {
     channel,
     client,
     failedMessage,
+    getNotifications,
     messageComposer,
     scheduledMessage,
     startEditing,
@@ -244,6 +252,141 @@ describe('editing a scheduled message in the composer', () => {
       await act(() => fireEvent.click(screen.getByRole('button', { name: 'Schedule' })));
 
       expect(scheduleMessage).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('confirming a saved edit', () => {
+    it('closes edit mode and shows "Scheduled message saved"', async () => {
+      const { getNotifications, messageComposer, scheduledMessage, startEditing } =
+        await renderComposer();
+      vi.spyOn(messageComposer, 'updateScheduledMessage').mockImplementation(() => {
+        messageComposer.clear();
+        return Promise.resolve({ scheduledMessage, status: 'scheduled' });
+      });
+
+      await startEditing();
+      await act(() => fireEvent.click(screen.getByTestId('send-button')));
+
+      expect(screen.queryByText('Edit scheduled message')).not.toBeInTheDocument();
+      expect(await screen.findByText('Scheduled message saved')).toBeInTheDocument();
+      expect(getNotifications()).toEqual([
+        expect.objectContaining({
+          message: 'Scheduled message saved',
+          origin: { emitter: 'ScheduledMessages' },
+          severity: 'success',
+          tags: ['target:channel'],
+          type: SCHEDULED_MESSAGE_NOTIFICATION_TYPE.updateSucceeded,
+        }),
+      ]);
+    });
+
+    it('confirms a save made with Enter as well', async () => {
+      const { getNotifications, messageComposer, scheduledMessage, startEditing } =
+        await renderComposer();
+      vi.spyOn(messageComposer, 'updateScheduledMessage').mockResolvedValue({
+        scheduledMessage,
+        status: 'scheduled',
+      });
+
+      await startEditing();
+      await act(() =>
+        fireEvent.keyDown(screen.getByRole('textbox'), { code: 'Enter', key: 'Enter' }),
+      );
+
+      expect(getNotifications().map(({ type }) => type)).toEqual([
+        SCHEDULED_MESSAGE_NOTIFICATION_TYPE.updateSucceeded,
+      ]);
+    });
+
+    it.each(['blocked', 'failed', 'nothing-to-send'] as const)(
+      'confirms nothing when the save is %s',
+      async (status) => {
+        const { getNotifications, messageComposer, startEditing } =
+          await renderComposer();
+        vi.spyOn(messageComposer, 'updateScheduledMessage').mockResolvedValue({ status });
+
+        await startEditing();
+        await act(() => fireEvent.click(screen.getByTestId('send-button')));
+
+        expect(getNotifications()).toEqual([]);
+      },
+    );
+
+    it('confirms nothing when the save goes through useMessageComposerSubmitFn', async () => {
+      const { getNotifications, messageComposer, scheduledMessage, startEditing } =
+        await renderComposer();
+      vi.spyOn(messageComposer, 'updateScheduledMessage').mockResolvedValue({
+        scheduledMessage,
+        status: 'scheduled',
+      });
+
+      await startEditing();
+      await act(() => submitWithoutDialog?.());
+
+      expect(getNotifications()).toEqual([]);
+    });
+
+    it('confirms nothing when a regular message is edited', async () => {
+      const { getNotifications, messageComposer } = await renderComposer();
+      const update = vi.spyOn(messageComposer, 'update').mockResolvedValue('sent');
+
+      await act(() =>
+        messageComposer.initState({
+          composition: generateMessage({ text: 'See you at the venue', user }),
+        }),
+      );
+      await act(() => fireEvent.click(screen.getByTestId('send-button')));
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(getNotifications()).toEqual([]);
+    });
+
+    it('confirms nothing when a new message is sent', async () => {
+      const { getNotifications, messageComposer } = await renderComposer();
+      const send = vi.spyOn(messageComposer, 'send').mockResolvedValue('sent');
+
+      await act(() => messageComposer.textComposer.setText('See you at the venue'));
+      await act(() => fireEvent.click(screen.getByTestId('send-button')));
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(getNotifications()).toEqual([]);
+    });
+
+    it('shows the confirmation in the thread when a scheduled reply is saved', async () => {
+      const { channel, client, getNotifications } = await renderComposer();
+      cleanup();
+      const parentMessage = generateMessage({ text: 'Venue options for Saturday', user });
+      const thread = client.threads.ensure({ channel, parentMessage });
+      const scheduledReply = generateScheduledMessage({
+        cid: channel.cid,
+        message: { custom: {}, parent_id: parentMessage.id, text: 'Booked it' },
+        scheduled_at: convertDateToTimestamp(SEND_TIME),
+      });
+      vi.spyOn(thread.messageComposer, 'updateScheduledMessage').mockResolvedValue({
+        scheduledMessage: scheduledReply,
+        status: 'scheduled',
+      });
+      await act(() => {
+        render(
+          <Chat client={client}>
+            <Channel channel={channel}>
+              <ThreadProvider thread={thread}>
+                <MessageComposer />
+              </ThreadProvider>
+            </Channel>
+          </Chat>,
+        );
+      });
+
+      await act(() => thread.messageComposer.editScheduledMessage(scheduledReply));
+      await act(() => fireEvent.click(screen.getByTestId('send-button')));
+
+      expect(getNotifications()).toEqual([
+        expect.objectContaining({
+          tags: ['target:thread'],
+          type: SCHEDULED_MESSAGE_NOTIFICATION_TYPE.updateSucceeded,
+        }),
+      ]);
     });
   });
 });

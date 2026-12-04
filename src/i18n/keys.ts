@@ -688,6 +688,7 @@ export type TranslationCatalog = {
   'scheduledMessages.scheduleMessage': 'Schedule message';
   'scheduledMessages.scheduledForTime': 'Scheduled for {{ time }}';
   'scheduledMessages.scheduledMessageActions': 'Scheduled message actions';
+  'scheduledMessages.scheduledMessageSaved': 'Scheduled message saved';
   'scheduledMessages.scheduledMessageSent': 'Scheduled message sent';
   'scheduledMessages.scheduledMessages': 'Scheduled messages';
   'scheduledMessages.scheduledReplies': 'Scheduled replies';
