@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type {
   ChannelFilters,
   ClientUser,
@@ -46,9 +46,9 @@ const filters: ChannelFilters = {
 
 init({ data });
 
-// One view ("channels") with two generic slots side by side. Each `<Slot>` renders whatever is
-// open in it - a channel or a thread - through `slotRenderers`. Module-scoped so the references are
-// stable (they feed the ChatView layout controller).
+// One view ("channels") with two slots side by side. Each `<Slot/>` renders what is open in it, a
+// channel or a thread, through `slotRenderers`. Declared outside the component, because
+// `<ChatView/>` resets its layout when it gets a new array.
 const chatViewLayouts = [{ id: 'channels' as const, slots: ['left', 'right'] }];
 
 const slotRenderers: ChatViewSlotRenderers = {
@@ -90,39 +90,44 @@ const ChannelsWorkspace = () => (
 );
 
 const App = () => {
-  const [isReady, setIsReady] = useState(false);
   const client = useCreateChatClient({
     apiKey,
     tokenOrProvider: tokenProvider,
     userData: user,
   });
 
-  // Every composer the client creates - channel and thread alike - gets emoji autocomplete: typing
-  // a `:shortcode` suggests matching emojis. A setup function applies to composers created after it
-  // is set, so it is registered before the effects below create any.
+  // Every composer - channel and thread, existing and new - gets emoji autocomplete: typing a
+  // `:shortcode` suggests matching emojis. The function returned from the setup function removes
+  // the middleware again, and the effect's cleanup unregisters the setup function.
   useEffect(() => {
     if (!client) return;
     client.config.setSetupFunction('messageComposer', ({ composer }) => {
+      // One middleware per composer, so composers don't share suggestions.
+      const emojiMiddleware = createTextComposerEmojiMiddleware(
+        SearchIndex,
+      ) as TextComposerMiddleware;
+
       composer.textComposer.middlewareExecutor.insert({
-        middleware: [
-          createTextComposerEmojiMiddleware(SearchIndex) as TextComposerMiddleware,
-        ],
+        middleware: [emojiMiddleware],
         position: { before: 'stream-io/text-composer/mentions-middleware' },
         unique: true,
       });
+
+      return () => composer.textComposer.middlewareExecutor.remove(emojiMiddleware.id);
     });
+    return () => client.config.setSetupFunction('messageComposer', null);
   }, [client]);
 
-  // Channel-list query config (filters/sort) lives on a `ChannelPaginator`. The list is registered
-  // on `client.channelManager` — the orchestrator instantiated together with the client, which
-  // keeps every registered list in sync with WS events. `<ChannelNavigation>` renders one list per
-  // registered paginator.
+  // A `ChannelPaginator` holds the channel list's filters and sort order, and the channels it has
+  // loaded. Registered on `client.channelManager`, the list stays up to date as messages and other
+  // events arrive. `<ChannelNavigation/>` renders one list per registered paginator.
   useEffect(() => {
     if (!client) return;
     const paginator = new ChannelPaginator({
       client,
       filters,
       id: 'channels:default',
+      paginatorOptions: { pageSize: 10 },
       sort,
     });
     client.channelManager.insertPaginator({ paginator });
@@ -131,35 +136,7 @@ const App = () => {
     };
   }, [client]);
 
-  useEffect(() => {
-    if (!client) return;
-
-    const initChannel = async () => {
-      // The id includes the user's id, so each user creates a channel of their own: `members`
-      // only applies when `Channel.watch()` creates the channel, not when it already exists.
-      const channel = client.channel('messaging', `react-tutorial-${userId}`, {
-        members: [userId],
-        // custom channel fields live under `custom` since v10
-        custom: {
-          image: 'https://getstream.io/random_png/?name=react-v14',
-          name: 'Talk about React',
-        },
-      });
-
-      // `Channel` binds a channel to its subtree; it does not query one, so initializing is the
-      // caller's job. `channel.watch()` sends nothing for a channel already watched and loaded, and
-      // joins a watch in flight, so a re-run of this effect still sends one request at most.
-      await channel.watch();
-      setIsReady(true);
-    };
-
-    initChannel().catch((error) => {
-      console.error('Failed to initialize tutorial channel', error);
-    });
-  }, [client]);
-
   if (!client) return <div>Setting up client & connection...</div>;
-  if (!isReady) return <div>Loading tutorial channel...</div>;
 
   return (
     <Chat client={client}>

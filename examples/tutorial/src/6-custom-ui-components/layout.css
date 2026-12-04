@@ -61,9 +61,9 @@ body {
   flex: 0 0 40%;
 }
 
-/* The two channel slots share the width beside the channel list. When they are too narrow for
-   both to be legible - under two slots of 280px - only the second one is shown: it holds what was
-   opened last, and closing it brings the first one back. */
+/* The two channel slots share the width beside the channel list. When both hold something and
+   they have 560px or less together, only the second slot shows. Closing it brings the first one
+   back. */
 .channel-slots {
   container-type: inline-size;
   display: flex;
