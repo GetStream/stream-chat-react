@@ -40,7 +40,7 @@ Respect repo-specific rules. Do not suppress lint rules broadly; justify and sco
 - `scripts/` — build/validation scripts
 - `examples/` — private example workspaces: `examples/tutorial` (one folder per tutorial step), `examples/vite` (complete app), `examples/ai-chatbot` (Next.js AI chatbot), `examples/ai-ui-gallery` (A2UI and OpenUI replies in every theme cell, with a contrast check; no credentials), `examples/cookbook` (the base app and code of the docs' UI Cookbook recipes; see `.agents/skills/react-ui-cookbook/SKILL.md`)
 - `ai-docs/` — integrator-facing migration guides (`ai-migration-v14-v15.md`, `i18n-v15-migration.md`, `instance-configuration.md`, …) and the hand-reviewed `i18n-v15-key-map.json`
-- `developers/` — dev notes (`BRANCHES.md`, `COMMIT.md`, `DEPRECATIONS.md`, `DEVELOPMENT.md`, `DOCUMENTATION.md`, `PR.md`, `RELEASE.md`)
+- `developers/` — dev notes (`BRANCHES.md`, `COMMIT.md`, `DEPRECATIONS.md`, `DEVELOPMENT.md`, `DOCUMENTATION.md`, `PATTERNS.md`, `PR.md`, `RELEASE.md`)
 
 Use the closest folder's patterns and conventions when editing.
 
@@ -487,6 +487,7 @@ Mirror existing patterns in the nearest module. Prefer additive changes. Ask mai
 ## References
 
 - **Development guides:** `developers/`
+- **SDK patterns** (each with an example in `src/`; used by the `react-pr-review` skill): `developers/PATTERNS.md`
 - **v14 → v15 migration:** `ai-docs/ai-migration-v14-v15.md`, `ai-docs/i18n-v15-migration.md`
 - **Component docs:** https://getstream.io/chat/docs/sdk/react/
 - **Stream Chat API:** https://getstream.io/chat/docs/javascript/
