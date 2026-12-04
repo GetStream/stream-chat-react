@@ -10,6 +10,7 @@ import type {
   Channel,
   LocalScheduledMessage,
   MessageComposer,
+  MessageComposerSubmitResult,
   ScheduledMessageChannelResponse,
   ScheduledMessageSubmitResult,
   StreamChat,
@@ -173,6 +174,10 @@ export const getScheduleSubmitError = ({
   const submitError = error ?? new Error(`Message not scheduled: ${status}`);
   return submitError;
 };
+
+export const isScheduledMessageEditSaved = (
+  submitResult: MessageComposerSubmitResult | ScheduledMessageSubmitResult,
+) => typeof submitResult === 'object' && submitResult.status === 'scheduled';
 
 export const getScheduleFailureNotification = ({
   error,
