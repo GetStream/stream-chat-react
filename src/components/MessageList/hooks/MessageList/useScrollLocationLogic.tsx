@@ -36,6 +36,11 @@ const stopMomentumScrolling = (element: HTMLElement) => {
   };
 };
 
+const anchorsScrollNatively = (element: HTMLElement) =>
+  typeof CSS !== 'undefined' &&
+  !!CSS.supports?.('overflow-anchor', 'auto') &&
+  window.getComputedStyle(element).overflowAnchor !== 'none';
+
 export type UseScrollLocationLogicParams = {
   /**
    * The ID of the message a jump is bringing into view (the paginator's message-focus signal).
@@ -166,22 +171,27 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
 
       isRestoringOlderAnchorRef.current = true;
 
-      // Held until the restore settles: the fling would reclaim the position on frames we skip.
+      const followsLayoutShifts = !anchorsScrollNatively(listElement);
+      let lastAnchorOffset: number | undefined;
       let resumeScrolling: (() => void) | undefined;
 
-      const applyAnchor = () => {
-        if (cancelled) return true;
+      const findAnchorElement = () =>
+        listElement.querySelector<HTMLElement>(`[data-message-id='${anchor.id}']`);
 
-        const anchorElement = listElement.querySelector<HTMLElement>(
-          `[data-message-id='${anchor.id}']`,
-        );
+      const resumeMomentumScrolling = () => {
+        resumeScrolling?.();
+        resumeScrolling = undefined;
+      };
+
+      const placeAnchor = () => {
+        const anchorElement = findAnchorElement();
         if (!anchorElement) return true;
 
+        lastAnchorOffset = getOffsetWithin(anchorElement, listElement);
         // The absolute target comes from layout (`offsetTop` ignores scroll), so re-applying it is
         // idempotent. A relative `scrollBy` correction oscillates on iOS WebKit, where geometry
         // read in the frame after a scroll still reflects the old position.
-        const targetScrollTop =
-          getOffsetWithin(anchorElement, listElement) - anchor.offsetTop;
+        const targetScrollTop = lastAnchorOffset - anchor.offsetTop;
 
         if (Math.abs(listElement.scrollTop - targetScrollTop) > 1) {
           resumeScrolling ??= stopMomentumScrolling(listElement);
@@ -190,6 +200,26 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         }
 
         return true;
+      };
+
+      const measureAnchorShift = () => {
+        if (cancelled) return 0;
+
+        const anchorElement = findAnchorElement();
+        if (!anchorElement || typeof lastAnchorOffset === 'undefined') return 0;
+
+        const anchorOffset = getOffsetWithin(anchorElement, listElement);
+        const anchorShift = anchorOffset - lastAnchorOffset;
+        lastAnchorOffset = anchorOffset;
+
+        return anchorShift;
+      };
+
+      const followAnchorShift = (anchorShift: number) => {
+        if (!followsLayoutShifts) return;
+
+        resumeScrolling ??= stopMomentumScrolling(listElement);
+        listElement.scrollTop += anchorShift;
       };
 
       const cleanup = () => {
@@ -203,8 +233,7 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
           clearTimeout(settleTimeoutId);
         }
         resizeObserver?.disconnect();
-        resumeScrolling?.();
-        resumeScrolling = undefined;
+        resumeMomentumScrolling();
       };
 
       // Keep correcting against the same anchor until the DOM stops shifting.
@@ -213,7 +242,10 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         frameQueued = true;
         animationFrameId = window.requestAnimationFrame(() => {
           frameQueued = false;
-          const isStable = applyAnchor();
+          resumeMomentumScrolling();
+          const anchorShift = measureAnchorShift();
+          const isStable = anchorShift === 0;
+          if (!isStable) followAnchorShift(anchorShift);
           stableFrameCount = isStable ? stableFrameCount + 1 : 0;
 
           if (stableFrameCount >= 2) {
@@ -225,7 +257,7 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         });
       };
 
-      stableFrameCount = applyAnchor() ? 1 : 0;
+      stableFrameCount = placeAnchor() ? 1 : 0;
       queueNextFrame();
 
       // Late media or layout changes can move the anchor again, so a resize restarts the settle

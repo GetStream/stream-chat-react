@@ -336,5 +336,82 @@ describe('useScrollLocationLogic', () => {
       expect(listElement.scrollBy).toHaveBeenCalledWith({ top: 300 });
       expect(listElement.scrollTop).toBe(50);
     });
+
+    describe('after the anchor is placed', () => {
+      const USER_SCROLL_TOP = 300;
+      const LAYOUT_SHIFT = 40;
+
+      const scrollAsUser = (listElement: FakeList) => {
+        (listElement as { scrollTop: number }).scrollTop = USER_SCROLL_TOP;
+      };
+
+      const shiftAnchorDown = (listElement: FakeList) => {
+        const anchorElement = listElement.querySelector('*') as { offsetTop: number };
+        anchorElement.offsetTop += LAYOUT_SHIFT;
+      };
+
+      const nextFrame = () =>
+        act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+      it('keeps the position the user scrolled to', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP);
+      });
+
+      it('follows a late layout shift above the anchor', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        shiftAnchorDown(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP + LAYOUT_SHIFT);
+      });
+
+      it('follows a late layout shift from the position the user scrolled to', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        shiftAnchorDown(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LAYOUT_SHIFT);
+      });
+
+      it('leaves late layout shifts to a browser that anchors scrolling natively', async () => {
+        Object.defineProperty(globalThis, 'CSS', {
+          configurable: true,
+          value: { supports: (property: string) => property === 'overflow-anchor' },
+        });
+        const getComputedStyle = vi
+          .spyOn(window, 'getComputedStyle')
+          .mockReturnValue(fromPartial<CSSStyleDeclaration>({ overflowAnchor: 'auto' }));
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        shiftAnchorDown(listElement);
+        await settle();
+        getComputedStyle.mockRestore();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP);
+      });
+
+      it('hands scrolling back on iOS WebKit in the frame after the anchor is placed', async () => {
+        setIosWebKit(true);
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+        expect(listElement.style.overflowY).toBe('hidden');
+
+        await nextFrame();
+
+        expect(listElement.style.overflowY).toBe('');
+      });
+    });
   });
 });
