@@ -5,12 +5,15 @@ import type { AIMessageAttachmentData } from '../Message/AIMessageAttachment';
 import { parseMessageParts } from '../MessageParts/parseMessageParts';
 import type { AIMessage, AIMessageBranch } from './types';
 
-type StreamMessage = Pick<LocalMessage | MessageResponse, 'attachments' | 'id' | 'text'> &
-  Record<string, unknown>;
+/** What the adapter reads of a message: a `LocalMessage` or a `MessageResponse` will do. */
+type StreamMessage = Pick<LocalMessage | MessageResponse, 'attachments' | 'id' | 'text'>;
 
-export type FromStreamMessageOptions = {
+export type FromStreamMessageOptions<
+  // The default is the message type these options took before they took the caller's own.
+  M extends StreamMessage = StreamMessage & Record<string, unknown>,
+> = {
   /** Whether the agent wrote it. Defaults to the message's `ai_generated` field. */
-  isAssistant?: (message: StreamMessage) => boolean;
+  isAssistant?: (message: M) => boolean;
   /** The whole of a reasoning step's thinking, when the app has it, such as from live updates. */
   reasoningText?: (messageId: string, stepId: string) => string | undefined;
 };
@@ -75,25 +78,27 @@ export const AI_RESENT_FROM_CUSTOM_DATA_KEY = 'resent_from';
  * (`{ response_id, of, index, count }`), read as `branch` and `responseId`. A copy the backend
  * re-sent of an earlier message has `resent_from`, read as `resentFrom`.
  */
-export const fromStreamMessage = (
-  message: StreamMessage,
-  { isAssistant, reasoningText }: FromStreamMessageOptions = {},
+export const fromStreamMessage = <M extends StreamMessage>(
+  message: M,
+  { isAssistant, reasoningText }: FromStreamMessageOptions<M> = {},
 ): AIMessage => {
   const attachments = message.attachments ?? [];
-  const assistant = isAssistant ? isAssistant(message) : message.ai_generated === true;
+  // The fields past `attachments`, `id` and `text`, which `M` need not declare.
+  const fields = message as unknown as Record<string, unknown>;
+  const assistant = isAssistant ? isAssistant(message) : fields.ai_generated === true;
   const uiDocument = assistant
-    ? parseAIUIDocument(message[AI_UI_CUSTOM_DATA_KEY])
+    ? parseAIUIDocument(fields[AI_UI_CUSTOM_DATA_KEY])
     : undefined;
-  const mark = message[AI_BRANCH_CUSTOM_DATA_KEY];
+  const mark = fields[AI_BRANCH_CUSTOM_DATA_KEY];
   const branch = branchOf(mark);
   const responseId = responseIdOf(mark);
-  const resentFrom = message[AI_RESENT_FROM_CUSTOM_DATA_KEY];
+  const resentFrom = fields[AI_RESENT_FROM_CUSTOM_DATA_KEY];
   return {
     attachments: attachments
       .map(attachmentOf)
       .filter((attachment): attachment is AIMessageAttachmentData => !!attachment),
     id: message.id,
-    isGenerating: message.generating === true,
+    isGenerating: fields.generating === true,
     parts: parseMessageParts(attachments),
     reasoningText: reasoningText
       ? (stepId: string) => reasoningText(message.id, stepId)
