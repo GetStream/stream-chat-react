@@ -333,9 +333,10 @@ describe('ChannelListItemActionButtons defaults', () => {
   });
 
   describe('block user action', () => {
-    it('blocks the other member from dropdown', async () => {
+    it('blocks the other member with client.blockUser from dropdown', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();
-      vi.spyOn(channel, 'banUser').mockResolvedValue(fromPartial({}));
+      vi.spyOn(client, 'blockUser').mockResolvedValue(fromPartial({}));
+      const banUserSpy = vi.spyOn(channel, 'banUser');
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -356,21 +357,25 @@ describe('ChannelListItemActionButtons defaults', () => {
       });
 
       await waitFor(() => {
-        expect(channel.banUser).toHaveBeenCalledWith(bob.id, {});
+        expect(client.blockUser).toHaveBeenCalledWith(bob.id);
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'User blocked',
-            options: expect.objectContaining({ severity: 'success' }),
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:block:success',
+            }),
           }),
         );
       });
+      expect(banUserSpy).not.toHaveBeenCalled();
     });
 
-    it('unblocks a banned user from dropdown', async () => {
-      const { channel, client } = await setupTwoMemberGroupChannel({
-        memberOverrides: [undefined as never, { banned: true }],
-      });
-      vi.spyOn(channel, 'unbanUser').mockResolvedValue(fromPartial({}));
+    it('unblocks a blocked user with client.unblockUser from dropdown', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      client.blockedUsers.partialNext({ userIds: [bob.id] });
+      vi.spyOn(client, 'unblockUser').mockResolvedValue(fromPartial({}));
+      const unbanUserSpy = vi.spyOn(channel, 'unbanUser');
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -383,27 +388,52 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      const unblockButton = screen.getByTestId('dropdown-action-ban');
+      const unblockButton = screen.getByTestId('dropdown-action-block-user');
       expect(unblockButton).toHaveTextContent('Unblock');
+      expect(unblockButton).toHaveAttribute('aria-pressed', 'true');
 
       act(() => {
         fireEvent.click(unblockButton);
       });
 
       await waitFor(() => {
-        expect(channel.unbanUser).toHaveBeenCalledWith(bob.id);
+        expect(client.unblockUser).toHaveBeenCalledWith(bob.id);
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'User unblocked',
-            options: expect.objectContaining({ severity: 'success' }),
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:unblock:success',
+            }),
           }),
         );
       });
+      expect(unbanUserSpy).not.toHaveBeenCalled();
+    });
+
+    it('shows Block User for a member banned from the channel but not blocked', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel({
+        memberOverrides: [undefined as never, { banned: true }],
+      });
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      const blockButton = screen.getByTestId('dropdown-action-block-user');
+      expect(blockButton).toHaveTextContent('Block User');
+      expect(blockButton).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('shows error notification when block fails', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();
-      vi.spyOn(channel, 'banUser').mockRejectedValueOnce(new Error('ban failed'));
+      vi.spyOn(client, 'blockUser').mockRejectedValueOnce(new Error('block failed'));
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -416,7 +446,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      const blockButton = screen.getByTestId('dropdown-action-ban');
+      const blockButton = screen.getByTestId('dropdown-action-block-user');
       act(() => {
         fireEvent.click(blockButton);
       });
@@ -424,8 +454,44 @@ describe('ChannelListItemActionButtons defaults', () => {
       await waitFor(() => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: 'Failed to block user',
-            options: expect.objectContaining({ severity: 'error' }),
+            message: 'Error blocking user',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:block:failed',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('shows error notification when unblock fails', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      client.blockedUsers.partialNext({ userIds: [bob.id] });
+      vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
+      const addSpy = vi.spyOn(client.notifications, 'add');
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('dropdown-action-block-user'));
+      });
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Error unblocking user',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:unblock:failed',
+            }),
           }),
         );
       });
@@ -729,7 +795,7 @@ describe('ChannelListItemActionButtons defaults', () => {
   });
 
   describe('action set filtering', () => {
-    it('hides ban action when channel has more than 2 members', async () => {
+    it('hides block user action when channel has more than 2 members', async () => {
       const charlie = generateUser({ id: 'charlie-id' });
       const { channels, client } = await initClientWithChannels({
         channelsData: [
@@ -761,7 +827,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('dropdown-action-block-user')).not.toBeInTheDocument();
     });
 
     it('hides mute action when mute-channel capability is absent', async () => {
@@ -822,7 +888,7 @@ describe('ChannelListItemActionButtons defaults', () => {
       expect(screen.queryByTestId('dropdown-action-leave')).not.toBeInTheDocument();
     });
 
-    it('hides ban action when user is not a channel member', async () => {
+    it('hides block user action when user is not a channel member', async () => {
       const { channels, client } = await initClientWithChannels({
         channelsData: [
           {
@@ -848,10 +914,10 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('dropdown-action-block-user')).not.toBeInTheDocument();
     });
 
-    it('hides ban action when ban-channel-members capability is absent', async () => {
+    it('shows block user action without the ban-channel-members capability', async () => {
       const { channels, client } = await initClientWithChannels({
         channelsData: [
           {
@@ -878,7 +944,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
+      expect(screen.getByTestId('dropdown-action-block-user')).toBeInTheDocument();
     });
   });
 
