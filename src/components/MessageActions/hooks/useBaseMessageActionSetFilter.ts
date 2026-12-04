@@ -17,7 +17,8 @@ import type {
 import type { ChannelConfig } from 'stream-chat';
 import { useStateStore } from '../../../store';
 
-const userMessageRemindersStateSelector = ({ userMessageReminders }: ChannelConfig) => ({
+const channelConfigSelector = ({ replies, userMessageReminders }: ChannelConfig) => ({
+  repliesEnabled: replies.enabled,
   userMessageRemindersEnabled: userMessageReminders.enabled,
 });
 
@@ -39,9 +40,9 @@ export const useBaseMessageActionSetFilter = (
   const channel = useChannel();
   const { message } = useMessageContext();
   const isThreadParent = useIsRenderedAsThreadParent();
-  const { userMessageRemindersEnabled } = useStateStore(
+  const { repliesEnabled, userMessageRemindersEnabled } = useStateStore(
     channel.configState,
-    userMessageRemindersStateSelector,
+    channelConfigSelector,
   );
   const messageIsDeleted = isMessageDeleted(message);
   const {
@@ -99,11 +100,9 @@ export const useBaseMessageActionSetFilter = (
       // A failed message keeps only the resend, edit and delete actions that apply to it.
       if (message.error) {
         return (
-          (type === 'resendMessage' && canSendMessage && (allowRetry || isBounced)) ||
-          (type === 'edit' && ((isBounced && canEdit) || hasNetworkSendFailure)) ||
-          (type === 'delete' &&
-            !messageIsDeleted &&
-            ((isBounced && canDelete) || hasNetworkSendFailure))
+          (type === 'resendMessage' && canSendMessage && allowRetry) ||
+          (type === 'edit' && hasNetworkSendFailure) ||
+          (type === 'delete' && !messageIsDeleted && hasNetworkSendFailure)
         );
       }
 
@@ -118,7 +117,7 @@ export const useBaseMessageActionSetFilter = (
         (type === 'pin' && !canPin) ||
         (type === 'quote' && !canQuote) ||
         (type === 'react' && !canReact) ||
-        (type === 'reply' && !canReply) ||
+        (type === 'reply' && (!canReply || !repliesEnabled)) ||
         (type === 'remindMe' && !userMessageRemindersEnabled) ||
         (type === 'saveForLater' && !userMessageRemindersEnabled)
       )
@@ -141,6 +140,7 @@ export const useBaseMessageActionSetFilter = (
     canReact,
     canReply,
     canSendMessage,
+    repliesEnabled,
     userMessageRemindersEnabled,
     isBounced,
     isThreadParent,

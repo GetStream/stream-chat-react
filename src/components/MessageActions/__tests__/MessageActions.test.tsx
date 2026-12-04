@@ -626,11 +626,30 @@ describe('<MessageActions />', () => {
     it('should not display thread action when channel does not have replies enabled', async () => {
       const { queryByTestId } = await renderMessageActions({
         channelStateOpts: {
+          channelCapabilities: { 'send-reply': true },
           channelConfig: { replies: false },
         },
       });
 
       expect(queryByTestId(threadActionTestId)).not.toBeInTheDocument();
+      await toggleOpenMessageActions();
+      expect(screen.queryByText('Thread Reply')).not.toBeInTheDocument();
+    });
+
+    it('should not display thread action when the app turns replies off', async () => {
+      const chatClient = await getTestClientWithUser(alice);
+      chatClient.config.set({ channel: { replies: { enabled: false } } });
+      const { queryByTestId } = await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'send-reply': true },
+          channelConfig: { replies: true },
+        },
+        chatClient,
+      });
+
+      expect(queryByTestId(threadActionTestId)).not.toBeInTheDocument();
+      await toggleOpenMessageActions();
+      expect(screen.queryByText('Thread Reply')).not.toBeInTheDocument();
     });
 
     it('should not display thread action when message is in a thread', async () => {
