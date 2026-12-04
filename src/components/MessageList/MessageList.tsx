@@ -146,7 +146,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [paginatorRef],
   );
 
-  const { customClasses } = useChatContext();
+  const { client, customClasses } = useChatContext();
 
   const {
     MessageListWrapper = 'ul',
@@ -217,7 +217,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
     threadList: isThreadList,
   });
 
@@ -236,7 +236,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
 
   const lastOwnMessage = useLastOwnMessage({
     messages,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
   });
 
   const elements = useMessageListElements({

@@ -477,7 +477,7 @@ const VirtualizedMessageListWithContext = (
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
     threadList: isThreadList,
   });
 
