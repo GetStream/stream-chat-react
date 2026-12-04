@@ -36,8 +36,8 @@ const user: ClientUser = {
 const attachments: AttachmentType[] = [
   {
     type: 'product',
-    // fields that are not part of the Attachment API go under `custom` — this example declares them
-    // through module augmentation in ./stream-chat.d.ts
+    // fields the attachment API doesn't define go under `custom`; ./stream-chat.d.ts declares
+    // their types
     custom: {
       image: 'https://images-na.ssl-images-amazon.com/images/I/71k0cry-ceL._SL1500_.jpg',
       name: 'iPhone',
@@ -85,8 +85,8 @@ const CustomAttachment = (props: AttachmentProps) => {
 };
 
 // The composer has no preview of its own for a custom attachment type, so editing a message that
-// carries a product would list it as unsupported. `AttachmentPreviewList` takes the component for
-// those: the product gets a card like the one in the message, and any other unknown type keeps
+// carries a product would list it as unsupported. `<AttachmentPreviewList/>` takes the component
+// for those: the product gets a card like the one in the message, and any other unknown type keeps
 // the default.
 const ProductAttachmentPreview = (props: UnsupportedAttachmentPreviewProps) => {
   const { attachment, removeAttachments } = props;
@@ -136,8 +136,8 @@ const ProductAttachmentPreviewList = (props: AttachmentPreviewListProps) => (
   />
 );
 
-// A thread is opened through workspace navigation (a message's "reply in thread" action), which
-// `ChatView` provides, into a layout slot. The channel is rendered directly, so the only slot is the
+// A thread opens in a slot of the `<ChatView/>` layout: a message's "Thread Reply" action asks
+// workspace navigation to open it. The channel renders outside the slots, so the only slot is the
 // thread's.
 const chatViewLayouts = [{ id: 'channels' as const, slots: ['thread'] }];
 
@@ -148,8 +148,8 @@ const ChannelWorkspace = ({ channel }: { channel: StreamChannel }) => (
       <MessageList />
       <MessageComposer />
     </Channel>
-    {/* The custom attachment renders in the thread too: the override comes from
-        `WithComponents` above, which both panels sit inside. */}
+    {/* The custom attachment renders in the thread too: the `<WithComponents/>` in `App` wraps
+        both panels. */}
     <ThreadSlot slot='thread'>
       <ThreadHeader />
       <MessageList />
@@ -172,19 +172,19 @@ const App = () => {
     const initChannel = async () => {
       // One channel per user, as in Step 3: `members` only applies when the channel is created.
       const channel = client.channel('messaging', `react-tutorial-products-${userId}`, {
-        members: [userId],
+        members: [{ user_id: userId }],
         custom: {
           image: 'https://getstream.io/random_png/?name=products',
           name: 'Product recommendations',
         },
       });
 
-      // `Channel` binds a channel to its subtree; it does not query one, so initializing is the
-      // caller's job. `channel.watch()` sends nothing for a channel already watched and loaded, and
-      // joins a watch in flight, so a re-run of this effect still sends one request at most.
+      // `<Channel/>` shows a channel but doesn't load it, so the app loads it here.
+      // `channel.watch()` sends nothing for a channel that is already watched and loaded, and joins
+      // a watch in flight, so a re-run of this effect sends one request at most.
       await channel.watch();
 
-      // messages are no longer kept on channel.state — the paginator owns the list
+      // the channel's message paginator holds the messages loaded so far
       const hasProductMessage = (channel.messagePaginator.items ?? []).some((message) =>
         message.attachments?.some(
           (attachment) => 'type' in attachment && attachment.type === 'product',
@@ -192,7 +192,7 @@ const App = () => {
       );
 
       if (!hasProductMessage) {
-        // the message payload is nested under `message` since v10
+        // `Channel.sendMessage()` takes the message under `message`
         await channel.sendMessage({
           message: {
             text: 'Your selected product is out of stock, would you like to select one of these alternatives?',
