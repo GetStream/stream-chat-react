@@ -2097,11 +2097,14 @@ describe('<MessageActions />', () => {
       expect(handleRetry).toHaveBeenCalledWith(message);
     });
 
-    it('should call client.blockUser when Block User is used', async () => {
+    it('should call client.blockUser when Block User is used and notify on success', async () => {
       const otherUser = generateUser();
       const message = generateMessage({ user: otherUser });
       const chatClient = await getTestClientWithUser(alice);
-      const blockUserSpy = vi.spyOn(chatClient, 'blockUser').mockImplementation(() => {});
+      const blockUserSpy = vi
+        .spyOn(chatClient, 'blockUser')
+        .mockResolvedValue(fromPartial({}));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
       await renderMessageActions({
         chatClient,
         customMessageContext: { message },
@@ -2111,6 +2114,79 @@ describe('<MessageActions />', () => {
         await fireEvent.click(screen.getByText('Block User'));
       });
       expect(blockUserSpy).toHaveBeenCalledWith(otherUser.id);
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'User blocked',
+          options: expect.objectContaining({
+            severity: 'success',
+            type: 'api:user:block:success',
+          }),
+        }),
+      );
+    });
+
+    it('should call client.unblockUser for a blocked author and notify on success', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      chatClient.blockedUsers.partialNext({ userIds: [otherUser.id] });
+      const unblockUserSpy = vi
+        .spyOn(chatClient, 'unblockUser')
+        .mockResolvedValue(fromPartial({}));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Unblock'));
+      });
+      expect(unblockUserSpy).toHaveBeenCalledWith(otherUser.id);
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'User unblocked',
+          options: expect.objectContaining({
+            severity: 'success',
+            type: 'api:user:unblock:success',
+          }),
+        }),
+      );
+    });
+
+    it('should notify when blocking the author fails', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      vi.spyOn(chatClient, 'blockUser').mockRejectedValueOnce(new Error('block failed'));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Block User'));
+      });
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Error blocking user',
+          options: expect.objectContaining({
+            severity: 'error',
+            type: 'api:user:block:failed',
+          }),
+        }),
+      );
+    });
+
+    it('should not offer Block User for a message without an author', async () => {
+      const message = generateMessage();
+      await renderMessageActions({
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      expect(screen.queryByText('Block User')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unblock')).not.toBeInTheDocument();
     });
 
     it('should notify on delete failure from the confirmation modal', async () => {

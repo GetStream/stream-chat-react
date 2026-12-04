@@ -477,8 +477,9 @@
       "prose": true
     },
     "Error blocking user": {
-      "key": "channelDetail.channelManagementActions.errorBlockingUser.text",
-      "prose": true
+      "key": "common.errorBlockingUser.text",
+      "prose": true,
+      "shared": true
     },
     "Error deleting chat": {
       "key": "channelDetail.channelManagementActions.errorDeletingChat.text",
@@ -493,8 +494,9 @@
       "prose": true
     },
     "Error unblocking user": {
-      "key": "channelDetail.channelManagementActions.errorUnblockingUser.text",
-      "prose": true
+      "key": "common.errorUnblockingUser.text",
+      "prose": true,
+      "shared": true
     },
     "Error unmuting channel": {
       "key": "channelDetail.channelManagementActions.errorUnmutingChannel.text",
@@ -857,8 +859,9 @@
       "prose": true
     },
     "Failed to block user": {
-      "key": "channelListItem.failedBlockUser.text",
-      "prose": true
+      "key": "common.errorBlockingUser.text",
+      "prose": true,
+      "shared": true
     },
     "Failed to update channel archive status": {
       "key": "channelListItem.failedUpdateChannelArchive.text",

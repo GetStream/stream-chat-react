@@ -145,11 +145,9 @@ export type TranslationCatalog = {
   'channelDetail.channelManagementActions.blockUser.title': 'Block user';
   'channelDetail.channelManagementActions.chatDeleted.text': 'Chat deleted';
   'channelDetail.channelManagementActions.deleteChat.title': 'Delete chat';
-  'channelDetail.channelManagementActions.errorBlockingUser.text': 'Error blocking user';
   'channelDetail.channelManagementActions.errorDeletingChat.text': 'Error deleting chat';
   'channelDetail.channelManagementActions.errorMutingChannel.text': 'Error muting channel';
   'channelDetail.channelManagementActions.errorMutingUser.text': 'Error muting user';
-  'channelDetail.channelManagementActions.errorUnblockingUser.text': 'Error unblocking user';
   'channelDetail.channelManagementActions.errorUnmutingChannel.text': 'Error unmuting channel';
   'channelDetail.channelManagementActions.errorUnmutingUser.text': 'Error unmuting user';
   'channelDetail.channelManagementActions.leaveChat.title': 'Leave chat';
@@ -253,7 +251,6 @@ export type TranslationCatalog = {
   'channelListItem.created.text': '📊 {{createdBy}} created: {{ pollName}}';
   'channelListItem.delivered.ariaLabel': 'Delivered';
   'channelListItem.deliveryStatus.ariaLabel': 'Delivery status: {{ deliveryStatus }}';
-  'channelListItem.failedBlockUser.text': 'Failed to block user';
   'channelListItem.failedUpdateChannelArchive.text': 'Failed to update channel archive status';
   'channelListItem.failedUpdateChannelMute.text': 'Failed to update channel mute status';
   'channelListItem.failedUpdateChannelPinned.text': 'Failed to update channel pinned status';
@@ -305,10 +302,12 @@ export type TranslationCatalog = {
   'common.downloadAttachment.title': 'Download Attachment';
   'common.editMessage.text': 'Edit Message';
   'common.emptyMessage.text': 'Empty message...';
+  'common.errorBlockingUser.text': 'Error blocking user';
   'common.errorDeletingMessage.label': 'Error deleting message';
   'common.errorMutingUser.label': 'Error muting a user ...';
   'common.errorPinningMessage.label': 'Error pinning message';
   'common.errorRemovingMessagePin.label': 'Error removing message pin';
+  'common.errorUnblockingUser.text': 'Error unblocking user';
   'common.errorUnmutingUser.label': 'Error unmuting a user ...';
   'common.failedLeaveChannel.text': 'Failed to leave channel';
   'common.lastActivity.ariaLabel': 'Last activity: {{ time }}';

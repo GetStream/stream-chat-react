@@ -14,7 +14,6 @@ import {
 } from '../Views/ChannelManagementView/ChannelManagementActions.defaults';
 const mocks = vi.hoisted(() => {
   const addNotification = vi.fn();
-  const blockUser = vi.fn();
   const close = vi.fn();
   const deleteChannel = vi.fn();
   const mute = vi.fn();
@@ -40,32 +39,8 @@ const mocks = vi.hoisted(() => {
       return value === undefined || value === null ? whole : String(value);
     });
   });
-  const unblockUser = vi.fn();
   const unmute = vi.fn();
   const moderationUnmute = vi.fn();
-  const blockedUsers = (() => {
-    let currentValue = { userIds: [] as string[] };
-    const listeners = new Set<() => void>();
-
-    return {
-      getLatestValue: () => currentValue,
-      next: (nextValue: { userIds: string[] }) => {
-        currentValue = nextValue;
-        listeners.forEach((listener) => listener());
-      },
-      subscribeWithSelector: (
-        _selector: (value: { userIds: string[] }) => Readonly<Record<string, unknown>>,
-        listener: () => void,
-      ) => {
-        listeners.add(listener);
-
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    };
-  })();
-
   const channel = {
     data: {
       member_count: 2,
@@ -85,17 +60,13 @@ const mocks = vi.hoisted(() => {
   };
 
   const client = {
-    blockedUsers,
-    blockUser,
     moderation: { mute: moderationMute, unmute: moderationUnmute },
-    unblockUser,
     user: { id: 'own-user' },
     userID: 'own-user',
   };
 
   return {
     addNotification,
-    blockUser,
     channel,
     channelMuted: false,
     client,
@@ -107,9 +78,11 @@ const mocks = vi.hoisted(() => {
     mutes: [] as Array<{ target: { id: string } }>,
     removeMembers,
     t,
-    unblockUser,
+    toggleBlock: vi.fn(),
     unmute,
+    userBlocked: false,
     useStableTranslationFunction: true,
+    useUserBlock: vi.fn(),
   };
 });
 
@@ -148,6 +121,17 @@ vi.mock('../../../components/Notifications', () => ({
     addNotification: mocks.addNotification,
   }),
 }));
+
+vi.mock('../../../hooks/useUserBlock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../hooks/useUserBlock')>();
+  return {
+    isBlockableUser: actual.isBlockableUser,
+    useUserBlock: (...args: unknown[]) => {
+      mocks.useUserBlock(...args);
+      return { isBlocked: mocks.userBlocked, toggleBlock: mocks.toggleBlock };
+    },
+  };
+});
 
 vi.mock('../../../components/ChannelListItem/hooks/useIsChannelMuted', () => ({
   useIsChannelMuted: () => ({ muted: mocks.channelMuted }),
@@ -202,14 +186,15 @@ describe('DefaultChannelManagementActions', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mocks.addNotification.mockReset();
-    mocks.blockUser.mockReset();
     mocks.close.mockReset();
     mocks.deleteChannel.mockReset();
     mocks.mute.mockReset();
     mocks.moderationMute.mockReset();
     mocks.removeMembers.mockReset();
     mocks.t.mockClear();
-    mocks.unblockUser.mockReset();
+    mocks.toggleBlock.mockReset();
+    mocks.useUserBlock.mockClear();
+    mocks.userBlocked = false;
     mocks.unmute.mockReset();
     mocks.moderationUnmute.mockReset();
     mocks.useStableTranslationFunction = true;
@@ -229,7 +214,6 @@ describe('DefaultChannelManagementActions', () => {
       'other-user': { user: { id: 'other-user' } },
       'own-user': { user: { id: 'own-user' } },
     };
-    mocks.client.blockedUsers.next({ userIds: [] });
     mocks.mutes = [];
   });
 
@@ -373,16 +357,22 @@ describe('DefaultChannelManagementActions', () => {
     );
   });
 
-  it('opens a block user alert and runs the API from the confirm button', async () => {
-    mocks.blockUser.mockResolvedValueOnce(undefined);
+  it('opens a block user alert and toggles the block from the confirm button', async () => {
+    mocks.toggleBlock.mockResolvedValueOnce(undefined);
 
     renderAction(<DefaultChannelManagementActions.BlockUser />);
+
+    expect(mocks.useUserBlock).toHaveBeenCalledWith(
+      'other-user',
+      'ChannelManagementView',
+      { channel: mocks.channel },
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Block user' }));
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Block User' })).toBeInTheDocument();
-    expect(mocks.blockUser).not.toHaveBeenCalled();
+    expect(mocks.toggleBlock).not.toHaveBeenCalled();
 
     await act(async () => {
       fireEvent.click(
@@ -391,19 +381,13 @@ describe('DefaultChannelManagementActions', () => {
       await Promise.resolve();
     });
 
-    expect(mocks.blockUser).toHaveBeenCalledWith('other-user');
-    expect(mocks.addNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'User blocked',
-        severity: 'success',
-        type: 'api:user:block:success',
-      }),
-    );
+    expect(mocks.toggleBlock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('opens an unblock user alert and runs the API from the confirm button', async () => {
-    mocks.client.blockedUsers.next({ userIds: ['other-user'] });
-    mocks.unblockUser.mockResolvedValueOnce(undefined);
+  it('opens an unblock user alert and toggles the block from the confirm button', async () => {
+    mocks.userBlocked = true;
+    mocks.toggleBlock.mockResolvedValueOnce(undefined);
 
     renderAction(<DefaultChannelManagementActions.BlockUser />);
 
@@ -411,7 +395,7 @@ describe('DefaultChannelManagementActions', () => {
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Unblock' })).toBeInTheDocument();
-    expect(mocks.unblockUser).not.toHaveBeenCalled();
+    expect(mocks.toggleBlock).not.toHaveBeenCalled();
 
     await act(async () => {
       fireEvent.click(
@@ -420,14 +404,8 @@ describe('DefaultChannelManagementActions', () => {
       await Promise.resolve();
     });
 
-    expect(mocks.unblockUser).toHaveBeenCalledWith('other-user');
-    expect(mocks.addNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'User unblocked',
-        severity: 'success',
-        type: 'api:user:unblock:success',
-      }),
-    );
+    expect(mocks.toggleBlock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('opens a leave channel alert and runs the API from the confirm button', async () => {
@@ -490,6 +468,14 @@ describe('DefaultChannelManagementActions', () => {
 
   it('filters DM actions by channel capabilities', () => {
     mocks.channel.data.own_capabilities = ['ban-channel-members', 'mute-channel'];
+
+    renderPermissionProbe();
+
+    expect(getRenderedActionTypes()).toEqual(['muteChannel', 'muteUser', 'blockUser']);
+  });
+
+  it('offers block user in a DM without the ban-channel-members capability', () => {
+    mocks.channel.data.own_capabilities = ['mute-channel'];
 
     renderPermissionProbe();
 

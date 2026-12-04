@@ -6,6 +6,7 @@ import { isMessageDeleted, isUserMuted } from '../Message/utils';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import { savePreEditSnapshot } from '../MessageComposer/preEditSnapshot';
 import { useNotificationApi } from '../Notifications';
+import { useUserBlock } from '../../hooks/useUserBlock';
 import { useMessageReminder } from '../Message/hooks/useMessageReminder';
 import { ReactionSelector as DefaultReactionSelector } from '../Reactions';
 import { ReactionSelectorWithButton } from '../Reactions/ReactionSelectorWithButton';
@@ -751,12 +752,15 @@ const DefaultMessageActionComponents = {
     BlockUser() {
       const { IconNoSign, IconUserCheck } = useComponentContextIcons();
       const { closeMenu } = useContextMenuContext();
-      const { client } = useChatContext();
       const { message } = useMessageContext();
       const { t } = useTranslationContext();
-      const isBlocked =
-        !message.user?.id ||
-        new Set(client.blockedUsers.getLatestValue().userIds).has(message.user?.id);
+      const { isBlocked, toggleBlock } = useUserBlock(
+        message.user?.id,
+        'MessageActions',
+        {
+          message,
+        },
+      );
 
       return (
         <MessageActionsMenuItemButton
@@ -765,14 +769,10 @@ const DefaultMessageActionComponents = {
               ? t('common.unblock.ariaLabel', 'Unblock')
               : t('messageActions.blockUser.ariaLabel', 'Block User')
           }
-          className={clsx(msgActionsBoxButtonClassName)}
+          className={msgActionsBoxButtonClassName}
           Icon={isBlocked ? IconUserCheck : IconNoSign}
-          onClick={() => {
-            const targetId = message.user?.id;
-            if (targetId) {
-              if (isBlocked) client.unblockUser(targetId);
-              else client.blockUser(targetId);
-            }
+          onClick={async () => {
+            await toggleBlock();
             closeMenu();
           }}
         >

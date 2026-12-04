@@ -179,16 +179,12 @@ export const deTranslations = {
   'channelDetail.channelManagementActions.blockUser.title': 'Benutzer blockieren',
   'channelDetail.channelManagementActions.chatDeleted.text': 'Chat gelöscht',
   'channelDetail.channelManagementActions.deleteChat.title': 'Chat löschen',
-  'channelDetail.channelManagementActions.errorBlockingUser.text':
-    'Fehler beim Blockieren des Benutzers',
   'channelDetail.channelManagementActions.errorDeletingChat.text':
     'Fehler beim Löschen des Chats',
   'channelDetail.channelManagementActions.errorMutingChannel.text':
     'Fehler beim Stummschalten des Kanals',
   'channelDetail.channelManagementActions.errorMutingUser.text':
     'Fehler beim Stummschalten des Benutzers',
-  'channelDetail.channelManagementActions.errorUnblockingUser.text':
-    'Fehler beim Aufheben der Blockierung',
   'channelDetail.channelManagementActions.errorUnmutingChannel.text':
     'Fehler beim Aufheben der Stummschaltung des Kanals',
   'channelDetail.channelManagementActions.errorUnmutingUser.text':
@@ -323,7 +319,6 @@ export const deTranslations = {
   'channelListItem.created.text': '📊 {{createdBy}} hat erstellt: {{ pollName}}',
   'channelListItem.delivered.ariaLabel': 'Zugestellt',
   'channelListItem.deliveryStatus.ariaLabel': 'Zustellstatus: {{ deliveryStatus }}',
-  'channelListItem.failedBlockUser.text': 'Benutzer konnte nicht blockiert werden',
   'channelListItem.failedUpdateChannelArchive.text':
     'Archivstatus des Kanals konnte nicht aktualisiert werden',
   'channelListItem.failedUpdateChannelMute.text':
@@ -382,10 +377,12 @@ export const deTranslations = {
   'common.downloadAttachment.title': 'Anhang herunterladen',
   'common.editMessage.text': 'Nachricht bearbeiten',
   'common.emptyMessage.text': 'Leere Nachricht...',
+  'common.errorBlockingUser.text': 'Fehler beim Blockieren des Benutzers',
   'common.errorDeletingMessage.label': 'Fehler beim Löschen der Nachricht',
   'common.errorMutingUser.label': 'Fehler beim Stummschalten eines Benutzers ...',
   'common.errorPinningMessage.label': 'Fehler beim Anpinnen der Nachricht',
   'common.errorRemovingMessagePin.label': 'Fehler beim Entfernen der Pinnnadel',
+  'common.errorUnblockingUser.text': 'Fehler beim Aufheben der Blockierung',
   'common.errorUnmutingUser.label': 'Fehler beim Aufheben der Stummschaltung ...',
   'common.failedLeaveChannel.text': 'Kanal konnte nicht verlassen werden',
   'common.lastActivity.ariaLabel': 'Letzte Aktivität: {{ time }}',
