@@ -158,7 +158,7 @@ Target layout once phases 3 to 5 land:
 
 ```
 src/components/Attachment/VoiceRecordingTranscript/
-├── VoiceRecordingTranscript.tsx            # text, collapse state, full transcript modal (phase 2)
+├── VoiceRecordingTranscript.tsx            # text, header, language line, full transcript modal (phase 2)
 ├── VoiceRecordingTranscriptHeader.tsx      # sparkle, title, chevron toggle (phase 2)
 ├── VoiceRecordingTranscriptLanguage.tsx    # "Transcribed in English" (phase 2)
 ├── FullTranscriptViewer.tsx                # Modal slot + Dialog Viewer (phase 2)
@@ -166,6 +166,7 @@ src/components/Attachment/VoiceRecordingTranscript/
 ├── VoiceRecordingTranscriptStatus.tsx      # "Transcript unavailable", "No speech detected" (phase 2)
 ├── TranscribeButton.tsx                    # (phase 4)
 ├── hooks/
+│   ├── useTranscriptDisclosure.ts          # clamped, expanded, capped and modal state from the character limits (phase 2)
 │   ├── useVoiceTranscriptStatus.ts         # voice_transcript + ownCapabilities + request store → status (phase 3)
 │   └── useTranscribeVoiceMessage.ts        # (phase 4)
 ├── utils.ts                                # getTranscriptDisplay (text | failed | noSpeech | none), getTranscriptOverflow

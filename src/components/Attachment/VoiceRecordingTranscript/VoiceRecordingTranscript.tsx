@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import clsx from 'clsx';
 
 import { useComponentContext, useTranslationContext } from '../../../context';
@@ -11,8 +11,9 @@ import {
   VOICE_RECORDING_TRANSCRIPT_CLASS_NAME,
 } from './constants';
 import { FullTranscriptViewer } from './FullTranscriptViewer';
+import { useTranscriptDisclosure } from './hooks';
 import type { VoiceRecordingTranscriptProps } from './types';
-import { getTranscriptDisplay, getTranscriptOverflow } from './utils';
+import { getTranscriptDisplay } from './utils';
 import { VoiceRecordingTranscriptHeader } from './VoiceRecordingTranscriptHeader';
 import { VoiceRecordingTranscriptLanguage } from './VoiceRecordingTranscriptLanguage';
 import { VoiceRecordingTranscriptStatus } from './VoiceRecordingTranscriptStatus';
@@ -32,28 +33,25 @@ export const VoiceRecordingTranscript = ({
   const { t } = useTranslationContext();
   const { Modal = GlobalModal } = useComponentContext();
 
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isFullTranscriptOpen, setIsFullTranscriptOpen] = useState(false);
-  const contentId = useStableId();
-
   const { languages, text = '' } = attachment.voice_transcript ?? {};
+  const {
+    closeFullTranscript,
+    exceedsExpandedLimit,
+    isCapped,
+    isClamped,
+    isCollapsible,
+    isExpanded,
+    isFullTranscriptOpen,
+    openFullTranscript,
+    toggleExpanded,
+  } = useTranscriptDisclosure(text, collapsedCharacterLimit, expandedCharacterLimit);
+  const contentId = useStableId();
 
   const transcriptDisplay = getTranscriptDisplay(attachment.voice_transcript);
   const languageCodes = useMemo(
     () => (showLanguage && languages ? languages.map(({ code }) => code) : []),
     [languages, showLanguage],
   );
-  const { exceedsExpandedLimit, isCollapsible } = getTranscriptOverflow(
-    text,
-    collapsedCharacterLimit,
-    expandedCharacterLimit,
-  );
-  const isClamped = isCollapsible && !isExpanded;
-  const isCapped = isExpanded && exceedsExpandedLimit;
-
-  const toggleExpanded = useCallback(() => setIsExpanded((expanded) => !expanded), []);
-  const openFullTranscript = useCallback(() => setIsFullTranscriptOpen(true), []);
-  const closeFullTranscript = useCallback(() => setIsFullTranscriptOpen(false), []);
 
   if (transcriptDisplay === TranscriptDisplay.None) return null;
 
