@@ -228,7 +228,7 @@ stream-chat 10.3.0  ── voice_transcript types ──► React phase 1–3
 stream-chat next    ── transcribeMessage + phase 3/4 LLC work ──► React phase 3–4
 ```
 
-- `master` already requires `stream-chat` `^10.5.0` (added with scheduled messages, #3489), which carries `voice_transcript`, so this branch needs no bump of its own.
+- `master` already requires `stream-chat` `^10.5.0`, which carries `voice_transcript`, so this branch needs no bump of its own.
 - Phases 3 and 4 need an LLC release containing `transcribeMessage` and the LLC work above (a `feat` commit, so semantic-release cuts the next minor), then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
 
 ### Local development against an unreleased LLC
