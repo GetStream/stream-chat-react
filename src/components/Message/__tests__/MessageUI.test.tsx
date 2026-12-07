@@ -847,6 +847,42 @@ describe('<MessageSimple />', () => {
     },
   );
 
+  describe('message mark', () => {
+    const MessageMarkStub = () => <span data-testid='message-mark-stub' />;
+
+    it.each([['bottom'], ['single']] as const)(
+      'is the first item of the metadata of a %s group message',
+      async (groupStyle) => {
+        const { container } = await renderMessageSimple({
+          components: { MessageMark: MessageMarkStub },
+          message: generateAliceMessage(),
+          props: { groupStyles: [groupStyle] },
+        });
+
+        const metadata = container.querySelector('.str-chat__message-metadata');
+        expect(metadata?.firstElementChild).toBe(screen.getByTestId('message-mark-stub'));
+        expect(
+          container.querySelector('.str-chat__message-mark-row'),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it.each([['top'], ['middle']] as const)(
+      'has a row of its own on a %s group message, where the metadata is hidden',
+      async (groupStyle) => {
+        const { container } = await renderMessageSimple({
+          components: { MessageMark: MessageMarkStub },
+          message: generateAliceMessage(),
+          props: { groupStyles: [groupStyle] },
+        });
+
+        const markRow = container.querySelector('.str-chat__message-mark-row');
+        expect(markRow).toContainElement(screen.getByTestId('message-mark-stub'));
+        expect(screen.getAllByTestId('message-mark-stub')).toHaveLength(1);
+      },
+    );
+  });
+
   // A bounced message has `type: 'error'` and `moderation.action === 'bounce'`.
   describe.each<
     [string, Parameters<typeof generateMessage>[0] & Record<string, unknown>]

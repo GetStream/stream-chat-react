@@ -7,6 +7,7 @@ import { MessageActions as DefaultMessageActions } from '../MessageActions';
 import { MessageRepliesCountButton as DefaultMessageRepliesCountButton } from './MessageRepliesCountButton';
 import { MessageStatus as DefaultMessageStatus } from './MessageStatus';
 import { MessageEditedIndicator as DefaultMessageEditedIndicator } from './MessageEditedIndicator';
+import { MessageMark as DefaultMessageMark } from './MessageMark';
 import { MessageTimestamp as DefaultMessageTimestamp } from './MessageTimestamp';
 import { isDateSeparatorMessage } from '../MessageList';
 import { MessageAlsoSentInChannelIndicator as DefaultMessageAlsoSentInChannelIndicator } from './MessageAlsoSentInChannelIndicator';
@@ -49,6 +50,7 @@ import { extractDisplayInfo as defaultExtractDisplayInfo } from '../Avatar/utils
 type MessageUIWithContextProps = MessageContextValue;
 
 const MessageUIWithContext = ({
+  groupStyles,
   highlighted,
   isMessageAIGenerated,
   isMyMessage,
@@ -74,6 +76,7 @@ const MessageUIWithContext = ({
     MessageDeleted,
     MessageDeletedBubble = DefaultMessageDeletedBubble,
     MessageEditedIndicator = DefaultMessageEditedIndicator,
+    MessageMark = DefaultMessageMark,
     MessageReactions = DefaultMessageReactions,
     MessageRepliesCountButton = DefaultMessageRepliesCountButton,
     MessageStatus = DefaultMessageStatus,
@@ -114,6 +117,7 @@ const MessageUIWithContext = ({
   const isEdited = isMessageEdited(message) && !isAIGenerated;
 
   const showReplyCountButton = !threadInstance && !!message.reply_count;
+  const isEarlierInGroup = groupStyles?.[0] === 'top' || groupStyles?.[0] === 'middle';
 
   const rootClassName = clsx(
     'str-chat__message',
@@ -223,6 +227,7 @@ const MessageUIWithContext = ({
           )}
         </div>
         <div className='str-chat__message-metadata'>
+          {!isEarlierInGroup && <MessageMark />}
           <MessageStatus />
           {!isMyMessage() && !!message.user && memberCount > 2 && (
             <span className='str-chat__message-metadata__name'>
@@ -232,6 +237,11 @@ const MessageUIWithContext = ({
           <MessageTimestamp customClass='str-chat__message-metadata__timestamp' />
           {!isDeleted && isEdited && <MessageEditedIndicator />}
         </div>
+        {isEarlierInGroup && (
+          <div className='str-chat__message-mark-row'>
+            <MessageMark />
+          </div>
+        )}
       </div>
     </>
   );

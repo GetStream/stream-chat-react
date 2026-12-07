@@ -25,6 +25,7 @@ import { useReportLostConnectionSystemNotification } from './hooks/useReportLost
 import { useCreateChatContext } from './hooks/useCreateChatContext';
 import type { CustomClasses } from '../../context/ChatContext';
 import { SharedAudioPlaybackProvider } from '../AudioPlayback/WithAudioPlayback';
+import type { HandlePlaybackStarted } from '../AudioPlayback/plugins/MessagePlayedMarkPlugin';
 import { ChatProvider } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
 import { TranslationProvider } from '../../context/TranslationContext';
@@ -88,6 +89,12 @@ export type ChatProps = {
   client: StreamChat;
   /** Custom class names that replace the default container class names. */
   customClasses?: CustomClasses;
+  /**
+   * Decides what starting a voice recording or audio attachment does, for instance to mark the
+   * message played only after a minimum listening time. Called as playback advances until it
+   * returns `true`. Defaults to marking the message played as soon as playback starts.
+   */
+  handlePlaybackStarted?: HandlePlaybackStarted;
   /** Translation instance. */
   i18nInstance?: Streami18n;
   /** Search controller. Defaults to one that searches channels, users and messages. */
@@ -109,6 +116,7 @@ export const Chat = (props: PropsWithChildren<ChatProps>) => {
     children,
     client,
     customClasses,
+    handlePlaybackStarted,
     i18nInstance,
     isMessageAIGenerated,
     notificationDisplayFilter,
@@ -147,6 +155,7 @@ export const Chat = (props: PropsWithChildren<ChatProps>) => {
     client,
     customClasses,
     getAppSettings,
+    handlePlaybackStarted,
     isMessageAIGenerated,
     mutes,
     searchController,

@@ -1,0 +1,58 @@
+@use '../../../styling/utils' as utils;
+
+.str-chat {
+  .str-chat__message-mark {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-xs);
+    margin-inline-end: var(--str-chat__spacing-xxs);
+
+    &:last-child {
+      margin-inline-end: 0;
+
+      .str-chat__message-mark__separator {
+        display: none;
+      }
+    }
+
+    .str-chat__message-mark__label,
+    .str-chat__message-mark__button {
+      color: var(--str-chat__chat-text-read);
+    }
+
+    .str-chat__message-mark__button {
+      @include utils.unset-button(var(--str-chat__radius-xs));
+      cursor: pointer;
+      font: inherit;
+
+      &:hover,
+      &:active {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        @include utils.focusable;
+      }
+    }
+
+    .str-chat__message-mark__separator {
+      color: var(--str-chat__chat-text-timestamp);
+    }
+  }
+
+  .str-chat__message-mark-row {
+    grid-area: metadata;
+    display: flex;
+    align-items: center;
+    height: var(--str-chat__size-24);
+    font: var(--str-chat__font-metadata-default);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .str-chat__message--me .str-chat__message-mark-row {
+    justify-content: flex-end;
+  }
+}

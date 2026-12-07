@@ -620,4 +620,108 @@ describe('AudioPlayer', () => {
     expect(player.isPlaying).toBe(false);
     expect(createdAudios.length).toBe(2);
   });
+
+  describe('playback start', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+    });
+
+    const makePlaybackStartPlugin = (
+      id = 'TestPlaybackStartPlugin',
+      handlesStart: () => boolean = () => true,
+    ) => {
+      const onPlaybackStarted = vi.fn(handlesStart);
+      return { onPlaybackStarted, plugin: { id, onPlaybackStarted } };
+    };
+
+    const progressTo = (player: AudioPlayer, seconds: number) => {
+      player.elementRef.currentTime = seconds;
+      player.elementRef.dispatchEvent(new Event('timeupdate'));
+    };
+
+    it('is reported to plugins on the first progress while playing', async () => {
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin();
+      const player = makePlayer({ plugins: [plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+
+      expect(onPlaybackStarted).toHaveBeenCalledTimes(1);
+      expect(onPlaybackStarted).toHaveBeenCalledWith({ player });
+    });
+
+    it('is not reported while playback has not advanced', async () => {
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin();
+      const player = makePlayer({ plugins: [plugin] });
+
+      await player.play();
+      progressTo(player, 0);
+
+      expect(onPlaybackStarted).not.toHaveBeenCalled();
+    });
+
+    it('is not reported for progress without playback', () => {
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin();
+      const player = makePlayer({ plugins: [plugin] });
+
+      player['ensureElementRef']();
+      progressTo(player, 2);
+
+      expect(onPlaybackStarted).not.toHaveBeenCalled();
+    });
+
+    it('is not reported when the start fails', async () => {
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin();
+      const player = makePlayer({ plugins: [plugin] });
+      player['ensureElementRef']();
+      vi.spyOn(player.elementRef, 'play').mockRejectedValueOnce(new Error('x'));
+
+      await player.play();
+      progressTo(player, 0.25);
+
+      expect(onPlaybackStarted).not.toHaveBeenCalled();
+    });
+
+    it('is reported again on the next progress until a plugin handles it', async () => {
+      const handlesStart = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin(
+        'TestPlaybackStartPlugin',
+        handlesStart,
+      );
+      const player = makePlayer({ plugins: [plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+      progressTo(player, 0.5);
+      progressTo(player, 0.75);
+
+      expect(onPlaybackStarted).toHaveBeenCalledTimes(2);
+    });
+
+    it('is not reported again once handled, also after a pause and a new start', async () => {
+      const { onPlaybackStarted, plugin } = makePlaybackStartPlugin();
+      const player = makePlayer({ plugins: [plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+      player.state.partialNext({ isPlaying: false });
+      await player.play();
+      progressTo(player, 0.5);
+
+      expect(onPlaybackStarted).toHaveBeenCalledTimes(1);
+    });
+
+    it('is tracked separately for each plugin', async () => {
+      const handling = makePlaybackStartPlugin('HandlingPlugin');
+      const deferring = makePlaybackStartPlugin('DeferringPlugin', () => false);
+      const player = makePlayer({ plugins: [handling.plugin, deferring.plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+      progressTo(player, 0.5);
+
+      expect(handling.onPlaybackStarted).toHaveBeenCalledTimes(1);
+      expect(deferring.onPlaybackStarted).toHaveBeenCalledTimes(2);
+    });
+  });
 });

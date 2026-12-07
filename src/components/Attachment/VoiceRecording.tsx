@@ -19,6 +19,7 @@ import {
   WaveProgressBar,
 } from '../AudioPlayback';
 import { useAudioPlayer } from '../AudioPlayback/WithAudioPlayback';
+import { useMessagePlayedMarkPlugin } from '../AudioPlayback/hooks';
 import { useStateStore } from '../../store';
 import { PlayButton } from '../Button';
 import { useThreadContext } from '../Threads';
@@ -151,6 +152,8 @@ export const VoiceRecordingPlayer = ({
     title,
     waveformData: waveform_data,
   });
+
+  useMessagePlayedMarkPlugin({ attachment, audioPlayer, message });
 
   return audioPlayer ? (
     <VoiceRecordingPlayerUI attachment={attachment} audioPlayer={audioPlayer} />

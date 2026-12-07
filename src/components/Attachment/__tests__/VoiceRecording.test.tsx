@@ -9,11 +9,11 @@ import {
   mockMessageContext,
 } from '../../../mock-builders';
 import { VoiceRecording, VoiceRecordingPlayer } from '../VoiceRecording';
-import { ChatProvider, MessageProvider } from '../../../context';
+import { ChannelInstanceProvider, ChatProvider, MessageProvider } from '../../../context';
 import { ResizeObserverMock } from '../../../mock-builders/browser';
 import { WithAudioPlayback } from '../../AudioPlayback';
 import { ThreadProvider } from '../../Threads';
-import type { Thread } from 'stream-chat';
+import type { Channel, LocalMessage, Thread } from 'stream-chat';
 
 vi.mock('../../Notifications', () => ({
   useNotificationApi: () => ({
@@ -284,6 +284,60 @@ describe('VoiceRecordingPlayer', () => {
     });
 
     constructorSpy.mockRestore();
+  });
+});
+
+describe('VoiceRecordingPlayer played mark', () => {
+  beforeAll(() => {
+    vi.spyOn(window.HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+  });
+  afterAll(vi.clearAllMocks);
+
+  const renderInMessage = (message: LocalMessage) => {
+    const markMessagePlayed = vi.fn().mockResolvedValue(null);
+    const channel = fromPartial<Channel>({ markMessagePlayed });
+    const createdAudios: HTMLAudioElement[] = [];
+    const RealAudio = window.Audio;
+    const constructorSpy = vi
+      .spyOn(window, 'Audio')
+      .mockImplementation(function AudioMock(...args) {
+        const el = new RealAudio(...args);
+        createdAudios.push(el);
+        return el;
+      });
+
+    render(
+      <ChatProvider value={mockChatContext()}>
+        <ChannelInstanceProvider value={{ channel }}>
+          <MessageProvider value={mockMessageContext({ message })}>
+            <WithAudioPlayback>
+              <VoiceRecordingPlayer attachment={attachment} />
+            </WithAudioPlayback>
+          </MessageProvider>
+        </ChannelInstanceProvider>
+      </ChatProvider>,
+    );
+
+    const progressPlayback = () => {
+      const playingAudio = createdAudios[createdAudios.length - 1];
+      vi.spyOn(playingAudio, 'currentTime', 'get').mockReturnValue(1);
+      fireEvent.timeUpdate(playingAudio);
+      constructorSpy.mockRestore();
+    };
+
+    return { markMessagePlayed, progressPlayback };
+  };
+
+  it("marks another user's message played once its audio starts playing", async () => {
+    const message = generateMessage({ id: 'played-message', user: { id: 'other-user' } });
+    const { markMessagePlayed, progressPlayback } = renderInMessage(message);
+
+    await clickPlay();
+    expect(markMessagePlayed).not.toHaveBeenCalled();
+    progressPlayback();
+
+    expect(markMessagePlayed).toHaveBeenCalledTimes(1);
+    expect(markMessagePlayed).toHaveBeenCalledWith('played-message');
   });
 });
 

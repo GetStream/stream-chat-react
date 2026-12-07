@@ -10,3 +10,4 @@ export {
   type WithAudioPlaybackProps,
   WithAudioPlayback,
 } from './WithAudioPlayback';
+export { useMarkMessagePlayed, type UseMarkMessagePlayedParams } from './hooks';
