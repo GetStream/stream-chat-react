@@ -911,6 +911,7 @@ export const itTranslations = {
   'scheduledMessages.scheduleMessage': 'Programma messaggio',
   'scheduledMessages.scheduledForTime': 'Programmato per {{ time }}',
   'scheduledMessages.scheduledMessageActions': 'Azioni del messaggio programmato',
+  'scheduledMessages.scheduledMessageSaved': 'Messaggio programmato salvato',
   'scheduledMessages.scheduledMessageSent': 'Messaggio programmato inviato',
   'scheduledMessages.scheduledMessages': 'Messaggi programmati',
   'scheduledMessages.scheduledReplies': 'Risposte programmate',

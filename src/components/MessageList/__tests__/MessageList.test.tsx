@@ -259,6 +259,28 @@ describe('MessageList', () => {
     // expect(results).toHaveNoViolations();
   });
 
+  it('renders after the current user is removed from its channel', async () => {
+    const list = () => (
+      <Chat client={chatClient}>
+        <Channel channel={channel}>
+          <MessageList />
+        </Channel>
+      </Chat>
+    );
+    const { findByTestId, rerender } = render(list());
+    expect(await findByTestId('reverse-infinite-scroll')).toBeInTheDocument();
+
+    act(() => {
+      chatClient.dispatchEvent({
+        cid: channel.cid,
+        type: 'notification.removed_from_channel',
+      } as never);
+    });
+
+    expect(channel.pendingDisposal).toBe(true);
+    expect(() => rerender(list())).not.toThrow();
+  });
+
   describe('the scroll container', () => {
     let scrolledElements: string[];
     let originalScrollTo: HTMLElement['scrollTo'] | undefined;

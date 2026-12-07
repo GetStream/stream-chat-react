@@ -913,6 +913,7 @@ export const deTranslations = {
   'scheduledMessages.scheduleMessage': 'Nachricht planen',
   'scheduledMessages.scheduledForTime': 'Geplant für {{ time }}',
   'scheduledMessages.scheduledMessageActions': 'Aktionen für geplante Nachricht',
+  'scheduledMessages.scheduledMessageSaved': 'Geplante Nachricht gespeichert',
   'scheduledMessages.scheduledMessageSent': 'Geplante Nachricht gesendet',
   'scheduledMessages.scheduledMessages': 'Geplante Nachrichten',
   'scheduledMessages.scheduledReplies': 'Geplante Antworten',
