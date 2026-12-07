@@ -7,7 +7,7 @@ import './ChannelDetailsPanel.css';
 const CHANNEL_DETAILS_ID = 'channel-details';
 
 type ChannelDetailsProps = {
-  /** The panel's sections, in order. Defaults to the SDK's five. */
+  /** The panel's sections, in order. Defaults to the SDK's six. */
   sections?: SectionNavigatorSection[];
 };
 
