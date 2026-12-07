@@ -11,15 +11,24 @@ import {
   mockChatContext,
 } from '../../../../mock-builders';
 import type { NotificationListProps } from '../../../Notifications';
-import { TranscriptStatus } from '../constants';
+import { TranscriptDisplay, TranscriptStatus } from '../constants';
 import { VoiceRecordingTranscript } from '../VoiceRecordingTranscript';
-import type { VoiceRecordingTranscriptProps, VoiceTranscript } from '../types';
+import type {
+  FullTranscriptViewerProps,
+  VoiceRecordingTranscriptHeaderProps,
+  VoiceRecordingTranscriptLanguageProps,
+  VoiceRecordingTranscriptProps,
+  VoiceRecordingTranscriptStatusProps,
+  VoiceTranscript,
+} from '../types';
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
 const SHORT_TEXT = 'Running ten minutes late, start without me.';
 const MEDIUM_TEXT = 'm'.repeat(200);
 const LONG_TEXT = 'l'.repeat(600);
-const TEXT_CLASS_NAME = 'str-chat__message-attachment__voice-recording-transcript__text';
+const ROOT_CLASS_NAME = 'str-chat__message-attachment__voice-recording-transcript';
+const CLAMPED_CLASS_NAME = `${ROOT_CLASS_NAME}--clamped`;
+const CAPPED_CLASS_NAME = `${ROOT_CLASS_NAME}--capped`;
 
 const NoopNotificationList: React.ComponentType<NotificationListProps> = () => null;
 
@@ -42,6 +51,7 @@ const renderTranscript = (
     </ChatProvider>,
   );
 
+const getRoot = () => screen.getByTestId(TRANSCRIPT_TEST_ID);
 const getToggle = () => screen.getByRole('button', { name: 'Transcript' });
 const getText = (text: string) => screen.getByText(text);
 const queryViewFull = () =>
@@ -137,20 +147,20 @@ describe('VoiceRecordingTranscript', () => {
       renderTranscript({ text: SHORT_TEXT });
 
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
-      expect(getText(SHORT_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
+      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
     });
   });
 
   describe('collapsible transcript', () => {
-    it('starts collapsed with the text clamped and the language hidden', () => {
+    it('starts collapsed, marking the root as clamped for the styles to hide the language', () => {
       renderTranscript(
         { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
         { showLanguage: true },
       );
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
-      expect(getText(MEDIUM_TEXT)).toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
-      expect(screen.queryByText('Transcribed in English')).not.toBeInTheDocument();
+      expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
+      expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
     });
 
     it('controls the transcript content', () => {
@@ -171,8 +181,8 @@ describe('VoiceRecordingTranscript', () => {
       fireEvent.click(getToggle());
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'true');
-      expect(getText(MEDIUM_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
-      expect(getText(MEDIUM_TEXT)).not.toHaveClass(`${TEXT_CLASS_NAME}--capped`);
+      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
+      expect(getRoot()).not.toHaveClass(CAPPED_CLASS_NAME);
       expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
       expect(queryViewFull()).not.toBeInTheDocument();
     });
@@ -184,7 +194,7 @@ describe('VoiceRecordingTranscript', () => {
       fireEvent.click(getToggle());
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
-      expect(getText(MEDIUM_TEXT)).toHaveClass(`${TEXT_CLASS_NAME}--clamped`);
+      expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
     });
 
     it('takes custom character limits', () => {
@@ -202,7 +212,7 @@ describe('VoiceRecordingTranscript', () => {
 
       fireEvent.click(getToggle());
 
-      expect(getText(LONG_TEXT)).toHaveClass(`${TEXT_CLASS_NAME}--capped`);
+      expect(getRoot()).toHaveClass(CAPPED_CLASS_NAME);
       expect(queryViewFull()).toBeInTheDocument();
     });
 
@@ -232,6 +242,84 @@ describe('VoiceRecordingTranscript', () => {
       fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
 
       expect(screen.getByRole('dialog')).not.toHaveTextContent('Transcribed in');
+    });
+  });
+
+  describe('custom parts', () => {
+    const CustomHeader = ({
+      isExpanded,
+      onToggle,
+    }: VoiceRecordingTranscriptHeaderProps) => (
+      <button onClick={onToggle} type='button'>
+        {isExpanded ? 'Hide transcript' : 'Show transcript'}
+      </button>
+    );
+    const CustomLanguage = ({ languageCodes }: VoiceRecordingTranscriptLanguageProps) => (
+      <p>Spoken in {languageCodes.join(' and ')}</p>
+    );
+    const CustomStatus = ({ display }: VoiceRecordingTranscriptStatusProps) => (
+      <p>{display === TranscriptDisplay.Failed ? 'Could not transcribe' : 'Silence'}</p>
+    );
+    const CustomFullTranscript = ({
+      Language,
+      languageCodes = [],
+      text,
+    }: FullTranscriptViewerProps) => (
+      <div>
+        <p>Full: {text.length} characters</p>
+        {Language && <Language languageCodes={languageCodes} />}
+      </div>
+    );
+
+    it('renders a custom header that toggles the transcript', () => {
+      renderTranscript({ text: MEDIUM_TEXT }, { Header: CustomHeader });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show transcript' }));
+
+      expect(screen.getByRole('button', { name: 'Hide transcript' })).toBeInTheDocument();
+      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
+    });
+
+    it('renders a custom language line', () => {
+      renderTranscript(
+        { languages: [{ code: 'en' }, { code: 'es' }], text: SHORT_TEXT },
+        { Language: CustomLanguage, showLanguage: true },
+      );
+
+      expect(screen.getByText('Spoken in en and es')).toBeInTheDocument();
+    });
+
+    it('renders a custom status for a failed and a silent recording', () => {
+      const { unmount } = renderTranscript(
+        { error: 'too_large' },
+        { Status: CustomStatus },
+      );
+
+      expect(screen.getByText('Could not transcribe')).toBeInTheDocument();
+
+      unmount();
+      renderTranscript({}, { Status: CustomStatus });
+
+      expect(screen.getByText('Silence')).toBeInTheDocument();
+    });
+
+    it('renders a custom full transcript with the custom language line', () => {
+      renderTranscript(
+        { languages: [{ code: 'en' }], text: LONG_TEXT },
+        {
+          FullTranscript: CustomFullTranscript,
+          Language: CustomLanguage,
+          showLanguage: true,
+        },
+      );
+
+      fireEvent.click(getToggle());
+      fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
+
+      const dialog = screen.getByRole('dialog');
+
+      expect(dialog).toHaveTextContent(`Full: ${LONG_TEXT.length} characters`);
+      expect(dialog).toHaveTextContent('Spoken in en');
     });
   });
 

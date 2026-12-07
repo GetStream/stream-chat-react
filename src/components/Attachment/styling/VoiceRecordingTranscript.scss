@@ -41,6 +41,7 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
 
   #{$transcript}__header--toggle {
     @include utils.unset-button(var(--str-chat__radius-sm));
+    min-height: var(--str-chat__size-24);
     cursor: pointer;
 
     &:focus-visible {
@@ -63,14 +64,6 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     font: var(--str-chat__font-caption-default);
     white-space: pre-line;
     overflow-wrap: anywhere;
-  }
-
-  #{$transcript}__text--clamped {
-    @include utils.ellipsis-text-clamp-lines(3);
-  }
-
-  #{$transcript}__text--capped {
-    @include utils.ellipsis-text-clamp-lines(12);
   }
 
   #{$transcript}__status {
@@ -99,6 +92,20 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
       @include utils.focusable;
     }
   }
+}
+
+#{$transcript}--clamped {
+  #{$transcript}__text {
+    @include utils.ellipsis-text-clamp-lines(3);
+  }
+
+  #{$transcript}__language {
+    display: none;
+  }
+}
+
+#{$transcript}--capped #{$transcript}__text {
+  @include utils.ellipsis-text-clamp-lines(12);
 }
 
 #{$transcript}__language {

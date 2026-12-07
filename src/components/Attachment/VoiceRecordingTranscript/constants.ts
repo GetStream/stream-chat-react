@@ -5,13 +5,14 @@ export const COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT = 120;
 
 export const EXPANDED_TRANSCRIPT_CHARACTER_LIMIT = 480;
 
-export const TranscriptState = {
+export const TranscriptDisplay = {
   Failed: 'failed',
   None: 'none',
   NoSpeech: 'noSpeech',
   Text: 'text',
 } as const;
-export type TranscriptState = (typeof TranscriptState)[keyof typeof TranscriptState];
+export type TranscriptDisplay =
+  (typeof TranscriptDisplay)[keyof typeof TranscriptDisplay];
 
 export const TranscriptStatus = {
   Completed: 'completed',

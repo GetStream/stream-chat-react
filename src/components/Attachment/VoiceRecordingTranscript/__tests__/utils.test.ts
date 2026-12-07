@@ -1,57 +1,59 @@
-import { TranscriptState, TranscriptStatus } from '../constants';
+import { TranscriptDisplay, TranscriptStatus } from '../constants';
 import {
+  getTranscriptDisplay,
   getTranscriptLanguagesLabel,
   getTranscriptOverflow,
-  getTranscriptState,
 } from '../utils';
 
-describe('getTranscriptState', () => {
-  it('has no state for a recording the server has not transcribed', () => {
-    expect(getTranscriptState(undefined)).toBe(TranscriptState.None);
+describe('getTranscriptDisplay', () => {
+  it('shows nothing for a recording the server has not transcribed', () => {
+    expect(getTranscriptDisplay(undefined)).toBe(TranscriptDisplay.None);
   });
 
   it('shows the text when there is one', () => {
-    expect(getTranscriptState({ text: 'Hello' })).toBe(TranscriptState.Text);
+    expect(getTranscriptDisplay({ text: 'Hello' })).toBe(TranscriptDisplay.Text);
   });
 
   it('reports a failed transcription', () => {
-    expect(getTranscriptState({ error: 'too_large' })).toBe(TranscriptState.Failed);
+    expect(getTranscriptDisplay({ error: 'too_large' })).toBe(TranscriptDisplay.Failed);
   });
 
   it('reports no speech for a transcript without text or error', () => {
-    expect(getTranscriptState({})).toBe(TranscriptState.NoSpeech);
-    expect(getTranscriptState({ text: ' \n ' })).toBe(TranscriptState.NoSpeech);
+    expect(getTranscriptDisplay({})).toBe(TranscriptDisplay.NoSpeech);
+    expect(getTranscriptDisplay({ text: ' \n ' })).toBe(TranscriptDisplay.NoSpeech);
   });
 
   it('prefers the text over an error', () => {
-    expect(getTranscriptState({ error: 'x', text: 'Hello' })).toBe(TranscriptState.Text);
+    expect(getTranscriptDisplay({ error: 'x', text: 'Hello' })).toBe(
+      TranscriptDisplay.Text,
+    );
   });
 
-  it('has no state while the recording is still being transcribed', () => {
-    expect(getTranscriptState({ status: TranscriptStatus.Pending })).toBe(
-      TranscriptState.None,
+  it('shows nothing while the recording is still being transcribed', () => {
+    expect(getTranscriptDisplay({ status: TranscriptStatus.Pending })).toBe(
+      TranscriptDisplay.None,
     );
   });
 
   it('shows the text of a completed transcript', () => {
     expect(
-      getTranscriptState({ status: TranscriptStatus.Completed, text: 'Hello' }),
-    ).toBe(TranscriptState.Text);
+      getTranscriptDisplay({ status: TranscriptStatus.Completed, text: 'Hello' }),
+    ).toBe(TranscriptDisplay.Text);
   });
 
   it('reports no speech for a completed transcript without text', () => {
-    expect(getTranscriptState({ status: TranscriptStatus.Completed })).toBe(
-      TranscriptState.NoSpeech,
+    expect(getTranscriptDisplay({ status: TranscriptStatus.Completed })).toBe(
+      TranscriptDisplay.NoSpeech,
     );
   });
 
   it('reports a failed status as failed, with or without an error', () => {
-    expect(getTranscriptState({ status: TranscriptStatus.Failed })).toBe(
-      TranscriptState.Failed,
+    expect(getTranscriptDisplay({ status: TranscriptStatus.Failed })).toBe(
+      TranscriptDisplay.Failed,
     );
     expect(
-      getTranscriptState({ error: 'unavailable', status: TranscriptStatus.Failed }),
-    ).toBe(TranscriptState.Failed);
+      getTranscriptDisplay({ error: 'unavailable', status: TranscriptStatus.Failed }),
+    ).toBe(TranscriptDisplay.Failed);
   });
 });
 

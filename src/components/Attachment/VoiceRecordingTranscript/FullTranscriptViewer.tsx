@@ -8,6 +8,7 @@ import { VoiceRecordingTranscriptLanguage } from './VoiceRecordingTranscriptLang
 const rootClassName = 'str-chat__voice-recording-transcript-viewer';
 
 export const FullTranscriptViewer = ({
+  Language = VoiceRecordingTranscriptLanguage,
   languageCodes = [],
   text,
 }: FullTranscriptViewerProps) => {
@@ -22,9 +23,7 @@ export const FullTranscriptViewer = ({
       />
       <Viewer.Body className={`${rootClassName}__body`}>
         <p className={`${rootClassName}__text`}>{text}</p>
-        {languageCodes.length > 0 && (
-          <VoiceRecordingTranscriptLanguage languageCodes={languageCodes} />
-        )}
+        {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
       </Viewer.Body>
     </Viewer.Root>
   );

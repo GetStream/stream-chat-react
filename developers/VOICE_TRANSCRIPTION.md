@@ -168,9 +168,9 @@ src/components/Attachment/VoiceRecordingTranscript/
 ├── hooks/
 │   ├── useVoiceTranscriptStatus.ts         # voice_transcript + ownCapabilities + request store → status (phase 3)
 │   └── useTranscribeVoiceMessage.ts        # (phase 4)
-├── utils.ts                                # getTranscriptState (text | failed | noSpeech | none), getTranscriptOverflow
+├── utils.ts                                # getTranscriptDisplay (text | failed | noSpeech | none), getTranscriptOverflow
 │                                           # (character limits), getTranscriptLanguagesLabel ("English, Spanish, German")
-├── constants.ts                            # character limits, root class name, TranscriptState, TranscriptStatus
+├── constants.ts                            # character limits, root class name, TranscriptDisplay, TranscriptStatus
 ├── types.ts                                # component props, VoiceTranscript; only VoiceRecordingTranscriptProps is public
 ├── __tests__/
 └── index.ts
@@ -210,10 +210,10 @@ Not in the design, so unchanged: quoted messages, the channel list preview, the 
 | `src/components/Attachment/styling/VoiceRecordingTranscript.scss` | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                                                                                                                         |
 | `src/i18n/keys.ts`, `catalog.fixture.json`                        | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                                                                                                              |
 | `__tests__/` (component and `utils.test.ts`)                      | Collapse, expand, cap, modal open and close, language line, custom limits, whitespace-only text, every `status`, axe collapsed and expanded.                                                                              |
-| `VoiceRecordingTranscriptStatus.tsx`, `getTranscriptState`        | "Transcript unavailable" for an `error` or `status: 'failed'`; "No speech detected" only for a final transcript without text (`status: 'completed'`, or no status). A `pending` transcript renders nothing until phase 3. |
+| `VoiceRecordingTranscriptStatus.tsx`, `getTranscriptDisplay`      | "Transcript unavailable" for an `error` or `status: 'failed'`; "No speech detected" only for a final transcript without text (`status: 'completed'`, or no status). A `pending` transcript renders nothing until phase 3. |
 | `getTranscriptLanguagesLabel`, `showLanguage` prop                | The language line is opt-in and lists every detected language.                                                                                                                                                            |
 
-Behaviour: with `showLanguage`, the language line shows whenever the text is not clamped (short transcripts and expanded ones), listing every detected language named in the user's language. Expanded state is React state, so it resets when a virtualized row remounts.
+Behaviour: with `showLanguage`, the language line lists every detected language named in the user's language. The root carries `--clamped` (collapsed) and `--capped` (expanded past the limit) modifiers, and the default styles hide the language line while clamped, so integrators can change that in CSS. The header, language line, status and full transcript are replaceable through the `Header`, `Language`, `Status` and `FullTranscript` props. Expanded state is React state, so it resets when a virtualized row remounts.
 
 Checked end to end against a live app with transcription on: pending, completed and multi-sentence transcripts arrive through `message.updated` and render without a reload.
 

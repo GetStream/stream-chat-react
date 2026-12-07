@@ -1,18 +1,18 @@
-import { TranscriptState, TranscriptStatus } from './constants';
+import { TranscriptDisplay, TranscriptStatus } from './constants';
 import type { VoiceTranscript } from './types';
 
-export const getTranscriptState = (
+export const getTranscriptDisplay = (
   voiceTranscript?: VoiceTranscript,
-): TranscriptState => {
-  if (!voiceTranscript) return TranscriptState.None;
+): TranscriptDisplay => {
+  if (!voiceTranscript) return TranscriptDisplay.None;
 
   const { error, status = TranscriptStatus.Completed, text = '' } = voiceTranscript;
 
-  if (text.trim()) return TranscriptState.Text;
-  if (error || status === TranscriptStatus.Failed) return TranscriptState.Failed;
-  if (status === TranscriptStatus.Completed) return TranscriptState.NoSpeech;
+  if (text.trim()) return TranscriptDisplay.Text;
+  if (error || status === TranscriptStatus.Failed) return TranscriptDisplay.Failed;
+  if (status === TranscriptStatus.Completed) return TranscriptDisplay.NoSpeech;
 
-  return TranscriptState.None;
+  return TranscriptDisplay.None;
 };
 
 export const getTranscriptOverflow = (

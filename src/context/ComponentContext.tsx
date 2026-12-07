@@ -513,6 +513,7 @@ export type ComponentContextValue = {
   VideoPlayer?: React.ComponentType<VideoPlayerProps>;
   /** Replaces `MessageUI` inside the `VirtualizedMessageList`. No default. */
   VirtualMessage?: React.ComponentType<MessageUIComponentProps>;
+  /** Transcript under a voice recording's player. Defaults to `VoiceRecordingTranscript`; `null` hides it. */
   VoiceRecordingTranscript?: React.ComponentType<VoiceRecordingTranscriptProps> | null;
   /** Wraps the `MessageList` children. Defaults to `ul`. */
   MessageListWrapper?: React.ComponentType<MessageListWrapperProps>;
