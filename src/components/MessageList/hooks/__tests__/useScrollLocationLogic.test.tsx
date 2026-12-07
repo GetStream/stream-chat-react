@@ -211,6 +211,7 @@ describe('useScrollLocationLogic', () => {
               : 100;
           return fromPartial<DOMRect>({ bottom: top + 120, height: 120, top });
         },
+        offsetHeight: 120,
         offsetParent: null,
         offsetTop: ANCHOR_CONTENT_TOP,
       };
@@ -345,9 +346,9 @@ describe('useScrollLocationLogic', () => {
         (listElement as { scrollTop: number }).scrollTop = USER_SCROLL_TOP;
       };
 
-      const shiftAnchorDown = (listElement: FakeList) => {
+      const shiftAnchorDown = (listElement: FakeList, shift = LAYOUT_SHIFT) => {
         const anchorElement = listElement.querySelector('*') as { offsetTop: number };
-        anchorElement.offsetTop += LAYOUT_SHIFT;
+        anchorElement.offsetTop += shift;
       };
 
       const nextFrame = () =>
@@ -382,6 +383,51 @@ describe('useScrollLocationLogic', () => {
         await settle();
 
         expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LAYOUT_SHIFT);
+      });
+
+      it('stops following once the user has scrolled the anchor out of view', async () => {
+        const scrollTopAboveAnchor = 100;
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        (listElement as { scrollTop: number }).scrollTop = scrollTopAboveAnchor;
+        shiftAnchorDown(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(scrollTopAboveAnchor);
+      });
+
+      it('follows a shift large enough to push the anchor out of view', async () => {
+        const LARGE_LAYOUT_SHIFT = 400;
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        shiftAnchorDown(listElement, LARGE_LAYOUT_SHIFT);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LARGE_LAYOUT_SHIFT);
+      });
+
+      it('anchors the next older page when it lands while the previous restore is running', async () => {
+        const NEXT_PAGE_HEIGHT = 400;
+        const listElement = createNearTopList();
+        const hook = renderOlderPageLoad({ listElement });
+        const loadedMessages = generateMessages(50, 0);
+        const nextOlderPage = generateMessages(25, -25);
+
+        (listElement as { scrollTop: number }).scrollTop = 50;
+        act(() => hook.result.current.onScroll(fromPartial({ target: listElement })));
+        hook.rerender({ loadingMore: true, messages: loadedMessages });
+        listElement.scrollHeight = 1300;
+        shiftAnchorDown(listElement, NEXT_PAGE_HEIGHT);
+        hook.rerender({
+          loadingMore: false,
+          messages: nextOlderPage.concat(loadedMessages),
+        });
+        await settle();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP + NEXT_PAGE_HEIGHT);
       });
 
       it('leaves late layout shifts to a browser that anchors scrolling natively', async () => {

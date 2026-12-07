@@ -215,8 +215,25 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         return anchorShift;
       };
 
+      const wasAnchorInView = (anchorShift: number) => {
+        const anchorElement = findAnchorElement();
+        if (!anchorElement || typeof lastAnchorOffset === 'undefined') return false;
+
+        const anchorOffsetBeforeShift = lastAnchorOffset - anchorShift;
+        const { clientHeight, scrollTop } = listElement;
+
+        return (
+          anchorOffsetBeforeShift + anchorElement.offsetHeight > scrollTop &&
+          anchorOffsetBeforeShift < scrollTop + clientHeight
+        );
+      };
+
       const followAnchorShift = (anchorShift: number) => {
         if (!followsLayoutShifts) return;
+        if (!wasAnchorInView(anchorShift)) {
+          cleanup();
+          return;
+        }
 
         resumeScrolling ??= stopMomentumScrolling(listElement);
         listElement.scrollTop += anchorShift;
@@ -337,8 +354,6 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
 
   const updateScrollTop = useMessageListScrollManager({
     captureAnchor,
-    // Another adjustment while the anchor is being restored would fight it for the position.
-    disableScrollManagement: isRestoringOlderAnchorRef.current,
     focusedMessageId,
     hasMoreNewer,
     justReachedLatestMessageSet,
