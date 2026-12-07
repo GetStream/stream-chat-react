@@ -1,6 +1,7 @@
 @use '../../../styling/utils';
 
 $transcript: '.str-chat__message-attachment__voice-recording-transcript';
+$header-touch-target-min-height: 44px;
 
 #{$transcript} {
   display: flex;
@@ -45,7 +46,7 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     cursor: pointer;
 
     @media (pointer: coarse) {
-      min-height: var(--str-chat__size-48);
+      min-height: $header-touch-target-min-height;
     }
 
     &:focus-visible {
