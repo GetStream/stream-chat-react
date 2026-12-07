@@ -535,6 +535,8 @@ export const itTranslations = {
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} e {{ secondUser }}',
   'message.blocked.text': 'Il messaggio è stato bloccato dalle norme di moderazione',
   'message.editedIndicator.edited.text': 'Modificato',
+  'message.mark.played.text': 'Riprodotto',
+  'message.mark.playedBy.text': 'Riprodotto da {{ playedCount }}',
   'message.more.label': '{{ commaSeparatedUsers }} e altri {{ moreCount }}',
   'message.pinIndicator.pinned.label': 'Fissato da te',
   'message.pinIndicator.pinned.withName.label': 'Fissato da {{ name }}',

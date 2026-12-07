@@ -542,6 +542,8 @@ export const deTranslations = {
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} und {{ secondUser }}',
   'message.blocked.text': 'Die Nachricht wurde durch Moderationsrichtlinien blockiert',
   'message.editedIndicator.edited.text': 'Bearbeitet',
+  'message.mark.played.text': 'Abgespielt',
+  'message.mark.playedBy.text': 'Abgespielt von {{ playedCount }}',
   'message.more.label': '{{ commaSeparatedUsers }} und {{ moreCount }} weitere',
   'message.pinIndicator.pinned.label': 'Von dir angepinnt',
   'message.pinIndicator.pinned.withName.label': 'Von {{ name }} angepinnt',
