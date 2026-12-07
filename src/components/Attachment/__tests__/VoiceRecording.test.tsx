@@ -12,6 +12,7 @@ import { VoiceRecording, VoiceRecordingPlayer } from '../VoiceRecording';
 import { ChatProvider, MessageProvider, WithComponents } from '../../../context';
 import { ResizeObserverMock } from '../../../mock-builders/browser';
 import { WithAudioPlayback } from '../../AudioPlayback';
+import { NullComponent } from '../../UtilityComponents';
 import { ThreadProvider } from '../../Threads';
 import type { Thread } from 'stream-chat';
 
@@ -363,10 +364,10 @@ describe('VoiceRecording transcript', () => {
     expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
   });
 
-  it('renders no transcript when the component slot is null', () => {
+  it('renders no transcript when the slot is NullComponent', () => {
     renderWithComponents(
       { attachment: transcribedAttachment },
-      { VoiceRecordingTranscript: null },
+      { VoiceRecordingTranscript: NullComponent },
     );
 
     expect(screen.getByTestId(AUDIO_RECORDING_PLAYER_TEST_ID)).toBeInTheDocument();

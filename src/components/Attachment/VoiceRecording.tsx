@@ -158,7 +158,7 @@ export const VoiceRecordingPlayer = ({
   return audioPlayer ? (
     <>
       <VoiceRecordingPlayerUI attachment={attachment} audioPlayer={audioPlayer} />
-      {VoiceRecordingTranscript && <VoiceRecordingTranscript attachment={attachment} />}
+      <VoiceRecordingTranscript attachment={attachment} />
     </>
   ) : null;
 };

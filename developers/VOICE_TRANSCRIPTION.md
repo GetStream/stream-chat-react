@@ -107,7 +107,7 @@ A short transcript is never clamped, so text cannot be cut off without a control
  React MessageList → Message → Attachment → AttachmentContainer → VoiceRecordingContainer
          → VoiceRecording → VoiceRecordingPlayer
               ├─ VoiceRecordingPlayerUI        (play, waveform, speed)
-              └─ VoiceRecordingTranscript      (ComponentContext slot, null turns it off)
+              └─ VoiceRecordingTranscript      (ComponentContext slot, NullComponent turns it off)
                     └─ status → text | pending | unavailable | no speech | transcribe button | nothing
 ```
 
@@ -181,7 +181,7 @@ Styles live in `src/components/Attachment/styling/VoiceRecordingTranscript.scss`
 Integration points:
 
 - `VoiceRecordingPlayer` (`src/components/Attachment/VoiceRecording.tsx`) renders the slot under `VoiceRecordingPlayerUI`, inside the attachment container, which gives the tinted background from the design. Quoted messages do not render it.
-- `ComponentContext.VoiceRecordingTranscript?: ComponentType<VoiceRecordingTranscriptProps> | null`.
+- `ComponentContext.VoiceRecordingTranscript?: ComponentType<VoiceRecordingTranscriptProps>`; `NullComponent` hides it.
 - Icons: `IconSparkles` is in `icons.tsx` as a placeholder drawing until the final export replaces its path. There is no `IconChevronUp`; the chevron is `IconChevronDown` rotated by CSS.
 - Styles: muted text uses `--str-chat__text-secondary`, links and the button `--str-chat__accent-primary`, the shimmer stops under `prefers-reduced-motion`. The player's bottom padding drops to `--str-chat__spacing-xxxs` through `:has(+ transcript)`, so the player needs no prop.
 - i18n (`attachment.voiceRecording.transcript.*`): `title`, `pending.text`, `unavailable.text`, `transcribe.label`, `viewFull.label`, `language.text` ("Transcribed in {{ languages }}"), `noSpeech.text`, `expand.ariaLabel`, `collapse.ariaLabel`. Plus a translator for the failed-request notification in `src/i18n/TranslationBuilder/notifications/`.
@@ -195,11 +195,11 @@ Not in the design, so unchanged: quoted messages, the channel list preview, the 
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `src/components/Attachment/VoiceRecordingTranscript.tsx`                           | New. Renders the "Transcript" title and `voice_transcript.text`; nothing without `text` (not transcribed, failed, no speech). |
 | `src/components/Attachment/VoiceRecording.tsx`                                     | `VoiceRecordingPlayer` renders the slot under the player.                                                                     |
-| `src/context/ComponentContext.tsx`                                                 | `VoiceRecordingTranscript` slot, `null` turns it off.                                                                         |
+| `src/context/ComponentContext.tsx`                                                 | `VoiceRecordingTranscript` slot, `NullComponent` turns it off.                                                                |
 | `src/components/Attachment/index.ts`                                               | Exports the component and its props type.                                                                                     |
 | `src/components/Attachment/styling/VoiceRecording.scss`                            | Transcript styles; player bottom padding when a transcript follows.                                                           |
 | `src/i18n/keys.ts`, `src/i18n/__tests__/catalog.fixture.json`                      | Regenerated for `attachment.voiceRecording.transcript.title`.                                                                 |
-| `__tests__/VoiceRecordingTranscript.test.tsx`, `__tests__/VoiceRecording.test.tsx` | States, placement, quoted message, custom slot, `null` slot, axe.                                                             |
+| `__tests__/VoiceRecordingTranscript.test.tsx`, `__tests__/VoiceRecording.test.tsx` | States, placement, quoted message, custom slot, `NullComponent` slot, axe.                                                    |
 
 ## 6b. Phase 2, implemented
 
