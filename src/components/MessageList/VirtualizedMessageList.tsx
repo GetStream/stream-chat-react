@@ -34,7 +34,12 @@ import type {
   ProcessMessagesParams,
   RenderedMessage,
 } from './utils';
-import { getLastReceived, getMessageGroupStyles, processMessages } from './utils';
+import {
+  getLastReceived,
+  getMessageGroupStyles,
+  getNewMessageNotificationLabel,
+  processMessages,
+} from './utils';
 import { omitUndefinedProps } from './omitUndefinedProps';
 import type { MessageProps } from '../Message';
 import { UnreadMessagesNotification as DefaultUnreadMessagesNotification } from './UnreadMessagesNotification';
@@ -61,6 +66,7 @@ import type { ChatContextValue } from '../../context/ChatContext';
 import { useChatContext } from '../../context/ChatContext';
 import type { ComponentContextValue } from '../../context/ComponentContext';
 import { useComponentContext } from '../../context/ComponentContext';
+import { useTranslationContext } from '../../context/TranslationContext';
 import { MessageTranslationViewProvider } from '../../context/MessageTranslationViewContext';
 import { VirtualizedMessageListContextProvider } from '../../context/VirtualizedMessageListContext';
 import { getMessageSourceKey } from './messageSourceKey';
@@ -298,6 +304,7 @@ const VirtualizedMessageListWithContext = (
   );
 
   const { client, customClasses } = useChatContext();
+  const { t } = useTranslationContext();
   const messagePaginator = useMessagePaginator();
 
   const { hasMoreNewer, isLoading, loadingEdge, messages } = useStateStore(
@@ -315,6 +322,10 @@ const VirtualizedMessageListWithContext = (
     unreadStateSnapshotSelector,
   );
   const focusedMessageId = messageFocusSignal?.messageId;
+  const newMessageNotificationLabel = getNewMessageNotificationLabel(
+    channelUnreadUiState?.unreadCount ?? 0,
+    t,
+  );
 
   const virtuoso = useRef<VirtuosoHandle>(null);
   const virtualListRef = useRef<HTMLDivElement>(null);
@@ -685,6 +696,7 @@ const VirtualizedMessageListWithContext = (
             {/* Only for messages that arrived while the reader was scrolled up. Reading an older
                   window (e.g. after a jump) is signalled by ScrollToLatestMessageButton instead. */}
             <NewMessageNotification
+              label={newMessageNotificationLabel}
               newMessageCount={channelUnreadUiState?.unreadCount}
               showNotification={newMessagesNotification && !isMessageListScrolledToBottom}
             />

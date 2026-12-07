@@ -27,6 +27,7 @@ import { UnreadMessagesNotification as DefaultUnreadMessagesNotification } from 
 import { DialogManagerProvider, useChannel } from '../../context';
 import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
+import { useTranslationContext } from '../../context/TranslationContext';
 import { MessageListContextProvider } from '../../context/MessageListContext';
 import { MessageTranslationViewProvider } from '../../context/MessageTranslationViewContext';
 import { MessageListEmptyUI, MessageListLoadingNextPageUI } from './ListStates';
@@ -48,6 +49,7 @@ import type {
   UnreadSnapshotState,
 } from 'stream-chat';
 import type { ListEdge } from '../ListStates';
+import { getNewMessageNotificationLabel } from './utils';
 import type { GetGroupStyles, ProcessMessagesParams } from './utils';
 import type { MessageProps } from '../Message/types';
 
@@ -147,6 +149,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   );
 
   const { customClasses } = useChatContext();
+  const { t } = useTranslationContext();
 
   const {
     MessageListWrapper = 'ul',
@@ -181,6 +184,10 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     messageFocusSignalSelector,
   );
   const focusedMessageId = messageFocusSignal?.messageId;
+  const newMessageNotificationLabel = getNewMessageNotificationLabel(
+    channelUnreadUiState?.unreadCount ?? 0,
+    t,
+  );
 
   const {
     hasNewMessages,
@@ -422,6 +429,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
             {/* Only for messages that arrived while the reader was scrolled up. Reading an older
                   window (e.g. after a jump) is signalled by ScrollToLatestMessageButton instead. */}
             <NewMessageNotification
+              label={newMessageNotificationLabel}
               newMessageCount={channelUnreadUiState?.unreadCount}
               showNotification={hasNewMessages && !isMessageListScrolledToBottom}
             />

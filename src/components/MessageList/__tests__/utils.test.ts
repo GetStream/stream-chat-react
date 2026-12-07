@@ -11,6 +11,7 @@ import {
   getGroupStyles,
   getLastReceived,
   getMessageGroupStyles,
+  getNewMessageNotificationLabel,
   insertIntro,
   isDateSeparatorMessage,
   makeDateMessageId,
@@ -20,6 +21,7 @@ import type { ProcessMessagesParams } from '../utils';
 import { CUSTOM_MESSAGE_TYPE } from '../../../constants/messageTypes';
 import { asTimestampNS, convertTimestampToDate, msToNs } from 'stream-chat';
 import { convertDateToTimestamp } from '../../../mock-builders';
+import { mockT } from '../../../mock-builders/translator';
 
 const mockedNanoId = 'V1StGXR8_Z5jdHi6B-myT';
 vi.mock('nanoid', () => ({
@@ -1032,5 +1034,20 @@ describe('getLastReceived', () => {
   it('returns null without a received message', () => {
     expect(getLastReceived([])).toBeNull();
     expect(getLastReceived([sending('a')])).toBeNull();
+  });
+});
+
+describe('getNewMessageNotificationLabel', () => {
+  const translate = mockT as unknown as Parameters<
+    typeof getNewMessageNotificationLabel
+  >[1];
+
+  it('names the count of new messages', () => {
+    expect(getNewMessageNotificationLabel(1, translate)).toBe('1 new message');
+    expect(getNewMessageNotificationLabel(5, translate)).toBe('5 new messages');
+  });
+
+  it('falls back to a generic label without a count', () => {
+    expect(getNewMessageNotificationLabel(0, translate)).toBe('New Messages!');
   });
 });

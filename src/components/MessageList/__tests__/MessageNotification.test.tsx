@@ -3,7 +3,9 @@ import { act, cleanup, render, type RenderResult, screen } from '@testing-librar
 import { axe } from '../../../../axe-helper';
 
 import { NewMessageNotification } from '../NewMessageNotification';
+import type { NewMessageNotificationProps } from '../NewMessageNotification';
 import { Chat } from '../../Chat';
+import { WithComponents } from '../../../context';
 import { getTestClient } from '../../../mock-builders';
 
 afterEach(cleanup);
@@ -48,6 +50,38 @@ describe('NewMessageNotification', () => {
     await renderComponent({ newMessageCount: 5, showNotification: true });
     const notification = screen.getByTestId('message-notification');
     expect(notification).toHaveTextContent('5 new messages');
+  });
+
+  it('shows the label it is given', async () => {
+    await renderComponent({
+      label: 'Fresh replies',
+      newMessageCount: 5,
+      showNotification: true,
+    });
+    expect(screen.getByTestId('message-notification')).toHaveTextContent('Fresh replies');
+  });
+
+  it('renders its own markup inside an override that wraps it', async () => {
+    const WrappingNewMessageNotification = (props: NewMessageNotificationProps) => (
+      <div data-testid='wrapping-notification'>
+        <NewMessageNotification {...props} />
+      </div>
+    );
+    await act(() => {
+      render(
+        <Chat client={getTestClient()}>
+          <WithComponents
+            overrides={{ NewMessageNotification: WrappingNewMessageNotification }}
+          >
+            <NewMessageNotification newMessageCount={2} showNotification />
+          </WithComponents>
+        </Chat>,
+      );
+    });
+    expect(screen.getByTestId('message-notification')).toHaveTextContent(
+      '2 new messages',
+    );
+    expect(screen.queryByTestId('wrapping-notification')).not.toBeInTheDocument();
   });
 
   it('should have the correct wrapper class', async () => {

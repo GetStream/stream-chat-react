@@ -36,6 +36,7 @@ import type { MessageProps } from '../../Message';
 import type { ComponentContextValue } from '../../../context';
 import type { VirtualizedMessageListProps } from '../VirtualizedMessageList';
 import type { GiphyPreviewMessageProps } from '../GiphyPreviewMessage';
+import type { NewMessageNotificationProps } from '../NewMessageNotification';
 import { isDateSeparatorMessage, type RenderedMessage } from '../utils';
 import { convertDateToTimestamp } from '../../../mock-builders';
 
@@ -541,7 +542,7 @@ describe('VirtualizedMessageList', () => {
           virtuosoProps[virtuosoProps.length - 1].atBottomStateChange(false);
         });
 
-      const renderListWithChannel = async () => {
+      const renderListWithChannel = async (overrides: ComponentContextValue = {}) => {
         // The file-wide nanoid mock collapses generated ids, so the ones events rely on are explicit.
         const user = generateUser({ id: 'other-user' });
         const mockedChannel = generateChannel({
@@ -560,9 +561,11 @@ describe('VirtualizedMessageList', () => {
         await act(() => {
           render(
             <Chat client={client}>
-              <Channel channel={channel}>
-                <VirtualizedMessageList />
-              </Channel>
+              <WithComponents overrides={overrides}>
+                <Channel channel={channel}>
+                  <VirtualizedMessageList />
+                </Channel>
+              </WithComponents>
             </Chat>,
           );
         });
@@ -622,6 +625,30 @@ describe('VirtualizedMessageList', () => {
         expect(
           await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
         ).toBeInTheDocument();
+      });
+
+      it('passes the label to a NewMessageNotification override', async () => {
+        const CustomNewMessageNotification = ({
+          label,
+          showNotification,
+        }: NewMessageNotificationProps) =>
+          showNotification ? <div data-testid='custom-notification'>{label}</div> : null;
+        const { channel, client, mockedChannel, user } = await renderListWithChannel({
+          NewMessageNotification: CustomNewMessageNotification,
+        });
+
+        scrollUp();
+        act(() => {
+          dispatchMessageNewEvent(
+            client,
+            generateMessage({ cid: channel.cid, id: 'arrived-msg', user }),
+            mockedChannel.channel,
+          );
+        });
+
+        expect(await screen.findByTestId('custom-notification')).toHaveTextContent(
+          '1 new message',
+        );
       });
 
       describe('pruning', () => {

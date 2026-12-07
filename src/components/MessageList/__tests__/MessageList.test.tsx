@@ -36,6 +36,7 @@ import { useChannel, useMessageContext, WithComponents } from '../../../context'
 import { EventComponent } from '../../EventComponent';
 import type { EventComponentProps } from '../../EventComponent';
 import type { ListLoadingNextPageUIProps } from '../../ListStates';
+import type { NewMessageNotificationProps } from '../NewMessageNotification';
 import { mockedApiResponse } from '../../../mock-builders/api/utils';
 import { nanoid } from 'nanoid';
 import { StateStore } from '@stream-io/state-store';
@@ -2860,17 +2861,39 @@ describe('MessageList NewMessageNotification', () => {
     fireEvent.scroll(listElement, { target: { scrollTop: 0 } });
   };
 
-  const renderList = async ({ hasMoreNewer }: { hasMoreNewer: boolean }) => {
+  const renderList = async ({
+    hasMoreNewer,
+    overrides = {},
+  }: {
+    hasMoreNewer: boolean;
+    overrides?: ComponentContextValue;
+  }) => {
     channel.messagePaginator.state.partialNext({ hasMoreHead: hasMoreNewer });
     render(
       <Chat client={chatClient}>
-        <Channel channel={channel}>
-          <MessageList />
-        </Channel>
+        <WithComponents overrides={overrides}>
+          <Channel channel={channel}>
+            <MessageList />
+          </Channel>
+        </WithComponents>
       </Chat>,
     );
     await screen.findByText('window-4');
   };
+
+  const dispatchArrivedMessage = () =>
+    act(() =>
+      dispatchMessageNewEvent(
+        chatClient,
+        generateMessage({
+          cid: channel.cid,
+          id: 'arrived',
+          text: 'arrived',
+          user: user2,
+        }),
+        windowChannelData.channel,
+      ),
+    );
 
   beforeEach(async () => {
     chatClient = await getTestClientWithUser({ id: 'vishal' });
@@ -2904,22 +2927,30 @@ describe('MessageList NewMessageNotification', () => {
       screen.queryByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
     ).not.toBeInTheDocument();
 
-    act(() =>
-      dispatchMessageNewEvent(
-        chatClient,
-        generateMessage({
-          cid: channel.cid,
-          id: 'arrived',
-          text: 'arrived',
-          user: user2,
-        }),
-        windowChannelData.channel,
-      ),
-    );
+    dispatchArrivedMessage();
 
     expect(
       await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
     ).toBeInTheDocument();
+  });
+
+  it('passes the label to a NewMessageNotification override', async () => {
+    const CustomNewMessageNotification = ({
+      label,
+      showNotification,
+    }: NewMessageNotificationProps) =>
+      showNotification ? <div data-testid='custom-notification'>{label}</div> : null;
+    await renderList({
+      hasMoreNewer: false,
+      overrides: { NewMessageNotification: CustomNewMessageNotification },
+    });
+
+    act(() => scrollUp());
+    dispatchArrivedMessage();
+
+    expect(await screen.findByTestId('custom-notification')).toHaveTextContent(
+      '1 new message',
+    );
   });
 
   describe('pruning', () => {

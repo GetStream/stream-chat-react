@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid';
 import { CUSTOM_MESSAGE_TYPE } from '../../constants/messageTypes';
 import { isMessageEdited } from '../Message/utils';
 import { isDate } from '../../i18n';
+import type { TranslationContextValue } from '../../context/TranslationContext';
 
 import type {
   Channel,
@@ -184,6 +185,26 @@ export const getLastReceived = (messages: RenderedMessage[]) => {
   }
 
   return null;
+};
+
+/**
+ * The `NewMessageNotification` label: the number of new messages, or a generic label when the count
+ * is 0.
+ */
+export const getNewMessageNotificationLabel = (
+  newMessageCount: number,
+  t: TranslationContextValue['t'],
+) => {
+  const label =
+    newMessageCount > 0
+      ? t('common.newMessages.label', {
+          count: newMessageCount,
+          defaultValue_one: '{{count}} new message',
+          defaultValue_other: '{{count}} new messages',
+        })
+      : t('messageList.newMessageNotification.newMessages.label', 'New Messages!');
+
+  return label;
 };
 
 export const insertIntro = (

@@ -1,10 +1,13 @@
 import React from 'react';
 
-import { useComponentContext } from '../../context/ComponentContext';
 import { useTranslationContext } from '../../context/TranslationContext';
+import { getNewMessageNotificationLabel } from './utils';
 
 export type NewMessageNotificationProps = {
-  /** Label computed from `newMessageCount`; passed to a custom `NewMessageNotification`. */
+  /**
+   * Text to show. The message lists build it from `newMessageCount`; without it, the default
+   * component builds the same label itself.
+   */
   label?: string;
   /** Renders nothing when falsy. */
   showNotification?: boolean;
@@ -13,26 +16,13 @@ export type NewMessageNotificationProps = {
 };
 
 const UnMemoizedNewMessageNotification = (props: NewMessageNotificationProps) => {
-  const { newMessageCount = 0, showNotification } = props;
+  const { label: labelFromProps, newMessageCount = 0, showNotification } = props;
 
   const { t } = useTranslationContext();
 
-  const { NewMessageNotification: CustomNewMessageNotification } = useComponentContext();
-
   if (!showNotification) return null;
 
-  const label =
-    newMessageCount > 0
-      ? t('common.newMessages.label', {
-          count: newMessageCount,
-          defaultValue_one: '{{count}} new message',
-          defaultValue_other: '{{count}} new messages',
-        })
-      : t('messageList.newMessageNotification.newMessages.label', 'New Messages!');
-
-  if (CustomNewMessageNotification) {
-    return <CustomNewMessageNotification {...props} label={label} />;
-  }
+  const label = labelFromProps ?? getNewMessageNotificationLabel(newMessageCount, t);
 
   return (
     <div className='str-chat__new-message-notification'>
