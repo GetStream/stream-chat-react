@@ -1122,7 +1122,7 @@ These keep the same signature and change behavior:
 
 `Channel` set `document.title` to `(3) Your app` when a message arrived while the tab was hidden, and `activeUnreadHandler` intercepted that. Both are removed, with no SDK replacement. Write the title in application code; [`examples/vite/src/DocumentTitleManager`](https://github.com/GetStream/stream-chat-react/tree/master/examples/vite/src/DocumentTitleManager) is a complete implementation (a component inside `Chat` that subscribes to the unread counts and restores the previous title on unmount).
 
-When writing your own: the counts are user-scoped (the unread message total from the connection's `me` payload and `total_unread_count` on events; the unread thread count from `client.threads`), and they are different units, messages versus threads, so do not add them. The v14 behavior counted only the open channel and never restored the title.
+When writing your own: the counts are user-scoped (the unread message total is `totalUnreadCount` in `client.globalUnreadCounts`, a state store `stream-chat` keeps up to date from 10.6.0; the unread thread count is `unreadThreadCount` in `client.threads.state`), and they are different units, messages versus threads, so do not add them. The v14 behavior counted only the open channel and never restored the title.
 
 ### `markReadOnMount` is removed; the list marks read
 

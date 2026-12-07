@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
-import type { StreamChat, ThreadManagerState } from 'stream-chat';
+import type {
+  GlobalUnreadCountsState,
+  StreamChat,
+  ThreadManagerState,
+} from 'stream-chat';
 
-import { useTotalUnreadChannelMessageCount } from './useTotalUnreadChannelMessageCount';
 import { useChatContext, useStateStore } from 'stream-chat-react';
 
 export type FormatDocumentTitleParams = {
@@ -11,8 +14,8 @@ export type FormatDocumentTitleParams = {
    */
   client: StreamChat;
   /**
-   * How many **channel messages** the user has not read, across every channel (the server's
-   * `total_unread_count`). A count of messages.
+   * How many **channel messages** the user has not read, across every channel
+   * (`client.globalUnreadCounts`' `totalUnreadCount`). A count of messages.
    */
   totalUnreadChannelMessageCount: number;
   /**
@@ -41,6 +44,12 @@ export type DocumentTitleManagerProps = {
    */
   formatTitle: FormatDocumentTitle;
 };
+
+const totalUnreadChannelMessageCountSelector = ({
+  totalUnreadCount,
+}: GlobalUnreadCountsState) => ({
+  totalUnreadChannelMessageCount: totalUnreadCount,
+});
 
 const totalUnreadThreadCountSelector = ({ unreadThreadCount }: ThreadManagerState) => ({
   totalUnreadThreadCount: unreadThreadCount,
@@ -81,7 +90,10 @@ const totalUnreadThreadCountSelector = ({ unreadThreadCount }: ThreadManagerStat
  */
 export const DocumentTitleManager = ({ formatTitle }: DocumentTitleManagerProps) => {
   const { client } = useChatContext();
-  const totalUnreadChannelMessageCount = useTotalUnreadChannelMessageCount(client);
+  const { totalUnreadChannelMessageCount } = useStateStore(
+    client.globalUnreadCounts,
+    totalUnreadChannelMessageCountSelector,
+  );
   const { totalUnreadThreadCount } = useStateStore(
     client.threads.state,
     totalUnreadThreadCountSelector,
