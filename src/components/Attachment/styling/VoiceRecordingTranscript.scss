@@ -44,6 +44,10 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     min-height: var(--str-chat__size-24);
     cursor: pointer;
 
+    @media (pointer: coarse) {
+      min-height: var(--str-chat__size-48);
+    }
+
     &:focus-visible {
       @include utils.focusable;
     }
