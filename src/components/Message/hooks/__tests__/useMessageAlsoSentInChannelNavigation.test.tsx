@@ -175,27 +175,6 @@ describe('useMessageAlsoSentInChannelNavigation', () => {
       expect(fetched.messagePaginator.jumpToMessage).toHaveBeenCalledWith('reply-1');
     });
 
-    it('reuses an instance registered while the fetch was in flight', async () => {
-      // E.g. a thread list query landing during the request: opening the fetched copy would leave
-      // two instances of one thread, and the second one gets no events.
-      const registeredMeanwhile = makeThread();
-      const fetched = makeThread();
-      mocks.getRegisteredThread.mockReturnValue(undefined);
-      mocks.getThreadAndHydrate.mockImplementation(() => {
-        mocks.getRegisteredThread.mockReturnValue(registeredMeanwhile);
-        return Promise.resolve(fetched);
-      });
-
-      const result = renderNavigation();
-      await result.current.viewReplyInThread('reply-1', 'parent-1');
-
-      expect(mocks.openThread).toHaveBeenCalledWith(registeredMeanwhile);
-      expect(registeredMeanwhile.messagePaginator.jumpToMessage).toHaveBeenCalledWith(
-        'reply-1',
-      );
-      expect(fetched.messagePaginator.jumpToMessage).not.toHaveBeenCalled();
-    });
-
     it('reports a thread that cannot be fetched', async () => {
       mocks.getRegisteredThread.mockReturnValue(undefined);
       mocks.getThreadAndHydrate.mockRejectedValue(new Error('not found'));

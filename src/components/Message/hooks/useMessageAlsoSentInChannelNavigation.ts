@@ -72,13 +72,10 @@ export const useMessageAlsoSentInChannelNavigation =
 
       if (!targetThread) {
         try {
-          const fetchedThread = await client.getThreadAndHydrate(
+          targetThread = await client.getThreadAndHydrate(
             { message_id: parentId },
             { watch: true },
           );
-          // An instance registered while the request was in flight (e.g. by a thread list query)
-          // wins, so there is only one live instance per thread.
-          targetThread = client.threads.get(parentId) ?? fetchedThread;
         } catch (error) {
           addThreadNotFoundNotification(error as Error);
           return;
