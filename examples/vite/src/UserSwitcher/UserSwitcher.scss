@@ -16,6 +16,12 @@
     overflow-y: auto;
   }
 
+  .app__user-switcher__error {
+    padding: 8px 12px;
+    color: var(--str-chat__accent-error);
+    font-size: 12px;
+  }
+
   .app__user-switcher__item {
     justify-content: flex-start;
 

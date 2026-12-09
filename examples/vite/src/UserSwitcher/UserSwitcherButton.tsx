@@ -70,6 +70,21 @@ const UserSwitcherList = () => {
   const { client } = useChatContext();
   const [query, setQuery] = useState('');
   const { failed, users } = useUsers(query);
+  const [switchingTo, setSwitchingTo] = useState<string>();
+  const [switchError, setSwitchError] = useState<string>();
+
+  const selectUser = async (userId: string) => {
+    setSwitchingTo(userId);
+    setSwitchError(undefined);
+    try {
+      await switchUser({ apiKey: client.key, baseURL: client.baseURL, userId });
+    } catch {
+      setSwitchingTo(undefined);
+      setSwitchError(
+        `Could not get a token for ${userId}. Set STREAM_SECRET in examples/vite/.env for this app.`,
+      );
+    }
+  };
 
   return (
     <>
@@ -84,16 +99,21 @@ const UserSwitcherList = () => {
           value={query}
         />
       </div>
-      <div className='app__user-switcher__list'>
+      {switchError && (
+        <div className='app__user-switcher__error' role='alert'>
+          {switchError}
+        </div>
+      )}
+      <div aria-busy={!!switchingTo} className='app__user-switcher__list'>
         {users.map((user) => {
           const isCurrent = user.id === client.userId;
           return (
             <button
               aria-current={isCurrent || undefined}
               className='app__searchable-select__dropdown-item app__user-switcher__item'
-              disabled={isCurrent}
+              disabled={isCurrent || !!switchingTo}
               key={user.id}
-              onClick={() => switchUser(user.id)}
+              onClick={() => selectUser(user.id)}
               type='button'
             >
               <Avatar imageUrl={user.image} size='sm' userName={user.name || user.id} />
@@ -105,9 +125,9 @@ const UserSwitcherList = () => {
                   <span className='app__user-switcher__item-id'>{user.id}</span>
                 )}
               </span>
-              {isCurrent && (
+              {(isCurrent || switchingTo === user.id) && (
                 <span className='app__searchable-select__dropdown-item-badge'>
-                  Current
+                  {isCurrent ? 'Current' : 'Switching…'}
                 </span>
               )}
             </button>

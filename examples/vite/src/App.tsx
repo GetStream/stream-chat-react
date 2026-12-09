@@ -117,27 +117,13 @@ import {
   uploadToCdn,
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
-import { DEV_TOKEN_PATH } from './UserSwitcher';
+import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
 } from './DocumentTitleManager';
 
-const PUBLIC_VITE_EXAMPLE_API_KEY = 'xzwhhgtazy6h';
-
 init({ data });
-
-const parseUserIdFromToken = (token: string): string | undefined => {
-  try {
-    const [, payload] = token.split('.');
-
-    if (!payload) return undefined;
-
-    return JSON.parse(atob(payload))?.user_id;
-  } catch {
-    return undefined;
-  }
-};
 
 const apiKey =
   new URLSearchParams(window.location.search).get('api_key') ||
@@ -208,27 +194,11 @@ const useUser = () => {
     localStorage.setItem('user_id', userId);
   }, [userId]);
 
-  const environment =
-    apiKey === PUBLIC_VITE_EXAMPLE_API_KEY
-      ? 'public-shared-chat-redesign'
-      : 'shared-chat-redesign';
-
-  const tokenProvider = useCallback(async () => {
-    if (token && userId === parseUserIdFromToken(token)) return token;
-    // The dev server signs tokens for any app key when it has the secret; pronto knows only its own.
-    if (import.meta.env.DEV) {
-      const response = await fetch(
-        `${DEV_TOKEN_PATH}?user_id=${encodeURIComponent(userId)}`,
-      );
-      if (response.ok) return ((await response.json()) as { token: string }).token;
-    }
-    const url = new URL('https://pronto.getstream.io/api/auth/create-token');
-    url.searchParams.set('environment', environment);
-    url.searchParams.set('user_id', userId);
-    return fetch(url.toString())
-      .then((response) => response.json())
-      .then((data) => data.token as string);
-  }, [environment, userId]);
+  // An expired URL token is replaced, or every reconnect would fail with it.
+  const tokenProvider = useCallback(() => {
+    if (token && isUsableUserToken(token, userId)) return Promise.resolve(token);
+    return fetchUserToken({ apiKey, userId });
+  }, [userId]);
 
   return { tokenProvider, userId, userImage, userName };
 };
