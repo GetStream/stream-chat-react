@@ -69,6 +69,14 @@ describe('scheduled message utils', () => {
 
       expect(displayState?.members).toEqual({ neil: neilMember });
     });
+
+    it("takes the channel's member count, which can exceed the members it carries", () => {
+      const displayState = getChannelDisplayStateFromSummary(
+        generateScheduledMessageChannel({ member_count: 10 }),
+      );
+
+      expect(displayState?.memberCount).toBe(10);
+    });
   });
 
   it('tells a scheduled message whose request is in flight from one whose request is queued', () => {
