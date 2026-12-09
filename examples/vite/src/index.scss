@@ -125,8 +125,8 @@ body {
      (`.str-chat__chat-view__workspace-layout-slots`). Each column is a slot `<section>` carrying
      the column's class: the main one (`.app-chat-view__channel-main`, `.app-chat-view__thread-main`)
      and the secondary one (`.app-chat-secondary-panel`), with the resize handle between them. What
-     a slot shows is the column's direct child; a layer over it renders in a `display: contents`
-     `.str-chat__chat-view__slot-layer`. The SDK hides a slot that shows nothing, so columns
+     a slot shows is the column's direct child; a layer over it renders in a
+     `.str-chat__chat-view__slot-layer`, `display: contents` while it is the top layer (`--top`). The SDK hides a slot that shows nothing, so columns
      here set no `display` unless they must stay while empty. */
 
   /* A column's <Channel> fills it, so the channel's own message panel stretches edge to edge. */
@@ -256,8 +256,12 @@ body {
   }
 
   /* The channels view keeps its secondary column while it is empty, as a zero-width shell (sized
-     by the rules further down), so opening and closing it animates. */
-  .app-chat-view__channels-layout .app-chat-secondary-panel {
+     by the rules further down), so opening and closing it animates. Not while the layout's
+     placeholder shows (`--empty`), which then takes the whole row, nor while the slot is hidden. */
+  .app-chat-view__channels-layout
+    .app-chat-secondary-panel:not(.str-chat__chat-view__slot--empty):not(
+      .str-chat__chat-view__slot--hidden
+    ) {
     display: flex;
   }
 
@@ -280,6 +284,118 @@ body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  /* "Member not found" in the secondary slot: the prompt fills the panel, its message centred. */
+  .app-chat-secondary-surface > .app-member-detail-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .app-member-detail-panel__not-found {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    color: var(--str-chat__text-secondary);
+  }
+
+  /* The member panel's loading skeleton: the member detail's layout (64px avatar, name, status and
+     an actions card of four rows) with the shimmer of the SDK's channel list skeleton. */
+  .app-member-detail-panel__skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-md);
+    width: 100%;
+  }
+
+  .app-member-detail-panel__skeleton-profile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--str-chat__spacing-xs);
+  }
+
+  .app-member-detail-panel__skeleton-avatar,
+  .app-member-detail-panel__skeleton-name,
+  .app-member-detail-panel__skeleton-status,
+  .app-member-detail-panel__skeleton-action {
+    background-color: var(--str-chat__background-core-surface-default);
+    background-image: linear-gradient(
+      90deg,
+      var(--str-chat__skeleton-loading-base) 0%,
+      var(--str-chat__skeleton-loading-highlight) 50%,
+      var(--str-chat__skeleton-loading-base) 100%
+    );
+    background-repeat: no-repeat;
+    background-size: 200% 100%;
+    animation: app-member-detail-skeleton-shimmer 1.2s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  .app-member-detail-panel__skeleton-avatar {
+    width: 64px;
+    height: 64px;
+    margin-block-end: var(--str-chat__spacing-xs);
+    border-radius: 50%;
+  }
+
+  .app-member-detail-panel__skeleton-name,
+  .app-member-detail-panel__skeleton-status,
+  .app-member-detail-panel__skeleton-action {
+    border-radius: 999px;
+  }
+
+  .app-member-detail-panel__skeleton-name {
+    width: min(60%, 180px);
+    height: 20px;
+  }
+
+  .app-member-detail-panel__skeleton-status {
+    width: min(35%, 100px);
+    height: 14px;
+  }
+
+  .app-member-detail-panel__skeleton-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-md);
+    padding: var(--str-chat__spacing-md);
+    border-radius: var(--str-chat__radius-lg);
+    background-color: var(--str-chat__surface-card);
+  }
+
+  .app-member-detail-panel__skeleton-action {
+    height: 20px;
+
+    &:nth-child(1) {
+      width: 55%;
+    }
+
+    &:nth-child(2) {
+      width: 40%;
+    }
+
+    &:nth-child(3) {
+      width: 45%;
+    }
+
+    &:nth-child(4) {
+      width: 50%;
+    }
+  }
+
+  @keyframes app-member-detail-skeleton-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
   }
 
   /* A member's profile in a modal is as wide as the user's own profile modal (`.app__user-profile`),

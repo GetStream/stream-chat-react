@@ -170,6 +170,27 @@ describe('WorkspaceLayout rendered by the app', () => {
     expect(screen.getByTestId('ready-slot1')).toBeInTheDocument();
   });
 
+  // App styles often set `display` on a column, from a later cascade layer than the SDK's.
+  it('marks a bound slot that renders nothing `--empty` while the placeholder shows', () => {
+    bindChannel('slot1');
+
+    const { container } = renderInChatView(
+      <WorkspaceLayout
+        slots={[{ className: 'app-column', slot: 'slot1' }, { slot: 'slot2' }]}
+      />,
+      { channel: WaitingChannelRenderer },
+    );
+    const slot1 = container.querySelector('[data-slot="slot1"]');
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).toBeInTheDocument();
+    expect(slot1).toHaveClass('str-chat__chat-view__slot--empty', 'app-column');
+
+    act(() => markChannelReady());
+
+    expect(container.querySelector(PLACEHOLDER_SELECTOR)).not.toBeInTheDocument();
+    expect(slot1).not.toHaveClass('str-chat__chat-view__slot--empty');
+    expect(slot1).toHaveClass('app-column');
+  });
+
   it('shows the placeholder while every binding is of a kind with no renderer', () => {
     bindChannel('slot1');
 

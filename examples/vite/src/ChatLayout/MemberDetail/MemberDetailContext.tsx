@@ -6,11 +6,12 @@ import {
   useState,
 } from 'react';
 import type { Channel as StreamChannel } from 'stream-chat';
-import { useChatViewNavigation, useSlotChannel } from 'stream-chat-react/slot-layout';
+import { useChatViewNavigation } from 'stream-chat-react/slot-layout';
 
-import { CHANNEL_THREAD_SLOT, MAIN_CHANNEL_SLOT } from '../constants';
+import { CHANNEL_THREAD_SLOT } from '../constants';
+import { createChannelMemberBinding } from './channelMemberBinding';
 import { ChannelMemberDetailModal } from './ChannelMemberDetailModal';
-import { opensMemberDetailBeside } from './utils';
+import { isOpenBesideClick } from './utils';
 
 export type OpenMemberDetail = (
   userId: string | undefined,
@@ -24,10 +25,10 @@ export type OpenMemberDetail = (
 export const MemberDetailContext = createContext<OpenMemberDetail | undefined>(undefined);
 
 // A plain click opens the profile in a modal, which this provider renders; a ⌘/ctrl-click opens it
-// in the secondary slot, as the `userProfile` kind (`ChannelMemberDetailPanel` renders it).
+// in the secondary slot (`ChannelMemberDetailPanel` renders it). Either way the member is looked up
+// in the channel the click came from, whatever the other slots show.
 export const MemberDetailProvider = ({ children }: PropsWithChildren) => {
   const { open } = useChatViewNavigation();
-  const mainChannel = useSlotChannel({ slot: MAIN_CHANNEL_SLOT });
   const [modalMember, setModalMember] = useState<{
     channel: StreamChannel;
     userId: string;
@@ -36,16 +37,13 @@ export const MemberDetailProvider = ({ children }: PropsWithChildren) => {
   const openMemberDetail = useCallback<OpenMemberDetail>(
     (userId, event, channel) => {
       if (!userId) return;
-      if (!opensMemberDetailBeside(event, channel, mainChannel)) {
+      if (!isOpenBesideClick(event)) {
         setModalMember({ channel, userId });
         return;
       }
-      open(
-        { key: userId, kind: 'userProfile', source: { userId } },
-        { slot: CHANNEL_THREAD_SLOT },
-      );
+      open(createChannelMemberBinding(channel, userId), { slot: CHANNEL_THREAD_SLOT });
     },
-    [mainChannel, open],
+    [open],
   );
 
   return (

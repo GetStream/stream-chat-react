@@ -20,6 +20,10 @@ import type {
 } from 'stream-chat';
 
 import { SCENARIO_CHANNEL_CID } from '../../Debug/scenarioChannel';
+import {
+  createChannelMemberBinding,
+  isChannelMemberSource,
+} from '../MemberDetail/channelMemberBinding';
 
 /**
  * Full-workspace URL sync for the vite example.
@@ -32,16 +36,17 @@ import { SCENARIO_CHANNEL_CID } from '../../Debug/scenarioChannel';
  * Grammar (`;`-separated segments; first segment is the active view):
  *   workspace = <activeView> ";" <slotEntry> ( ";" <slotEntry> )*
  *   slotEntry = <view> "/" <slot> "=" <token> ( "|" <token> )*     // token[0] = base, rest = layers (bottom→top)
- *   token     = <kind> ":" encodeURIComponent(<key>)               // channel→cid, thread→id, userProfile→userId
+ *   token     = <kind> ":" encodeURIComponent(<key>)               // channel→cid, thread→id, channelMember→<cid>/<userId>
  *
  * Example:
  *   ?workspace=channels;channels/main-channel=channel:messaging%3Ageneral;
- *              channels/channel-thread=thread:t_abc|userProfile:u42;threads/main-thread=thread:t_xyz
+ *              channels/channel-thread=thread:t_abc|channelMember:messaging%3Ageneral%2Fu42;
+ *              threads/main-thread=thread:t_xyz
  *
  * Known limitations (see the architecture discussion):
  *   - Persistent list kinds (channelList/threadList) are seeded by the layout, not encoded.
- *   - Layers are ephemeral by design; `userProfile` overlays are included here for demonstration —
- *     drop them from `RECONSTRUCTABLE_KINDS` if you'd rather they not be shareable.
+ *   - Layers are ephemeral by design; member profile overlays are included here for demonstration —
+ *     drop `channelMember` from `URL_TOKEN_KINDS` if you'd rather they not be shareable.
  *   - Restore is best-effort + async (channels/threads are re-resolved by key); unresolved entries
  *     are skipped. Runtime state under a layer is NOT restored (only the navigational reference is).
  *   - The active view is always recorded (even with no slots — e.g. an empty threads view is
@@ -54,24 +59,39 @@ import { SCENARIO_CHANNEL_CID } from '../../Debug/scenarioChannel';
 const WORKSPACE_PARAM = 'workspace';
 
 // Rule (#2): encode a binding only if it can be *reconstructed from a stable entity id* on restore.
-// This set is the registry of such kinds — each must also appear in `keyForBinding` (id → token) and
+// These are the token kinds of such bindings: the binding's kind, or for a `custom` binding the
+// kind of content it holds. Each must also appear in `parsedTokenForBinding` (binding → token) and
 // `resolveBinding` (token → live entity). Persistent seeds (channelList/threadList) have no such id,
 // so they are absent here and never enter the URL. Add a new kind here + in those two functions.
-const RECONSTRUCTABLE_KINDS = new Set<ChatViewEntityBinding['kind']>([
-  'channel',
-  'thread',
-  'userProfile',
-]);
+const URL_TOKEN_KINDS = ['channel', 'thread', 'channelMember'] as const;
+type UrlTokenKind = (typeof URL_TOKEN_KINDS)[number];
 
-/** Stable id used as the URL key for a binding's entity. */
-const keyForBinding = (binding: ChatViewEntityBinding): string | undefined => {
+const isUrlTokenKind = (kind: string): kind is UrlTokenKind =>
+  (URL_TOKEN_KINDS as readonly string[]).includes(kind);
+
+/** A member profile's key: its channel's cid and the user's id. Neither contains a `/`. */
+const MEMBER_KEY_SEPARATOR = '/';
+
+/** The token kind and stable id that name a binding's entity in the URL. */
+const parsedTokenForBinding = (
+  binding: ChatViewEntityBinding,
+): ParsedToken | undefined => {
   switch (binding.kind) {
-    case 'channel':
-      return (binding.source as Channel).cid ?? undefined;
-    case 'thread':
-      return (binding.source as Thread).id ?? undefined;
-    case 'userProfile':
-      return (binding.source as { userId?: string }).userId ?? undefined;
+    case 'channel': {
+      const cid = (binding.source as Channel).cid;
+      return cid ? { key: cid, kind: 'channel' } : undefined;
+    }
+    case 'thread': {
+      const id = (binding.source as Thread).id;
+      return id ? { key: id, kind: 'thread' } : undefined;
+    }
+    case 'custom': {
+      if (!isChannelMemberSource(binding.source)) return undefined;
+      const { channel, userId } = binding.source;
+      return channel.cid
+        ? { key: `${channel.cid}${MEMBER_KEY_SEPARATOR}${userId}`, kind: 'channelMember' }
+        : undefined;
+    }
     default:
       return undefined;
   }
@@ -80,9 +100,8 @@ const keyForBinding = (binding: ChatViewEntityBinding): string | undefined => {
 const tokenForBinding = (
   binding: ChatViewEntityBinding | undefined,
 ): string | undefined => {
-  if (!binding || !RECONSTRUCTABLE_KINDS.has(binding.kind)) return undefined;
-  const key = keyForBinding(binding);
-  return key ? `${binding.kind}:${encodeURIComponent(key)}` : undefined;
+  const token = binding && parsedTokenForBinding(binding);
+  return token ? `${token.kind}:${encodeURIComponent(token.key)}` : undefined;
 };
 
 // ---- encode: layout state → `workspace` string --------------------------------------------------
@@ -110,7 +129,7 @@ export const encodeWorkspace = (state: ChatViewLayoutState): string => {
 
 // ---- parse: `workspace` string → structured plan ------------------------------------------------
 
-type ParsedToken = { kind: ChatViewEntityBinding['kind']; key: string };
+type ParsedToken = { kind: UrlTokenKind; key: string };
 type ParsedSlot = {
   base: ParsedToken;
   layers: ParsedToken[];
@@ -122,9 +141,9 @@ type ParsedWorkspace = { activeView: ChatView; slots: ParsedSlot[] };
 const parseToken = (token: string): ParsedToken | undefined => {
   const colon = token.indexOf(':');
   if (colon < 0) return undefined;
-  const kind = token.slice(0, colon) as ChatViewEntityBinding['kind'];
+  const kind = token.slice(0, colon);
   const key = decodeURIComponent(token.slice(colon + 1));
-  if (!RECONSTRUCTABLE_KINDS.has(kind) || !key) return undefined;
+  if (!isUrlTokenKind(kind) || !key) return undefined;
   return { key, kind };
 };
 
@@ -273,10 +292,16 @@ const resolveBinding = async (
         channel,
       };
     }
-    case 'userProfile':
-      return {
-        binding: { key: token.key, kind: 'userProfile', source: { userId: token.key } },
-      };
+    case 'channelMember': {
+      const separator = token.key.indexOf(MEMBER_KEY_SEPARATOR);
+      const userId = token.key.slice(separator + 1);
+      const channel =
+        separator > 0 ? resolveChannel(client, token.key.slice(0, separator)) : undefined;
+      if (!channel || !userId) return undefined;
+      // Not watched: the profile only reads the channel's members (`queryMembers` when they aren't
+      // loaded), and watching a cid nobody has created would create it.
+      return { binding: createChannelMemberBinding(channel, userId) };
+    }
     default:
       return undefined;
   }
@@ -378,7 +403,7 @@ export const WorkspaceUrlSync = () => {
   // already paginated are reused with NO network round-trip — so navigating Back/Forward between
   // already-visited workspaces (which keeps those paginators warm, unlike a reload) fetches nothing.
   //
-  // The write is a full reconcile, not a merge: reconstructable slots (channel/thread/userProfile)
+  // The write is a full reconcile, not a merge: reconstructable slots (channel/thread/channelMember)
   // absent from the target are cleared, so a Back/Forward that *removes* a slot actually empties it.
   // Persistent seeds (channelList/threadList) aren't reconstructable and are left untouched.
   const applyWorkspace = useCallback(
@@ -456,7 +481,7 @@ export const WorkspaceUrlSync = () => {
           for (const slot of Object.keys(slotBindings) as SlotName[]) {
             if (targets.has(slot)) continue;
             const binding = getChatViewEntityBinding(slotBindings[slot]);
-            if (binding && RECONSTRUCTABLE_KINDS.has(binding.kind)) {
+            if (binding && parsedTokenForBinding(binding)) {
               delete slotBindings[slot];
               delete slotLayers[slot];
             }

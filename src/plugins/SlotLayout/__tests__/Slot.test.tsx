@@ -169,23 +169,30 @@ describe('Slot', () => {
     act(() => controller.pushLayer('secondary', profileBinding('first')));
     act(() => controller.pushLayer('secondary', profileBinding('second')));
 
-    const entryOf = (userId: string) =>
+    const layerOf = (userId: string) =>
       document.querySelector(`[data-user-id="${userId}"]`)?.parentElement;
 
     expect(base).not.toBeVisible();
-    expect(base).toHaveAttribute('aria-hidden', 'true');
-    expect(base).toHaveAttribute('inert');
-    expect(entryOf('first')).not.toBeVisible();
-    expect(entryOf('first')).toHaveAttribute('aria-hidden', 'true');
-    expect(entryOf('second')).toBeVisible();
-    expect(entryOf('second')).not.toHaveAttribute('aria-hidden');
+    // `display: none` also takes the base out of the accessibility tree.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(layerOf('first')).toHaveClass('str-chat__chat-view__slot-layer');
+    expect(layerOf('first')).not.toHaveClass('str-chat__chat-view__slot-layer--top');
+    expect(layerOf('second')).toHaveClass('str-chat__chat-view__slot-layer--top');
+
+    act(() => controller.popLayer('secondary'));
+    expect(layerOf('first')).toHaveClass('str-chat__chat-view__slot-layer--top');
+    expect(base).not.toBeVisible();
+
+    act(() => controller.pushLayer('secondary', profileBinding('third')));
+    expect(layerOf('first')).not.toHaveClass('str-chat__chat-view__slot-layer--top');
+    expect(layerOf('third')).toHaveClass('str-chat__chat-view__slot-layer--top');
 
     act(() => controller.popLayer('secondary'));
     act(() => controller.popLayer('secondary'));
 
     expect(base).toBeVisible();
-    expect(base).not.toHaveAttribute('aria-hidden');
-    expect(base).not.toHaveAttribute('inert');
+    expect(screen.getByRole('button')).toBe(base);
+    expect(document.querySelector('.str-chat__chat-view__slot-layer')).toBeNull();
   });
 
   // App styles often set `display` on a panel's root, from a later cascade layer than the SDK's.
@@ -203,8 +210,8 @@ describe('Slot', () => {
 
       expect(screen.getByTestId('base')).toHaveStyle({ display: 'none' });
       expect(screen.getByTestId('base')).not.toBeVisible();
-      expect(document.querySelector('[data-user-id="first"]')?.parentElement).toHaveStyle(
-        { display: 'contents' },
+      expect(document.querySelector('[data-user-id="first"]')?.parentElement).toHaveClass(
+        'str-chat__chat-view__slot-layer--top',
       );
     } finally {
       style.remove();
@@ -224,7 +231,7 @@ describe('Slot', () => {
     expect(section).toBeEmptyDOMElement();
   });
 
-  it('gives an uncovered base back its own inline display and attributes', () => {
+  it('gives an uncovered base back its own inline display, and leaves its attributes alone', () => {
     const controller = renderSlot(<Slot slot='secondary' />, {
       channel: () => (
         <div aria-hidden='false' data-testid='own' style={{ display: 'grid' }} />
@@ -238,7 +245,38 @@ describe('Slot', () => {
 
     expect(screen.getByTestId('own')).toHaveStyle({ display: 'grid' });
     expect(screen.getByTestId('own')).toHaveAttribute('aria-hidden', 'false');
-    expect(screen.getByTestId('own')).not.toHaveAttribute('inert');
+  });
+
+  it('hides an SVG base while a layer covers it', () => {
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: () => <svg data-testid='own' style={{ display: 'block' }} />,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+    expect(screen.getByTestId('own')).toHaveStyle({ display: 'none' });
+
+    act(() => controller.popLayer('secondary'));
+    expect(screen.getByTestId('own')).toHaveStyle({ display: 'block' });
+  });
+
+  // E.g. a fullscreen or portal library that parks an element elsewhere and puts it back.
+  it('does not hide an element outside the slot, and hides it again when it returns', async () => {
+    const controller = renderSlot(<Slot slot='secondary' />, {
+      channel: () => <div data-testid='own' style={{ display: 'grid' }} />,
+    });
+    act(() => controller.bind('secondary', channelBinding('messaging:base')));
+    act(() => controller.pushLayer('secondary', profileBinding('first')));
+    const section = document.querySelector('[data-slot="secondary"]') as HTMLElement;
+    const own = screen.getByTestId('own');
+
+    document.body.appendChild(own);
+    await waitFor(() => expect(own).toHaveStyle({ display: 'grid' }));
+
+    section.prepend(own);
+    await waitFor(() => expect(own).toHaveStyle({ display: 'none' }));
+
+    act(() => controller.popLayer('secondary'));
+    expect(own).toHaveStyle({ display: 'grid' });
   });
 
   it('hides an element the base renders while a layer covers it', async () => {
@@ -286,8 +324,6 @@ describe('Slot', () => {
     ['a', 'b', 'c'].forEach((id) => {
       const pane = screen.getByTestId(`pane-${id}`);
       expect(pane).toBeVisible();
-      expect(pane).not.toHaveAttribute('aria-hidden');
-      expect(pane).not.toHaveAttribute('inert');
     });
     expect(
       Array.from(document.querySelector('[data-slot="secondary"]')?.children ?? [])
@@ -381,7 +417,6 @@ describe('Slot', () => {
     act(() => controller.popLayer('secondary'));
     expect(screen.getByTestId('own')).toHaveStyle({ display: 'block' });
     expect(screen.getByTestId('own')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('own')).not.toHaveAttribute('inert');
   });
 
   it('runs each renderer in its own entry, so renderers may call hooks', () => {

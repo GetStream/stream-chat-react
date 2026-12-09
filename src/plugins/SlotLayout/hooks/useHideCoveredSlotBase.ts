@@ -5,35 +5,17 @@ import type { RefObject } from 'react';
 /** Class of the wrapper each layer of a slot renders in. Everything else in a slot is its base. */
 export const SLOT_LAYER_CLASS_NAME = 'str-chat__chat-view__slot-layer';
 
-const HIDDEN_ATTRIBUTES = ['aria-hidden', 'inert', 'style'];
+/** A top-level element of a slot's base: anything with an inline style, HTML or SVG. */
+type BaseElement = HTMLElement | SVGElement;
 
-/** The base's own values of what the hook overrides, to give back once nothing covers it. */
-type OwnValues = {
-  ariaHidden: string | null;
-  display: string;
-  inert: boolean;
-};
-
-const isSlotBaseElement = (node: Node): node is HTMLElement =>
-  node instanceof HTMLElement && !node.classList.contains(SLOT_LAYER_CLASS_NAME);
-
-const hideElement = (element: HTMLElement) => {
-  element.style.display = 'none';
-  element.setAttribute('aria-hidden', 'true');
-  element.setAttribute('inert', '');
-};
+const isSlotBaseElement = (node: Node): node is BaseElement =>
+  (node instanceof HTMLElement || node instanceof SVGElement) &&
+  !node.classList.contains(SLOT_LAYER_CLASS_NAME);
 
 /**
- * Hides a slot's base while a layer covers it, without wrapping the base in an element of the
- * SDK's: the base's own top-level elements get an inline `display: none` (which no stylesheet
- * overrides without `!important`), `aria-hidden` and `inert`, and get their own values back once
- * nothing covers them.
- *
- * While covered, an element the base adds is hidden as it appears, one it removes is forgotten,
- * one it moves keeps its own values, and a change the base makes to one of those values (through its own props) is kept as the
- * value to give back, while the element stays hidden.
- *
- * The base stays mounted throughout, so it keeps its state and scroll position.
+ * While covered, hides the base's top-level elements with an inline `display: none` (no stylesheet
+ * overrides it without `!important`) and gives each its own `display` back after. Elements added
+ * while covered are hidden; elements that leave the slot get their `display` back.
  */
 export const useHideCoveredSlotBase = (
   sectionRef: RefObject<HTMLElement | null>,
@@ -43,30 +25,28 @@ export const useHideCoveredSlotBase = (
     const section = sectionRef.current;
     if (!section || !isCovered) return;
 
-    const ownValues = new Map<HTMLElement, OwnValues>();
+    // Each hidden element's own inline `display`, to give back once nothing covers it.
+    const ownDisplays = new Map<BaseElement, string>();
     const observer =
       typeof MutationObserver === 'undefined'
         ? undefined
         : new MutationObserver((records) => applyRecords(records));
 
     const hide = (node: Node) => {
-      if (!isSlotBaseElement(node) || ownValues.has(node)) return;
-      ownValues.set(node, {
-        ariaHidden: node.getAttribute('aria-hidden'),
-        display: node.style.display,
-        inert: node.hasAttribute('inert'),
-      });
-      hideElement(node);
-      observer?.observe(node, { attributeFilter: HIDDEN_ATTRIBUTES, attributes: true });
+      if (!isSlotBaseElement(node) || ownDisplays.has(node)) return;
+      ownDisplays.set(node, node.style.display);
+      node.style.display = 'none';
+      observer?.observe(node, { attributeFilter: ['style'], attributes: true });
     };
 
-    // Every record left here is the base's own doing: the hook's writes are taken off the queue
-    // right after it makes them. All records are read before any element is hidden again, so one
-    // record's re-hiding cannot mask a change another record reports.
-    // The DOM reports a moved element as removed and added again, so an element is forgotten only
-    // if it has left the section once all records are read; a moved one keeps its own values.
+    const restore = (element: BaseElement) => {
+      element.style.display = ownDisplays.get(element) ?? '';
+      ownDisplays.delete(element);
+    };
+
+    // All records are read before re-hiding, since a move shows up as a removal and an add.
     const applyRecords = (records: MutationRecord[]) => {
-      const changed = new Set<HTMLElement>();
+      const changed = new Set<BaseElement>();
       const removed = new Set<Node>();
       records.forEach((record) => {
         if (record.type === 'childList') {
@@ -74,22 +54,22 @@ export const useHideCoveredSlotBase = (
           record.addedNodes.forEach(hide);
           return;
         }
-        const element = record.target as HTMLElement;
-        const own = ownValues.get(element);
-        if (!own) return;
+        const element = record.target as BaseElement;
+        if (!ownDisplays.has(element)) return;
         changed.add(element);
-        if (record.attributeName === 'aria-hidden') {
-          own.ariaHidden = element.getAttribute('aria-hidden');
-        } else if (record.attributeName === 'inert') {
-          own.inert = element.hasAttribute('inert');
-        } else if (element.style.display !== 'none') {
-          own.display = element.style.display;
-        }
+        // Another style change leaves the hook's `none` in place, so it is not the base's own.
+        if (element.style.display !== 'none')
+          ownDisplays.set(element, element.style.display);
       });
       removed.forEach((node) => {
-        if (node.parentNode !== section) ownValues.delete(node as HTMLElement);
+        if (node.parentNode !== section && ownDisplays.has(node as BaseElement)) {
+          restore(node as BaseElement);
+        }
       });
-      changed.forEach(hideElement);
+      changed.forEach((element) => {
+        if (ownDisplays.has(element)) element.style.display = 'none';
+      });
+      // Drops the records of the hook's own writes, so only the base's changes come back.
       observer?.takeRecords();
     };
 
@@ -101,12 +81,7 @@ export const useHideCoveredSlotBase = (
         applyRecords(observer.takeRecords());
         observer.disconnect();
       }
-      ownValues.forEach((own, element) => {
-        element.style.display = own.display;
-        if (own.ariaHidden === null) element.removeAttribute('aria-hidden');
-        else element.setAttribute('aria-hidden', own.ariaHidden);
-        if (!own.inert) element.removeAttribute('inert');
-      });
+      Array.from(ownDisplays.keys()).forEach(restore);
     };
   }, [isCovered, sectionRef]);
 };

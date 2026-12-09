@@ -1,5 +1,5 @@
 import type { BaseSyntheticEvent } from 'react';
-import type { LocalMessage, Channel as StreamChannel } from 'stream-chat';
+import type { LocalMessage } from 'stream-chat';
 import { getRenderTextMentionEntities } from 'stream-chat-react';
 
 /**
@@ -21,15 +21,3 @@ export const isOpenBesideClick = (event: BaseSyntheticEvent) => {
   const nativeEvent = event.nativeEvent as globalThis.MouseEvent | undefined;
   return !!nativeEvent && (nativeEvent.metaKey || nativeEvent.ctrlKey);
 };
-
-/**
- * Whether a click opens a member's profile in the secondary slot rather than in a modal: a
- * ⌘/ctrl-click from the main channel's messages or its replies. The slot's `userProfile` binding
- * carries only the user's id, so `ChannelMemberDetailPanel` resolves the member in the main channel;
- * a click from another channel opens the modal, which knows that channel.
- */
-export const opensMemberDetailBeside = (
-  event: BaseSyntheticEvent,
-  channel: StreamChannel,
-  mainChannel: StreamChannel | undefined,
-) => isOpenBesideClick(event) && channel.cid === mainChannel?.cid;

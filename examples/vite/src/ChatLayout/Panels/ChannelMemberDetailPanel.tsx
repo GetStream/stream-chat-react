@@ -1,82 +1,107 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
+import type { ReactNode } from 'react';
 import type { Channel as StreamChannel } from 'stream-chat';
-import { useChatViewNavigation, useSlotChannel } from 'stream-chat-react/slot-layout';
+import { asDynamicKey, Prompt, useTranslationContext } from 'stream-chat-react';
+import { useChatViewNavigation } from 'stream-chat-react/slot-layout';
 import {
   ChannelDetailProvider,
   ChannelMemberDetail,
 } from 'stream-chat-react/channel-detail';
 
-import { MAIN_CHANNEL_SLOT } from '../constants';
 import { useHasContentBeneath } from '../hooks';
 import { useChannelMember } from '../MemberDetail';
 import { SecondarySlotSurface } from './SecondarySlotSurface';
 
-const ChannelMemberDetailContent = ({
-  channel,
-  hasContentBeneath,
-  onClose,
-  userId,
-}: {
-  channel: StreamChannel;
-  hasContentBeneath: boolean;
+type PanelControls = {
+  onBack?: () => void;
   onClose: () => void;
-  userId: string;
-}) => {
-  const member = useChannelMember(channel, userId);
-  const isMemberMissing = member === null;
+};
 
-  // The profile is resolved against the main channel, so switching to a channel the user is not a
-  // member of leaves nothing to show: close the panel rather than leave it blank.
-  useEffect(() => {
-    if (isMemberMissing) onClose();
-  }, [isMemberMissing, onClose]);
-
-  if (!member) return null;
-
-  // `ChannelMemberDetail` is built for the ChannelDetail navigator: its member actions read the
-  // channel from `ChannelDetailProvider`, and its header's close button calls `onClose`.
+// The panel's frame while there is no member detail to show: the member detail's header, so the
+// panel can be closed (or stepped back from) while the member loads or when there is none.
+const MemberPanelPrompt = ({
+  bodyClassName,
+  children,
+  onBack,
+  onClose,
+}: PanelControls & { bodyClassName: string; children: ReactNode }) => {
+  const { t } = useTranslationContext();
   return (
-    <ChannelDetailProvider channel={channel} onClose={onClose}>
-      <ChannelMemberDetail
-        layout='inline'
-        member={member}
-        onBack={hasContentBeneath ? onClose : undefined}
+    <Prompt.Root className='app-member-detail-panel'>
+      <Prompt.Header
+        close={onClose}
+        goBack={onBack}
+        title={t(asDynamicKey('viteExample.memberDetail.title'), 'Member details')}
       />
-    </ChannelDetailProvider>
+      <Prompt.Body className={bodyClassName}>{children}</Prompt.Body>
+    </Prompt.Root>
+  );
+};
+
+// Shown while the member loads: the member detail's shape (avatar, name, status and actions) with
+// the shimmer of the SDK's channel list skeleton.
+const MemberLoading = (controls: PanelControls) => (
+  <MemberPanelPrompt {...controls} bodyClassName='app-member-detail-panel__loading'>
+    <div aria-hidden='true' className='app-member-detail-panel__skeleton'>
+      <div className='app-member-detail-panel__skeleton-profile'>
+        <div className='app-member-detail-panel__skeleton-avatar' />
+        <div className='app-member-detail-panel__skeleton-name' />
+        <div className='app-member-detail-panel__skeleton-status' />
+      </div>
+      <div className='app-member-detail-panel__skeleton-actions'>
+        <div className='app-member-detail-panel__skeleton-action' />
+        <div className='app-member-detail-panel__skeleton-action' />
+        <div className='app-member-detail-panel__skeleton-action' />
+        <div className='app-member-detail-panel__skeleton-action' />
+      </div>
+    </div>
+  </MemberPanelPrompt>
+);
+
+// Shown when the channel has no member with the user's id (they left it, or a link names someone
+// who never was). The panel stays open until it is closed, like any other panel, so it never closes
+// what a layer shows above it.
+const MemberNotFound = (controls: PanelControls) => {
+  const { t } = useTranslationContext();
+  return (
+    <MemberPanelPrompt {...controls} bodyClassName='app-member-detail-panel__not-found'>
+      {t(asDynamicKey('viteExample.memberDetail.notFound'), 'Member not found')}
+    </MemberPanelPrompt>
   );
 };
 
 // A member's profile in the secondary slot, opened with a ⌘/ctrl-click on a message avatar or a
-// mention. It is the SDK's `userProfile` kind, whose `{ userId }` source is resolved to a member of
-// the main channel. Back is offered while it covers something; back and close both reveal it.
+// mention, or restored from the URL. The member is looked up in `channel`, the channel the profile
+// was opened from (see `ChannelMemberSource`), so the panel does not depend on what the other slots
+// show. Back is offered while it covers something; back and close both reveal it.
 export const ChannelMemberDetailPanel = ({
+  channel,
   slot,
   userId,
 }: {
+  channel: StreamChannel;
   slot: string;
   userId: string;
 }) => {
   const { close } = useChatViewNavigation();
-  const channel = useSlotChannel({ slot: MAIN_CHANNEL_SLOT });
+  const member = useChannelMember(channel, userId);
   const hasContentBeneath = useHasContentBeneath(slot);
-  const closePanel = useCallback(() => close(slot), [close, slot]);
-  const hasChannel = !!channel;
-
-  // Without a main channel there is no member to resolve.
-  useEffect(() => {
-    if (!hasChannel) closePanel();
-  }, [closePanel, hasChannel]);
+  const onClose = useCallback(() => close(slot), [close, slot]);
+  const onBack = hasContentBeneath ? onClose : undefined;
 
   return (
     <SecondarySlotSurface>
-      {channel ? (
-        <ChannelMemberDetailContent
-          channel={channel}
-          hasContentBeneath={hasContentBeneath}
-          onClose={closePanel}
-          userId={userId}
-        />
-      ) : null}
+      {member === undefined ? (
+        <MemberLoading onBack={onBack} onClose={onClose} />
+      ) : member === null ? (
+        <MemberNotFound onBack={onBack} onClose={onClose} />
+      ) : (
+        // `ChannelMemberDetail` is built for the ChannelDetail navigator: its member actions read
+        // the channel from `ChannelDetailProvider`, and its header's close button calls `onClose`.
+        <ChannelDetailProvider channel={channel} onClose={onClose}>
+          <ChannelMemberDetail layout='inline' member={member} onBack={onBack} />
+        </ChannelDetailProvider>
+      )}
     </SecondarySlotSurface>
   );
 };

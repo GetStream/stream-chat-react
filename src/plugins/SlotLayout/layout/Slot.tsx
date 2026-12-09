@@ -84,16 +84,7 @@ const wrapTopLevelText = (node: ReactNode): ReactNode => {
   return wrapped;
 };
 
-/**
- * What a slot shows beneath its layers, rendered as the slot's own children, with no element of
- * the SDK's around it. The entity's renderer runs here, so the hooks it calls belong to the base:
- * layers and other slots opening or closing do not change them.
- *
- * Top-level text gets a `<span>`, because a layer hides a covered base through its elements. Text
- * that a component in the base renders at its own top level is not reached, so it stays visible
- * under a layer: render it inside an element. Whether the base renders anything is reported to the
- * enclosing layout (see `SlotBaseReportContext`).
- */
+/** The slot's base, without a wrapper. Top-level text gets a `<span>`, so a layer can hide it. */
 const SlotBase = ({ content, entity, fallback, registry, slot }: SlotBaseProps) => {
   const rendered = content ?? renderSlotFromRegistry(entity, slot, registry);
   const shown = hasSlotContent(rendered) ? rendered : fallback;
@@ -131,40 +122,21 @@ type SlotLayerProps = {
   slot: string;
 };
 
-/**
- * One layer over a slot's base, in a wrapper whose `display` is set inline: `contents` while on
- * top, `none` while another layer covers it, so no stylesheet can show a covered layer. Its
- * renderer runs here, so the hooks it calls belong to this layer.
- */
+/** One layer over a slot's base, shown while it is the top layer. */
 const SlotLayer = ({ entity, isTop, registry, slot }: SlotLayerProps) => (
   <div
-    aria-hidden={!isTop || undefined}
-    className={SLOT_LAYER_CLASS_NAME}
-    hidden={!isTop}
-    style={{ display: isTop ? 'contents' : 'none' }}
+    className={clsx(SLOT_LAYER_CLASS_NAME, { [`${SLOT_LAYER_CLASS_NAME}--top`]: isTop })}
   >
     {renderSlotFromRegistry(entity, slot, registry)}
   </div>
 );
 
 /**
- * Renders what is bound to `slot`, through the renderer registered for the bound kind, with the
- * slot's layers over it. `children` replace the bound content as the slot's base, and `fallback`
- * shows while the base renders nothing.
- *
- * The base renders as the slot's own children, as it would without layers (top-level text in a
- * `<span>`). While a layer covers it, it stays mounted (keeping its state and scroll position) and
- * is hidden: its top-level elements get an inline `display: none`, `aria-hidden` and `inert` until
- * the last layer closes.
- * Each layer renders in a `div.str-chat__chat-view__slot-layer`.
- *
- * The base and every layer are components of their own, so a renderer may call hooks. The base
- * remounts when what it shows changes kind (`children` or another bound kind), not when the slot
- * switches to another binding of the same kind (see `ChatViewSlotRenderers`).
- *
- * The slot is `:empty` while its base and fallback render nothing and it has no layers.
- *
- * The `ref` is the slot's `<section>`.
+ * Renders the slot's base (`children`, else the bound entity) with its layers over it, and
+ * `fallback` while the base renders nothing. A covered base stays mounted, hidden by an inline
+ * `display: none` on its top-level elements, so text that a component in it renders at its own top
+ * level stays visible: render it in an element. The base remounts when its kind changes, not on a
+ * switch within a kind (see `ChatViewSlotRenderers`). The `ref` is the `<section>`.
  */
 export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
   { children, className, fallback, slot, style },

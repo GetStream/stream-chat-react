@@ -2,6 +2,7 @@ import type { ChatViewSlotRenderers } from 'stream-chat-react/slot-layout';
 
 import { isOwnProfileSource } from '../../UserProfile';
 import { isChannelDetailSource } from '../../ChannelDetail';
+import { isChannelMemberSource } from '../MemberDetail';
 import { CHANNEL_THREAD_SLOT, MAIN_CHANNEL_SLOT, MAIN_THREAD_SLOT } from '../constants';
 import { ChannelDetailPanel } from './ChannelDetailPanel';
 import { ChannelMemberDetailPanel } from './ChannelMemberDetailPanel';
@@ -27,6 +28,18 @@ export const chatViewSlotRenderers: ChatViewSlotRenderers = {
     if (isChannelDetailSource(source)) {
       return <ChannelDetailPanel channel={source.channel} slot={slot} />;
     }
+    if (isChannelMemberSource(source)) {
+      return (
+        // Keyed by member, so another member's profile starts afresh (e.g. no confirmation
+        // left open from the previous one).
+        <ChannelMemberDetailPanel
+          channel={source.channel}
+          key={`${source.channel.cid}:${source.userId}`}
+          slot={slot}
+          userId={source.userId}
+        />
+      );
+    }
     if (isOwnProfileSource(source)) return <OwnProfilePanel slot={slot} />;
     return null;
   },
@@ -36,7 +49,4 @@ export const chatViewSlotRenderers: ChatViewSlotRenderers = {
       <ThreadsViewThreadPanel focusComposer={slot === MAIN_THREAD_SLOT} thread={source} />
     );
   },
-  userProfile: ({ slot, source }) => (
-    <ChannelMemberDetailPanel slot={slot} userId={source.userId} />
-  ),
 };
