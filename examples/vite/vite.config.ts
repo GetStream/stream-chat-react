@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import babel from 'vite-plugin-babel';
 import react from '@vitejs/plugin-react';
+import { devTokenPlugin } from './devTokenPlugin';
 import { mockCdnPlugin } from './mockCdnPlugin';
 
 const require = createRequire(import.meta.url);
@@ -91,6 +92,7 @@ export default defineConfig(({ mode }) => {
           ]
         : []),
       mockCdnPlugin({ storageDir: resolve(rootDir, '.mock-cdn') }),
+      devTokenPlugin({ apiKey: env.VITE_STREAM_API_KEY, secret: env.STREAM_SECRET }),
       react(),
       babel({
         babelConfig: {

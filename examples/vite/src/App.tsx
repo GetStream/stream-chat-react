@@ -117,6 +117,7 @@ import {
   uploadToCdn,
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
+import { DEV_TOKEN_PATH } from './UserSwitcher';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
@@ -212,9 +213,14 @@ const useUser = () => {
       ? 'public-shared-chat-redesign'
       : 'shared-chat-redesign';
 
-  const tokenProvider = useCallback(() => {
-    if (token && userId === parseUserIdFromToken(token)) {
-      return Promise.resolve(token);
+  const tokenProvider = useCallback(async () => {
+    if (token && userId === parseUserIdFromToken(token)) return token;
+    // The dev server signs tokens for any app key when it has the secret; pronto knows only its own.
+    if (import.meta.env.DEV) {
+      const response = await fetch(
+        `${DEV_TOKEN_PATH}?user_id=${encodeURIComponent(userId)}`,
+      );
+      if (response.ok) return ((await response.json()) as { token: string }).token;
     }
     const url = new URL('https://pronto.getstream.io/api/auth/create-token');
     url.searchParams.set('environment', environment);
