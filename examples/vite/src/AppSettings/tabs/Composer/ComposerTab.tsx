@@ -9,6 +9,7 @@ import {
   SettingsTabBody,
   SettingsTabLayoutHeader,
 } from '../SettingsTabLayoutComponents.tsx';
+import { PreviewSectionsField } from './PreviewSectionsField';
 
 const uploadDestinations: { label: string; value: UploadDestination }[] = [
   { label: 'Stream', value: 'stream' },
@@ -20,12 +21,22 @@ type ComposerTabProps = {
   close: () => void;
 };
 
+/** A row count typed into a numeric field: empty or not a positive integer means unset. */
+const parseRows = (raw: string) => {
+  const rows = Number(raw);
+  return raw.trim() !== '' && Number.isInteger(rows) && rows > 0 ? rows : undefined;
+};
+
 export const ComposerTab = ({ close }: ComposerTabProps) => {
   const {
     composer,
     composer: {
+      asyncMessagesMultiSendEnabled,
+      audioRecordingEnabled,
       customCdnUrl,
       failUploads,
+      maxRows,
+      minRows,
       sendMessagesWithPendingUploads,
       slowUploadMs,
       slowUploads,
@@ -35,6 +46,12 @@ export const ComposerTab = ({ close }: ComposerTabProps) => {
   // NumericInput is a text input that also accepts '', which has no numeric equivalent, so the
   // typed value is held locally and only committed to the store once it parses.
   const [slowUploadDraft, setSlowUploadDraft] = useState(String(slowUploadMs));
+  const [minRowsDraft, setMinRowsDraft] = useState(
+    minRows === undefined ? '' : String(minRows),
+  );
+  const [maxRowsDraft, setMaxRowsDraft] = useState(
+    maxRows === undefined ? '' : String(maxRows),
+  );
 
   return (
     <div className='app__settings-modal__content-stack'>
@@ -45,6 +62,78 @@ export const ComposerTab = ({ close }: ComposerTabProps) => {
       />
 
       <SettingsTabBody>
+        <div className='app__settings-modal__field'>
+          <div className='app__settings-modal__field-label'>Preview sections</div>
+          <div className='app__settings-modal__field-comment'>
+            The previews above the textarea, rendered through{' '}
+            <code>MessageComposerPreviews</code> with a{' '}
+            <code>messageComposerPreviewSet</code> built from{' '}
+            <code>defaultMessageComposerPreviewSet</code> plus this app&apos;s Poll
+            preview (the SDK ships none). Drag a section, or use its arrows, to change the
+            order; switch it off to leave it out. A removed section also takes the
+            composer&apos;s way into it with it, so the composer never holds something it
+            cannot show. Applies to open composers at once.
+          </div>
+          <PreviewSectionsField />
+        </div>
+
+        <div className='app__settings-modal__field'>
+          <div className='app__settings-modal__field-label'>Textarea rows</div>
+          <div className='app__settings-modal__options-row app__settings-modal__options-row--align-end'>
+            <NumericInput
+              id='composer-min-rows-input'
+              label='Min rows'
+              min={1}
+              onChange={(event) => {
+                const raw = event.target.value;
+                setMinRowsDraft(raw);
+                appSettingsStore.partialNext({
+                  composer: { ...composer, minRows: parseRows(raw) },
+                });
+              }}
+              placeholder='1'
+              step={1}
+              value={minRowsDraft}
+            />
+            <NumericInput
+              id='composer-max-rows-input'
+              label='Max rows'
+              min={1}
+              onChange={(event) => {
+                const raw = event.target.value;
+                setMaxRowsDraft(raw);
+                appSettingsStore.partialNext({
+                  composer: { ...composer, maxRows: parseRows(raw) },
+                });
+              }}
+              placeholder='10'
+              step={1}
+              value={maxRowsDraft}
+            />
+            <Button
+              appearance='outline'
+              disabled={minRows === undefined && maxRows === undefined}
+              onClick={() => {
+                setMinRowsDraft('');
+                setMaxRowsDraft('');
+                appSettingsStore.partialNext({
+                  composer: { ...composer, maxRows: undefined, minRows: undefined },
+                });
+              }}
+              size='sm'
+              variant='secondary'
+            >
+              Reset to defaults
+            </Button>
+          </div>
+          <div className='app__settings-modal__field-comment'>
+            Sets <code>minRows</code> and <code>maxRows</code> on every{' '}
+            <code>MessageComposer</code>: the textarea starts at the min height and grows
+            with its text up to the max, then scrolls. Leave a field empty, or reset both,
+            for the SDK default (one row, ten rows). Applies to open composers at once.
+          </div>
+        </div>
+
         <div className='app__settings-modal__field'>
           <div className='app__settings-modal__field-label'>Pending uploads</div>
           <SwitchField
@@ -65,6 +154,43 @@ export const ComposerTab = ({ close }: ComposerTabProps) => {
             in flight; the message is added to the list immediately with a live progress
             bar and the request is made once the upload settles. Applies to already-open
             composers — no reload needed — and to both the channel and thread composers.
+          </div>
+        </div>
+
+        <div className='app__settings-modal__field'>
+          <div className='app__settings-modal__field-label'>Voice recording</div>
+          <SwitchField
+            checked={audioRecordingEnabled}
+            id='audio-recording-enabled-switch'
+            onChange={(event) =>
+              appSettingsStore.partialNext({
+                composer: { ...composer, audioRecordingEnabled: event.target.checked },
+              })
+            }
+            title='Voice recording enabled'
+          />
+          <SwitchField
+            checked={asyncMessagesMultiSendEnabled}
+            disabled={!audioRecordingEnabled}
+            id='async-messages-multi-send-switch'
+            onChange={(event) =>
+              appSettingsStore.partialNext({
+                composer: {
+                  ...composer,
+                  asyncMessagesMultiSendEnabled: event.target.checked,
+                },
+              })
+            }
+            title='Attach recordings instead of sending them'
+          />
+          <div className='app__settings-modal__field-comment'>
+            Sets <code>audioRecordingEnabled</code> and{' '}
+            <code>asyncMessagesMultiSendEnabled</code> on every{' '}
+            <code>MessageComposer</code>. With the second switch on, a finished recording
+            is attached to the message being composed and sent with it. With it off, the
+            recording is sent as a message of its own as soon as it is complete: once its
+            upload finishes, or right away while <strong>Pending uploads</strong> is on. A
+            recording whose upload fails stays in the composer, where it can be retried.
           </div>
         </div>
 

@@ -1,6 +1,12 @@
 import { act, renderHook, type RenderHookResult } from '@testing-library/react';
 import React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
+import type {
+  AttachmentManager,
+  LocalUploadAttachment,
+  LocalVoiceRecordingAttachment,
+  MessageComposer,
+} from 'stream-chat';
 import { useMediaRecorder } from '../useMediaRecorder';
 import { Chat } from '../../../Chat';
 import { Channel } from '../../../Channel';
@@ -12,13 +18,12 @@ import {
   initClientWithChannels,
 } from '../../../../mock-builders';
 
-// Sending moved onto the composer (`messageComposer.send`), which `useMediaRecorder` calls
-// internally in place of the old `handleSubmit` prop. `render` spies on the composer of the
-// channel it builds, which is what these tests assert the "submit" step against.
+// `useMediaRecorder` submits through `messageComposer.send`. `render` spies on the composer of the
+// channel it builds, which is what these tests assert the submit step against.
 let sendSpy: ReturnType<typeof vi.spyOn>;
 
-// Capture interaction announcements while keeping the rest of the Accessibility module intact (Chat
-// mounts AriaLiveAnnouncerProvider / NotificationAnnouncer from it).
+// Captures interaction announcements while keeping the rest of the Accessibility module intact,
+// since Chat mounts AriaLiveAnnouncerProvider / NotificationAnnouncer from it.
 const { announceInteractionMock } = vi.hoisted(() => ({
   announceInteractionMock: vi.fn(),
 }));
@@ -39,12 +44,42 @@ status['state'] = defaultMockPermissionState;
   query: vi.fn().mockResolvedValue(status),
 };
 
+// A recording as `MediaRecorderController.stop()` builds it: a voice recording with its file, local id
+// and a pending upload.
+const generateLocalVoiceRecording = () =>
+  ({
+    ...generateVoiceRecordingAttachment(),
+    localMetadata: {
+      file: new File(['audio'], 'recording.aac', { type: 'audio/aac' }),
+      id: 'recording-local-id',
+      uploadState: 'pending',
+    },
+  }) as LocalVoiceRecordingAttachment;
+
+// Stands in for an `uploadFile()` that has ended, which leaves the attachment in the composer with
+// `uploadState`: 'finished' by default.
+const mockUploadFileAddingTheAttachment = (
+  attachmentManager: AttachmentManager,
+  uploadState: LocalUploadAttachment['localMetadata']['uploadState'] = 'finished',
+) =>
+  vi.spyOn(attachmentManager, 'uploadFile').mockImplementation((attachment) => {
+    const uploaded = {
+      ...(attachment as LocalUploadAttachment),
+      localMetadata: {
+        ...(attachment as LocalUploadAttachment).localMetadata,
+        uploadState,
+      },
+    } as LocalUploadAttachment;
+    attachmentManager.upsertAttachments([uploaded]);
+    return Promise.resolve(uploaded);
+  });
+
 const render = async (params = {}) => {
   const {
     channels: [channel],
     client,
   } = await initClientWithChannels();
-  sendSpy = vi.spyOn(channel.messageComposer, 'send').mockResolvedValue(true);
+  sendSpy = vi.spyOn(channel.messageComposer, 'send').mockResolvedValue('sent');
   const wrapper = ({ children }) => (
     <Chat client={client}>
       <Channel channel={channel}>{children}</Channel>
@@ -143,12 +178,12 @@ describe('useMediaRecorder', () => {
           current: { completeRecording },
         },
       } = await render({ enabled: false });
-      const uploadAttachmentSpy = vi.spyOn(
+      const uploadFileSpy = vi.spyOn(
         channel.messageComposer.attachmentManager,
-        'uploadAttachment',
+        'uploadFile',
       );
       await completeRecording();
-      expect(uploadAttachmentSpy).not.toHaveBeenCalled();
+      expect(uploadFileSpy).not.toHaveBeenCalled();
       expect(sendSpy).not.toHaveBeenCalled();
     });
 
@@ -159,49 +194,53 @@ describe('useMediaRecorder', () => {
           current: { completeRecording, recorder },
         },
       } = await render();
-      const uploadAttachmentSpy = vi.spyOn(
+      const uploadFileSpy = vi.spyOn(
         channel.messageComposer.attachmentManager,
-        'uploadAttachment',
+        'uploadFile',
       );
       const recorderStopSpy = vi.spyOn(recorder, 'stop').mockResolvedValue(undefined);
-      const recorderCleanUpSpy = vi
-        .spyOn(recorder, 'cleanUp')
-        .mockResolvedValue(undefined);
+      const handOverRecordingSpy = vi
+        .spyOn(recorder, 'handOverRecording')
+        .mockReturnValue(undefined);
       await completeRecording();
       expect(recorderStopSpy).toHaveBeenCalledWith();
-      expect(recorderCleanUpSpy).not.toHaveBeenCalledWith();
-      expect(uploadAttachmentSpy).not.toHaveBeenCalled();
+      expect(handOverRecordingSpy).not.toHaveBeenCalledWith();
+      expect(uploadFileSpy).not.toHaveBeenCalled();
       expect(sendSpy).not.toHaveBeenCalled();
     });
 
     it('uploads and submits the attachment', async () => {
-      const generatedVoiceRecording = generateVoiceRecordingAttachment();
+      const generatedVoiceRecording = generateLocalVoiceRecording();
       const {
         channel,
         result: {
           current: { completeRecording, recorder },
         },
       } = await render();
-      const uploadAttachmentSpy = vi.spyOn(
+      vi.spyOn(
         channel.messageComposer.attachmentManager,
-        'uploadAttachment',
+        'isUploadEnabled',
+        'get',
+      ).mockReturnValue(true);
+      const uploadFileSpy = mockUploadFileAddingTheAttachment(
+        channel.messageComposer.attachmentManager,
       );
       vi.spyOn(recorder, 'stop').mockResolvedValue(generatedVoiceRecording);
-      const recorderCleanUpSpy = vi
-        .spyOn(recorder, 'cleanUp')
-        .mockResolvedValue(undefined);
+      const handOverRecordingSpy = vi
+        .spyOn(recorder, 'handOverRecording')
+        .mockReturnValue(undefined);
       await act(() => {
         completeRecording();
       });
-      expect(uploadAttachmentSpy).toHaveBeenCalledWith(generatedVoiceRecording);
+      expect(uploadFileSpy).toHaveBeenCalledWith(generatedVoiceRecording);
       expect(sendSpy).toHaveBeenCalledWith();
-      expect(recorderCleanUpSpy).toHaveBeenCalledWith();
+      expect(handOverRecordingSpy).toHaveBeenCalledWith();
       expect(announceInteractionMock).toHaveBeenCalledWith('voiceRecording.sent');
       expect(announceInteractionMock).not.toHaveBeenCalledWith('voiceRecording.attached');
     });
 
     it('uploads but does not submit the attachment if multiple async messages enabled', async () => {
-      const generatedVoiceRecording = generateVoiceRecordingAttachment();
+      const generatedVoiceRecording = generateLocalVoiceRecording();
       const {
         channel,
         result: {
@@ -210,23 +249,292 @@ describe('useMediaRecorder', () => {
       } = await render({
         asyncMessagesMultiSendEnabled: true,
       });
-      const uploadAttachmentSpy = vi.spyOn(
+      vi.spyOn(
         channel.messageComposer.attachmentManager,
-        'uploadAttachment',
+        'isUploadEnabled',
+        'get',
+      ).mockReturnValue(true);
+      const uploadFileSpy = mockUploadFileAddingTheAttachment(
+        channel.messageComposer.attachmentManager,
       );
       vi.spyOn(recorder, 'stop').mockResolvedValue(generatedVoiceRecording);
-      const recorderCleanUpSpy = vi
-        .spyOn(recorder, 'cleanUp')
-        .mockResolvedValue(undefined);
+      const handOverRecordingSpy = vi
+        .spyOn(recorder, 'handOverRecording')
+        .mockReturnValue(undefined);
       await act(() => {
         completeRecording();
       });
-      expect(uploadAttachmentSpy).toHaveBeenCalledWith(generatedVoiceRecording);
+      expect(uploadFileSpy).toHaveBeenCalledWith(generatedVoiceRecording);
       expect(sendSpy).not.toHaveBeenCalled();
-      expect(recorderCleanUpSpy).toHaveBeenCalledWith();
+      expect(handOverRecordingSpy).toHaveBeenCalledWith();
       expect(announceInteractionMock).toHaveBeenCalledWith('voiceRecording.attached');
       expect(announceInteractionMock).not.toHaveBeenCalledWith('voiceRecording.sent');
     });
+
+    it('does not announce the recording as sent when the send fails', async () => {
+      const localVoiceRecording = generateLocalVoiceRecording();
+      const {
+        channel,
+        result: {
+          current: { completeRecording, recorder },
+        },
+      } = await render();
+      const { attachmentManager } = channel.messageComposer;
+      vi.spyOn(attachmentManager, 'isUploadEnabled', 'get').mockReturnValue(true);
+      mockUploadFileAddingTheAttachment(attachmentManager);
+      sendSpy.mockResolvedValue('failed');
+      vi.spyOn(recorder, 'stop').mockResolvedValue(localVoiceRecording);
+      vi.spyOn(recorder, 'handOverRecording').mockReturnValue(undefined);
+      await act(() => completeRecording());
+      expect(sendSpy).toHaveBeenCalledWith();
+      expect(announceInteractionMock).not.toHaveBeenCalledWith('voiceRecording.sent');
+    });
+
+    // Each outcome runs the real `uploadFile()` with uploads on, then sets up how the upload ends.
+    const failingUpload = {
+      outcome: 'fails',
+      setUp: (attachmentManager: AttachmentManager) => {
+        attachmentManager.setCustomUploadFn(
+          vi.fn().mockRejectedValue(new Error('upload failed')),
+        );
+      },
+      uploadState: 'failed',
+    };
+    const blockedUpload = {
+      outcome: 'is blocked',
+      setUp: (attachmentManager: AttachmentManager) => {
+        vi.spyOn(attachmentManager, 'getUploadConfigCheck').mockResolvedValue({
+          reason: 'blocked_mime_types',
+          uploadBlocked: true,
+        });
+      },
+      uploadState: 'blocked',
+    };
+    const uploadOutcomes = [failingUpload, blockedUpload];
+
+    describe('when the upload does not finish', () => {
+      const completeWithUpload = async (
+        setUp: (attachmentManager: AttachmentManager) => void,
+        params = {},
+      ) => {
+        const localVoiceRecording = generateLocalVoiceRecording();
+        const {
+          channel,
+          result: {
+            current: { completeRecording, recorder },
+          },
+        } = await render(params);
+        const { attachmentManager } = channel.messageComposer;
+        vi.spyOn(attachmentManager, 'isUploadEnabled', 'get').mockReturnValue(true);
+        setUp(attachmentManager);
+        vi.spyOn(recorder, 'stop').mockResolvedValue(localVoiceRecording);
+        const handOverRecordingSpy = vi
+          .spyOn(recorder, 'handOverRecording')
+          .mockReturnValue(undefined);
+        await act(() => completeRecording());
+        return { attachmentManager, handOverRecordingSpy, localVoiceRecording };
+      };
+
+      it.each(uploadOutcomes)(
+        'keeps the recording in the composer and sends nothing when the upload $outcome',
+        async ({ setUp, uploadState }) => {
+          const { attachmentManager, handOverRecordingSpy, localVoiceRecording } =
+            await completeWithUpload(setUp);
+          expect(
+            attachmentManager.attachmentsById[localVoiceRecording.localMetadata.id]
+              ?.localMetadata.uploadState,
+          ).toBe(uploadState);
+          expect(sendSpy).not.toHaveBeenCalled();
+          expect(handOverRecordingSpy).toHaveBeenCalledWith();
+          expect(announceInteractionMock).not.toHaveBeenCalledWith('voiceRecording.sent');
+        },
+      );
+
+      it.each(uploadOutcomes)(
+        'keeps the recording in the composer when the upload $outcome and multiple async messages enabled',
+        async ({ setUp, uploadState }) => {
+          const { attachmentManager, handOverRecordingSpy, localVoiceRecording } =
+            await completeWithUpload(setUp, { asyncMessagesMultiSendEnabled: true });
+          expect(
+            attachmentManager.attachmentsById[localVoiceRecording.localMetadata.id]
+              ?.localMetadata.uploadState,
+          ).toBe(uploadState);
+          expect(sendSpy).not.toHaveBeenCalled();
+          expect(handOverRecordingSpy).toHaveBeenCalledWith();
+        },
+      );
+    });
+
+    describe('when pending uploads are allowed', () => {
+      const completeWithPendingUploads = async (
+        setUp: (
+          attachmentManager: AttachmentManager,
+          messageComposer: MessageComposer,
+        ) => void,
+      ) => {
+        const localVoiceRecording = generateLocalVoiceRecording();
+        const {
+          channel,
+          result: {
+            current: { completeRecording, recorder },
+          },
+        } = await render();
+        const { attachmentManager } = channel.messageComposer;
+        channel.messageComposer.updateConfig({
+          attachments: { pendingUploadsEnabled: true },
+        });
+        vi.spyOn(attachmentManager, 'isUploadEnabled', 'get').mockReturnValue(true);
+        setUp(attachmentManager, channel.messageComposer);
+        vi.spyOn(recorder, 'stop').mockResolvedValue(localVoiceRecording);
+        const handOverRecordingSpy = vi
+          .spyOn(recorder, 'handOverRecording')
+          .mockReturnValue(undefined);
+        await act(() => completeRecording());
+        const uploadStateInComposer = () =>
+          attachmentManager.attachmentsById[localVoiceRecording.localMetadata.id]
+            ?.localMetadata.uploadState;
+        return { handOverRecordingSpy, uploadStateInComposer };
+      };
+
+      it('sends the recording without waiting for its upload', async () => {
+        let finishUpload: (value: { file: string }) => void = () => undefined;
+        const { handOverRecordingSpy, uploadStateInComposer } =
+          await completeWithPendingUploads((attachmentManager) => {
+            attachmentManager.setCustomUploadFn(
+              () =>
+                new Promise((resolve) => {
+                  finishUpload = resolve;
+                }),
+            );
+          });
+        expect(uploadStateInComposer()).toBe('uploading');
+        expect(sendSpy).toHaveBeenCalledWith();
+        expect(handOverRecordingSpy).toHaveBeenCalledWith();
+        expect(announceInteractionMock).toHaveBeenCalledWith('voiceRecording.sent');
+        await act(() => finishUpload({ file: 'https://cdn.example.com/recording.aac' }));
+      });
+
+      it('sends a recording whose upload failed', async () => {
+        const { uploadStateInComposer } = await completeWithPendingUploads(
+          (attachmentManager) =>
+            mockUploadFileAddingTheAttachment(attachmentManager, 'failed'),
+        );
+        expect(uploadStateInComposer()).toBe('failed');
+        expect(sendSpy).toHaveBeenCalledWith();
+      });
+
+      it('does not send when the send keeps the composition', async () => {
+        const { handOverRecordingSpy } = await completeWithPendingUploads(
+          (attachmentManager, messageComposer) => {
+            mockUploadFileAddingTheAttachment(attachmentManager);
+            vi.spyOn(
+              messageComposer,
+              'retainsCompositionOnSubmit',
+              'get',
+            ).mockReturnValue(true);
+          },
+        );
+        expect(sendSpy).not.toHaveBeenCalled();
+        expect(handOverRecordingSpy).toHaveBeenCalledWith();
+      });
+
+      it('does not send a blocked recording', async () => {
+        const { handOverRecordingSpy, uploadStateInComposer } =
+          await completeWithPendingUploads(blockedUpload.setUp);
+        expect(uploadStateInComposer()).toBe('blocked');
+        expect(sendSpy).not.toHaveBeenCalled();
+        expect(handOverRecordingSpy).toHaveBeenCalledWith();
+      });
+    });
+
+    describe.each([
+      { asyncMessagesMultiSendEnabled: false },
+      { asyncMessagesMultiSendEnabled: true },
+    ])(
+      'when the composer does not take the recording (asyncMessagesMultiSendEnabled: $asyncMessagesMultiSendEnabled)',
+      ({ asyncMessagesMultiSendEnabled }) => {
+        // Each case starts with uploads on, then sets up what keeps the recording out.
+        it.each([
+          {
+            cause: 'uploads are off',
+            setUp: (attachmentManager: AttachmentManager) => {
+              vi.spyOn(attachmentManager, 'isUploadEnabled', 'get').mockReturnValue(
+                false,
+              );
+            },
+            uploadsTheRecording: false,
+          },
+          {
+            cause: 'the upload filter rejects it',
+            setUp: (attachmentManager: AttachmentManager) => {
+              attachmentManager.fileUploadFilter = () => false;
+            },
+            uploadsTheRecording: true,
+          },
+          {
+            cause: 'pre-upload middleware discards it',
+            setUp: (attachmentManager: AttachmentManager) => {
+              attachmentManager.preUploadMiddlewareExecutor.use({
+                handlers: { prepare: ({ discard }) => discard() },
+                id: 'test/discard-recording',
+              });
+            },
+            uploadsTheRecording: true,
+          },
+          {
+            cause: 'post-upload middleware discards it',
+            setUp: (attachmentManager: AttachmentManager) => {
+              attachmentManager.setCustomUploadFn(
+                vi
+                  .fn()
+                  .mockResolvedValue({ file: 'https://cdn.example.com/recording.aac' }),
+              );
+              attachmentManager.postUploadMiddlewareExecutor.use({
+                handlers: { postProcess: ({ discard }) => discard() },
+                id: 'test/discard-recording',
+              });
+            },
+            uploadsTheRecording: true,
+          },
+        ])(
+          'keeps the recording and sends nothing when $cause',
+          async ({ setUp, uploadsTheRecording }) => {
+            const localVoiceRecording = generateLocalVoiceRecording();
+            const {
+              channel,
+              result: {
+                current: { completeRecording, recorder },
+              },
+            } = await render({ asyncMessagesMultiSendEnabled });
+            const { attachmentManager } = channel.messageComposer;
+            vi.spyOn(attachmentManager, 'isUploadEnabled', 'get').mockReturnValue(true);
+            setUp(attachmentManager);
+            const uploadFileSpy = vi.spyOn(attachmentManager, 'uploadFile');
+            vi.spyOn(recorder, 'stop').mockResolvedValue(localVoiceRecording);
+            const handOverRecordingSpy = vi
+              .spyOn(recorder, 'handOverRecording')
+              .mockReturnValue(undefined);
+            const releaseMicrophoneSpy = vi.spyOn(recorder, 'releaseMicrophone');
+            const renewRecordingUriSpy = vi.spyOn(recorder, 'renewRecordingUri');
+            await act(() => completeRecording());
+            expect(uploadFileSpy).toHaveBeenCalledTimes(uploadsTheRecording ? 1 : 0);
+            expect(sendSpy).not.toHaveBeenCalled();
+            expect(handOverRecordingSpy).not.toHaveBeenCalled();
+            expect(releaseMicrophoneSpy).toHaveBeenCalledWith();
+            // An upload that drops the recording may revoke its URL.
+            expect(renewRecordingUriSpy).toHaveBeenCalledTimes(
+              uploadsTheRecording ? 1 : 0,
+            );
+            expect(announceInteractionMock).not.toHaveBeenCalledWith(
+              'voiceRecording.sent',
+            );
+            expect(announceInteractionMock).not.toHaveBeenCalledWith(
+              'voiceRecording.attached',
+            );
+          },
+        );
+      },
+    );
   });
 
   describe('lifecycle announcements', () => {
@@ -265,8 +573,8 @@ describe('useMediaRecorder', () => {
       });
       announceInteractionMock.mockClear();
 
-      // Cancelling resets the state to `undefined`; the "Voice message deleted" notification (spoken
-      // by NotificationAnnouncer) is the announcement — no interaction is fired here.
+      // Cancelling resets the state to `undefined`; the "Voice message deleted" notification,
+      // spoken by NotificationAnnouncer, is the announcement, so no interaction is fired.
       await act(() => {
         recorder.recordingState.next(undefined);
       });

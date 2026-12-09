@@ -19,15 +19,17 @@ import { composeChannelListItemAccessibleLabel } from './utils.a11y';
 import { SummarizedMessagePreview as DefaultSummarizedMessagePreview } from '../SummarizedMessagePreview';
 
 const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
-  const { IconMute, IconPin } = useComponentContextIcons();
+  const { IconMute, IconPin, IconUsers } = useComponentContextIcons();
   const {
     accessibleLabelConfig,
     active,
+    avatarName,
     channel,
     className: customClassName = '',
     displayImage,
     displayTitle,
     groupChannelDisplayInfo,
+    isGroupChannel,
     messageDeliveryStatus,
     muted,
     onSelect: customOnSelectChannel,
@@ -47,9 +49,12 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   const { announceInteraction } = useInteractionAnnouncements();
 
   const channelPreviewButton = useRef<HTMLButtonElement | null>(null);
+  // The row's visible and accessible title. `displayTitle` stays undefined for a channel without a
+  // name, so the avatar below never takes the placeholder's initials.
+  const title = displayTitle || t('common.unnamedChannel.text', 'Unnamed channel');
 
-  // Composed accessible name for the row. Built here (the overridable presentation component) so a
-  // `ComponentContext`-supplied `ChannelListItemUI` can configure it via `accessibleLabelConfig`.
+  // Built here, in the overridable component, so a custom `ChannelListItemUI` can configure it via
+  // `accessibleLabelConfig`.
   const accessibleLabel = useMemo(
     () =>
       composeChannelListItemAccessibleLabel(
@@ -57,7 +62,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
           active,
           channel,
           client,
-          displayTitle,
+          displayTitle: title,
           isMessageAIGenerated,
           latestMessage: previewedMessage,
           messageDeliveryStatus,
@@ -68,16 +73,14 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
         },
         accessibleLabelConfig,
       ),
-    // `muted`/`pinned` are intentional recompute triggers: the parts read
-    // `channel.state` / channel mute & membership state (which ESLint can't see and which do not
-    // themselves trigger a re-render), so we key on the state ChannelListItem already tracks.
+    // `muted` and `pinned` are recompute triggers: the label parts read channel mute and membership
+    // state, which ESLint cannot see and which do not re-render this component by themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       accessibleLabelConfig,
       active,
       channel,
       client,
-      displayTitle,
       isMessageAIGenerated,
       messageDeliveryStatus,
       muted,
@@ -85,26 +88,27 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       previewedMessage,
       t,
       tDateTimeParser,
+      title,
       unread,
       userLanguage,
     ],
   );
 
-  const avatarName = displayTitle || channel.messagePaginator.headmostItem?.user?.id;
+  // `null` means the channel has no name for the avatar; left out, `displayTitle` is used.
+  const avatarUserName =
+    avatarName === undefined ? displayTitle : (avatarName ?? undefined);
 
   const onSelectChannel = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (customOnSelectChannel) {
       customOnSelectChannel(e);
     } else {
-      // Selection is one navigation model: open the channel in the workspace. Forward the event so a
-      // consumer overriding `openChannel` (e.g. via ChatView's `deriveWorkspaceNavigation`) can honor
-      // ⌘/ctrl-click.
+      // Forwards the event so an overridden `openChannel` (e.g. via `deriveWorkspaceNavigation`)
+      // can honor ⌘/ctrl-click.
       openChannel(channel, { event: e });
-      // Confirm the opened channel to assistive tech. Only when actually switching (not re-selecting
-      // the open one) and only via the default selection path — a custom `onSelect` owns its own
-      // feedback. Debounced in the registry so it lands after the composer's focus announcement.
-      if (!active && displayTitle) {
-        announceInteraction('channel.opened', { name: displayTitle });
+      // Announced only when switching channels via the default path; a custom `onSelect` owns its
+      // own feedback. Debounced so it lands after the composer's focus announcement.
+      if (!active) {
+        announceInteraction('channel.opened', { name: title });
       }
     }
     if (channelPreviewButton?.current) {
@@ -116,8 +120,8 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
     <div className='str-chat__channel-list-item-container'>
       <button
         aria-label={accessibleLabel}
-        // Single-select list: set aria-selected only on the active row. Setting it (false) on every
-        // other row makes screen readers announce "not selected" on each one — noise.
+        // Set only on the active row: `false` on every other row makes screen readers announce "not
+        // selected" on each one.
         aria-selected={active || undefined}
         className={clsx(
           'str-chat__channel-list-item',
@@ -137,14 +141,15 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
         <Avatar
           aria-hidden='true'
           displayMembers={groupChannelDisplayInfo?.members}
+          FallbackIcon={isGroupChannel ? IconUsers : undefined}
           imageUrl={displayImage}
           size='xl'
-          userName={avatarName}
+          userName={avatarUserName}
         />
         <div className='str-chat__channel-list-item-data'>
           <div className='str-chat__channel-list-item-data__first-row'>
             <div className='str-chat__channel-list-item-data__title'>
-              <span>{displayTitle || 'N/A'}</span>
+              <span>{title}</span>
               {pinned && <IconPin />}
               {muted && <IconMute />}
             </div>
@@ -169,10 +174,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   );
 };
 
-/**
- * Used as preview component for channel item in [ChannelList](#channellist) component.
- * Its best suited for messenger type chat.
- */
+/** Default row UI of `ChannelListItem`: avatar, title, timestamp, unread badge and preview. */
 export const ChannelListItemUI = React.memo(
   UnMemoizedChannelListItemUI,
 ) as typeof UnMemoizedChannelListItemUI;

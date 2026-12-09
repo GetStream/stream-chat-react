@@ -1,0 +1,8 @@
+@layer stream-overrides {
+  .cookbook-channel-details {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+}

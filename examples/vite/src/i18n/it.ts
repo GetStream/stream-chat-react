@@ -46,12 +46,38 @@ export const itTranslations = {
   'a11y.interactionAnnouncements.voiceMessageSent.ariaLabel': 'Messaggio vocale inviato',
   'a11y.interactionAnnouncements.voiceRecordingAttached.ariaLabel':
     'Registrazione vocale allegata',
+  'aiComponents.a2ui.choicePickerFilter.placeholder': 'Cerca',
   'aiComponents.attachmentPreview.deleteAttachment.ariaLabel': 'Elimina allegato',
   'aiComponents.attachmentPreview.unknownFileName.text': 'Nome file sconosciuto',
+  'aiComponents.branchSwitcher.next.ariaLabel': 'Versione successiva',
+  'aiComponents.branchSwitcher.previous.ariaLabel': 'Versione precedente',
+  'aiComponents.branchSwitcher.versions.ariaLabel': 'Versione {{ index }} di {{ total }}',
   'aiComponents.chart.loading.text': 'Caricamento del grafico...',
   'aiComponents.chart.unknownType.text': 'Tipo di grafico sconosciuto',
+  'aiComponents.chatOptions.chatOptions.ariaLabel': 'Opzioni della chat',
+  'aiComponents.chatOptions.removeOption.ariaLabel': 'Rimuovi opzione: {{ option }}',
+  'aiComponents.conversation.loadingOlderMessages.ariaLabel':
+    'Caricamento dei messaggi precedenti',
+  'aiComponents.conversation.scrollToLatest.ariaLabel': "Vai all'ultimo messaggio",
+  'aiComponents.messageAttachment.file.text': 'File',
+  'aiComponents.messageAttachment.image.text': 'Immagine',
+  'aiComponents.messageComposer.cancelEditing.ariaLabel': 'Annulla modifica',
+  'aiComponents.messageComposer.editing.text': 'In modifica',
   'aiComponents.messageComposer.speechToText.ariaLabel': 'Avvia input vocale',
   'aiComponents.messageComposer.textInput.placeholder': 'Fai una domanda...',
+  'aiComponents.messageParts.unsupportedStep.text':
+    "Un passaggio che questa versione dell'app non può mostrare",
+  'aiComponents.reasoning.thinking.title': 'Sto pensando…',
+  'aiComponents.reasoning.thinkingFor.title': 'Sto pensando… {{ duration }}',
+  'aiComponents.reasoning.thoughtFor.title': 'Ha pensato per {{ duration }}',
+  'aiComponents.reasoning.thoughtProcess.title': 'Ragionamento',
+  'aiComponents.replyActions.badResponse.ariaLabel': 'Risposta negativa',
+  'aiComponents.replyActions.copied.ariaLabel': 'Copiato',
+  'aiComponents.replyActions.copy.ariaLabel': 'Copia',
+  'aiComponents.replyActions.goodResponse.ariaLabel': 'Risposta positiva',
+  'aiComponents.replyActions.regenerate.ariaLabel': 'Rigenera',
+  'aiComponents.replyActions.replyActions.ariaLabel': 'Azioni della risposta',
+  'aiComponents.replyActions.share.ariaLabel': 'Condividi',
   'aiComponents.stateIndicator.brewingUpAnAnswer.text': 'Sto preparando una risposta',
   'aiComponents.stateIndicator.channelingMyInnerEinstein.text':
     'Evoco il mio Einstein interiore',
@@ -69,6 +95,43 @@ export const itTranslations = {
     'Evoco il mio genio interiore',
   'aiComponents.stateIndicator.thinkingReallyHard.text': 'Sto pensando intensamente',
   'aiComponents.stateIndicator.workingMyMagic.text': 'Faccio la mia magia',
+  'aiComponents.suggestions.suggestions.ariaLabel': 'Suggerimenti',
+  'aiComponents.toolApproval.allow.label': 'Consenti',
+  'aiComponents.toolApproval.answerNotSent.text':
+    'Impossibile inviare la tua risposta. Riprova.',
+  'aiComponents.toolApproval.arguments.ariaLabel': 'Cosa invia',
+  'aiComponents.toolApproval.arguments.label': 'Cosa invia',
+  'aiComponents.toolApproval.dontAllow.label': 'Non consentire',
+  'aiComponents.toolAuthorization.answerNotSent.text':
+    'Impossibile inviare la tua risposta. Riprova.',
+  'aiComponents.toolAuthorization.connect.label': 'Connetti',
+  'aiComponents.toolAuthorization.connectedTo.text': 'Connesso a {{ provider }}',
+  'aiComponents.toolAuthorization.connecting.label': 'Connessione…',
+  'aiComponents.toolAuthorization.notConnected.text': 'Non connesso',
+  'aiComponents.toolAuthorization.notNow.label': 'Non ora',
+  'aiComponents.toolAuthorization.popupBlocked.text':
+    'Il browser ha bloccato la finestra di accesso. Consenti i pop-up e riprova.',
+  'aiComponents.toolAuthorization.signInCouldntOpen.text':
+    "Impossibile aprire l'accesso. Riprova.",
+  'aiComponents.toolAuthorization.signInDidntComplete.text':
+    "L'accesso non è stato completato.",
+  'aiComponents.toolAuthorization.signInExpired.text': 'Questo accesso è scaduto.',
+  'aiComponents.toolCall.cancelled.text': 'Annullato',
+  'aiComponents.toolCall.declined.text': 'Rifiutato',
+  'aiComponents.toolCall.didntComplete.text': 'Non completato',
+  'aiComponents.toolCall.waitingForApproval.text': 'In attesa di approvazione',
+  'aiComponents.toolCall.waitingForDevice.text': 'In attesa del dispositivo',
+  'aiComponents.toolCall.waitingForSignIn.text': 'In attesa del tuo accesso',
+  'aiComponents.userMessage.cancelEdit.label': 'Annulla',
+  'aiComponents.userMessage.edit.ariaLabel': 'Modifica',
+  'aiComponents.userMessage.editInput.ariaLabel': 'Modifica messaggio',
+  'aiComponents.userMessage.saveEdit.label': 'Salva',
+  'aiComponents.voiceVisualization.connecting.text': 'Connessione',
+  'aiComponents.voiceVisualization.listening.text': 'In ascolto',
+  'aiComponents.voiceVisualization.ready.text': 'Pronto',
+  'aiComponents.voiceVisualization.speaking.text': 'Sta parlando',
+  'aiComponents.voiceVisualization.thinking.text': 'Sta pensando',
+  'aiComponents.voiceVisualization.voiceAgent.ariaLabel': 'Agente vocale: {{ state }}',
   'aiState.indicator.generating.label': 'Generazione in corso...',
   'aiState.indicator.thinking.label': 'Sto pensando...',
   'attachment.actions.giphyActions.ariaLabel': 'Azioni Giphy',
@@ -208,6 +271,13 @@ export const itTranslations = {
     'Sfoglia i membri del canale',
   'channelDetail.channelMembersView.members.title_one': '{{ count }} membro',
   'channelDetail.channelMembersView.members.title_other': '{{ count }} membri',
+  'channelDetail.listLoaded.text': 'Elenco caricato',
+  'channelDetail.navButton.channelInfo.title': 'Info canale',
+  'channelDetail.navButton.files.title': 'File',
+  'channelDetail.navButton.media.title': 'Foto e video',
+  'channelDetail.navButton.members.title': 'Membri',
+  'channelDetail.navButton.pinnedMessages.title': 'Messaggi fissati',
+  'channelDetail.navButton.scheduledMessages.title': 'Programmati',
   'channelDetail.pinnedMessagesEmpty.noPinnedMessages.text': 'Nessun messaggio fissato',
   'channelDetail.pinnedMessagesEmpty.pinMessageSee.text':
     'Fissa un messaggio per vederlo qui',
@@ -219,9 +289,11 @@ export const itTranslations = {
   'channelDetail.sectionNavigatorHeader.openMenu.ariaLabel': 'Apri menu',
   'channelHeader.closeChannel.ariaLabel': 'Chiudi canale',
   'channelHeader.online.members.label': '{{ memberCount }} membri',
-  'channelHeader.online.online.label': '{{ watcherCount }} online',
+  'channelHeader.online.online.label': '{{ onlineCount }} online',
   'channelList.channelList.ariaLabel': 'Elenco canali',
   'channelList.header.chats.text': 'Chat',
+  'channelList.loadError.text': 'Impossibile caricare le conversazioni',
+  'channelList.loaded.text': 'Conversazioni caricate',
   'channelListItem.archive.title': 'Archivia',
   'channelListItem.attachment.ariaLabel': 'Allegato',
   'channelListItem.attachment.text': '🏙 Allegato...',
@@ -334,9 +406,11 @@ export const itTranslations = {
   'common.search.ariaLabel': 'Cerca',
   'common.send.label': 'Invia',
   'common.threads.text': 'Thread',
+  'common.tryAgain.label': 'Riprova',
   'common.unblock.ariaLabel': 'Sblocca',
   'common.unmute.title': 'Riattiva',
   'common.unmuted.label': '{{ user }} è stato riattivato',
+  'common.unnamedChannel.text': 'Canale senza nome',
   'common.unpin.title': 'Rimuovi dai fissati',
   'common.unsupportedAttachment.text': 'Allegato non supportato',
   'common.userBlocked.text': 'Utente bloccato',
@@ -418,6 +492,7 @@ export const itTranslations = {
   'language.vi': 'Vietnamita',
   'language.zh': 'Cinese (semplificato)',
   'language.zh-TW': 'Cinese (tradizionale)',
+  'listStates.loadError.text': "Impossibile caricare l'elenco",
   'loadMore.button.loadMore.label': 'Carica altri',
   'loading.errorIndicator.error.text': 'Errore: {{ errorMessage }}',
   'loading.progressIndicators.percentComplete.ariaLabel':
@@ -494,6 +569,12 @@ export const itTranslations = {
   'messageActions.errorAddingFlag.text': 'Errore durante la segnalazione',
   'messageActions.errorMarkingMessageUnread.text':
     'Errore durante la marcatura come non letto. Non è possibile marcare come non letti i messaggi più vecchi dei 100 più recenti del canale.',
+  'messageActions.errorRemovingReminder.text':
+    'Errore durante la rimozione del promemoria',
+  'messageActions.errorRemovingSaveLater.text':
+    'Errore durante la rimozione del messaggio dai salvati per dopo',
+  'messageActions.errorSavingLater.text':
+    'Errore durante il salvataggio del messaggio per dopo',
   'messageActions.flag.text': 'Segnala',
   'messageActions.flagMessage.ariaLabel': 'Segnala messaggio',
   'messageActions.markMessageUnread.ariaLabel': 'Segna il messaggio come non letto',
@@ -512,6 +593,8 @@ export const itTranslations = {
   'messageActions.quoteReply.text': 'Rispondi citando',
   'messageActions.remindMe.text': 'Ricordami',
   'messageActions.remindMeMessage.ariaLabel': 'Ricordami questo messaggio',
+  'messageActions.remindMeSubmenu.errorSettingReminder.text':
+    'Errore durante l’impostazione del promemoria',
   'messageActions.remindMeSubmenu.remindMe.text': 'Ricordami',
   'messageActions.removeReminder.ariaLabel': 'Rimuovi promemoria',
   'messageActions.removeReminder.text': 'Rimuovi promemoria',
@@ -551,7 +634,6 @@ export const itTranslations = {
   'messageComposer.geolocationPreview.removeLocationAttachment.ariaLabel':
     'Rimuovi l’allegato di posizione',
   'messageComposer.geolocationPreview.sharedLocation.title': 'Posizione condivisa',
-  'messageComposer.icons.attachFiles.text': 'Allega file',
   'messageComposer.quotedMessagePreview.cancelReply.ariaLabel': 'Annulla risposta',
   'messageComposer.quotedMessagePreview.files.label_one': '{{ count }} file',
   'messageComposer.quotedMessagePreview.files.label_other': '{{ count }} file',
@@ -651,6 +733,8 @@ export const itTranslations = {
   'poll.addCommentPrompt.updateCommentAttachedPoll.label':
     'Aggiorna il commento allegato alla tua risposta al sondaggio',
   'poll.answerList.description': 'Rivedi i commenti inviati con le risposte al sondaggio',
+  'poll.answerList.empty.text': 'Ancora nessun commento',
+  'poll.answerList.loaded.text': 'Commenti caricati',
   'poll.answerList.pollComments.title': 'Commenti del sondaggio',
   'poll.creationDialog.allowOthersAddComments.description':
     'Consenti ad altri di aggiungere commenti',
@@ -698,6 +782,7 @@ export const itTranslations = {
   'poll.optionReorder.reorderOption.ariaLabel': 'Riordina l’opzione {{ position }}',
   'poll.optionReorder.reorderPosition.ariaLabel':
     'Riordina "{{ option }}" alla posizione {{ position }} di {{ total }}',
+  'poll.optionVotes.loaded.text': 'Voti caricati',
   'poll.optionVotes.question.text': 'Domanda {{ optionOrderNumber}}',
   'poll.optionVotes.view.text': 'Vedi tutti',
   'poll.optionVotes.votes.text_one': '{{count}} voto',
@@ -735,6 +820,122 @@ export const itTranslations = {
   'relativeTime.weeksAgo_one': '{{ count }}sett fa',
   'relativeTime.weeksAgo_other': '{{ count }}sett fa',
   'relativeTime.yesterday': 'Ieri',
+  'scheduledMessages.banner.failedToSend_one': '{{ count }} non inviato',
+  'scheduledMessages.banner.failedToSend_other': '{{ count }} non inviati',
+  'scheduledMessages.banner.limitReached_one':
+    '{{ scheduled }} di {{ count }} messaggio programmato',
+  'scheduledMessages.banner.limitReached_other':
+    '{{ scheduled }} di {{ count }} messaggi programmati',
+  'scheduledMessages.banner.scheduledFor': 'Programmato per {{ time }}',
+  'scheduledMessages.banner.scheduledMessages_one': '{{ count }} messaggio programmato',
+  'scheduledMessages.banner.scheduledMessages_other': '{{ count }} messaggi programmati',
+  'scheduledMessages.banner.scheduledReplies_one': '{{ count }} risposta programmata',
+  'scheduledMessages.banner.scheduledReplies_other': '{{ count }} risposte programmate',
+  'scheduledMessages.blockedByModeration': 'Bloccato dalla moderazione',
+  'scheduledMessages.cancel': 'Annulla',
+  'scheduledMessages.cancelEdit.ariaLabel': 'Annulla modifica',
+  'scheduledMessages.cancelSchedulingAgain.ariaLabel': 'Annulla nuova programmazione',
+  'scheduledMessages.cantSendInThisChannel':
+    'Non disponibile: non puoi inviare messaggi in questo canale',
+  'scheduledMessages.channelFrozenNotice':
+    'Questo canale è congelato. I messaggi programmati non verranno inviati',
+  'scheduledMessages.chooseALaterTime': 'Scegli un orario successivo',
+  'scheduledMessages.chooseAnEarlierTime': 'Scegli un orario precedente',
+  'scheduledMessages.clickTheArrowNextToTheSendButton':
+    'Fai clic sulla freccia accanto al pulsante di invio in un canale per programmare un messaggio.',
+  'scheduledMessages.copyText': 'Copia testo',
+  'scheduledMessages.couldntCopyTheText': 'Impossibile copiare il testo',
+  'scheduledMessages.couldntDeleteTheScheduledMessageTryAgain':
+    'Impossibile eliminare il messaggio programmato. Riprova',
+  'scheduledMessages.couldntLoadScheduledMessages':
+    'Impossibile caricare i messaggi programmati',
+  'scheduledMessages.couldntRescheduleTheMessageTryAgain':
+    'Impossibile riprogrammare il messaggio. Riprova',
+  'scheduledMessages.couldntScheduleMessageTryAgain':
+    'Impossibile programmare il messaggio. Riprova',
+  'scheduledMessages.couldntSendTheMessageTryAgain':
+    'Impossibile inviare il messaggio. Riprova',
+  'scheduledMessages.couldntSendTryAgain': 'Invio non riuscito. Riprova',
+  'scheduledMessages.customTime': 'Orario personalizzato',
+  'scheduledMessages.date': 'Data',
+  'scheduledMessages.delete': 'Elimina',
+  'scheduledMessages.deleteScheduledMessage': 'Eliminare il messaggio programmato?',
+  'scheduledMessages.edit': 'Modifica',
+  'scheduledMessages.editReschedule': 'Modifica e riprogramma',
+  'scheduledMessages.editScheduledMessage': 'Modifica messaggio programmato',
+  'scheduledMessages.limitReachedMax': 'Limite raggiunto (max {{ max }})',
+  'scheduledMessages.loaded': 'Messaggi programmati caricati',
+  'scheduledMessages.loadingScheduledMessages': 'Caricamento dei messaggi programmati',
+  'scheduledMessages.messageToName': 'Messaggio a {{ name }}',
+  'scheduledMessages.noMessagesFound': 'Nessun messaggio trovato',
+  'scheduledMessages.noScheduledMessages': 'Nessun messaggio programmato',
+  'scheduledMessages.notSentTheServiceWasDelayed':
+    'Non inviato: il servizio ha subito un ritardo',
+  'scheduledMessages.notification.alreadySent': 'Già inviato',
+  'scheduledMessages.notification.alreadySentEdit':
+    'Questo messaggio è già stato inviato',
+  'scheduledMessages.notification.blocked': 'Questo messaggio non può essere programmato',
+  'scheduledMessages.notification.channelLimit':
+    'Hai raggiunto il limite di messaggi programmati in questo canale',
+  'scheduledMessages.notification.conflict': 'Modificato altrove. Riprova',
+  'scheduledMessages.notification.disabled': 'I messaggi programmati sono disattivati',
+  'scheduledMessages.notification.endedEdit':
+    'Questo messaggio programmato non può più essere modificato',
+  'scheduledMessages.notification.forbidden': 'Non puoi programmare messaggi qui',
+  'scheduledMessages.notification.notEditable':
+    'I messaggi non riusciti non possono essere modificati',
+  'scheduledMessages.notification.sending': 'Questo messaggio è in fase di invio',
+  'scheduledMessages.notification.stillSending':
+    'Invio in corso. Riprova tra un momento.',
+  'scheduledMessages.notification.updateFailed':
+    'Impossibile aggiornare il messaggio programmato. Riprova',
+  'scheduledMessages.notification.userLimit':
+    'Hai raggiunto il limite di messaggi programmati',
+  'scheduledMessages.openScheduleMessageMenu.ariaLabel':
+    'Apri il menu di programmazione del messaggio',
+  'scheduledMessages.openScheduledMessageActions.ariaLabel':
+    'Apri le azioni del messaggio programmato',
+  'scheduledMessages.pickALaterTimeEditingCantSend':
+    'Scegli un orario successivo. La modifica non può inviare subito un messaggio.',
+  'scheduledMessages.rejectedByTheApp': "Rifiutato dall'app",
+  'scheduledMessages.reschedule': 'Riprogramma',
+  'scheduledMessages.rescheduleMessage': 'Riprogramma messaggio',
+  'scheduledMessages.save': 'Salva',
+  'scheduledMessages.schedule': 'Programma',
+  'scheduledMessages.scheduleAgain': 'Programma di nuovo',
+  'scheduledMessages.scheduleMessage': 'Programma messaggio',
+  'scheduledMessages.scheduledForTime': 'Programmato per {{ time }}',
+  'scheduledMessages.scheduledMessageActions': 'Azioni del messaggio programmato',
+  'scheduledMessages.scheduledMessageSaved': 'Messaggio programmato salvato',
+  'scheduledMessages.scheduledMessageSent': 'Messaggio programmato inviato',
+  'scheduledMessages.scheduledMessages': 'Messaggi programmati',
+  'scheduledMessages.scheduledReplies': 'Risposte programmate',
+  'scheduledMessages.schedulingUnavailableNotice':
+    'Non puoi programmare messaggi in questo canale',
+  'scheduledMessages.sendNow': 'Invia ora',
+  'scheduledMessages.sendTime': 'Invio: {{ time }}',
+  'scheduledMessages.sending': 'Invio in corso...',
+  'scheduledMessages.sentInYourTimeZoneTimezone':
+    'Inviato nel tuo fuso orario ({{ timeZone }})',
+  'scheduledMessages.somethingWentWrongTryAgain': 'Qualcosa è andato storto. Riprova',
+  'scheduledMessages.theMessageNoLongerMeetsTheAppsLimits':
+    "Il messaggio non rispetta più i limiti dell'app. Modificalo",
+  'scheduledMessages.thisChannelIsFrozen': 'Questo canale è congelato',
+  'scheduledMessages.thisChannelNowNeedsApprovalScheduleItAgain':
+    'Questo canale ora richiede approvazione. Programmalo di nuovo',
+  'scheduledMessages.thisChannelWasDeleted': 'Questo canale è stato eliminato',
+  'scheduledMessages.thisMessageToNameWontBeSentThis':
+    'Questo messaggio a {{ name }} non verrà inviato. Questa azione non può essere annullata.',
+  'scheduledMessages.thisMessageWontBeSentThisCantBe':
+    'Questo messaggio non verrà inviato. Questa azione non può essere annullata.',
+  'scheduledMessages.threadReply': 'Risposta nel thread:',
+  'scheduledMessages.time': 'Ora',
+  'scheduledMessages.view': 'Visualizza',
+  'scheduledMessages.viewAll': 'Visualizza tutti',
+  'scheduledMessages.youCantSendMessagesInThisChannel':
+    'Non puoi inviare messaggi in questo canale',
+  'scheduledMessages.youreNoLongerAllowedToPostHere':
+    'Non hai più il permesso di pubblicare qui',
   'search.bar.clearSearch.ariaLabel': 'Cancella ricerca',
   'search.bar.exitSearch.ariaLabel': 'Esci dalla ricerca',
   'search.resultItem.selectUserChannel.ariaLabel':
@@ -774,6 +975,8 @@ export const itTranslations = {
   'thread.header.thread.text': 'Thread',
   'threadList.chat.ariaLabel': 'Chat: {{ channelName }}',
   'threadList.empty.text': 'Rispondi a un messaggio per iniziare un thread',
+  'threadList.loadError.text': 'Impossibile caricare i thread',
+  'threadList.loaded.text': 'Thread caricati',
   'threadList.thread.ariaLabel': 'Thread: {{ messagePreview }}',
   'threadList.threadList.ariaLabel': 'Elenco dei thread',
   'threadList.unseenBanner.loading': 'Caricamento...',
@@ -782,7 +985,7 @@ export const itTranslations = {
   'typing.manyUsers_one': '{{ count }} persona sta scrivendo',
   'typing.manyUsers_other': '{{ count }} persone stanno scrivendo',
   'typing.singleUser': '{{ typing }} sta scrivendo',
-  'typing.twoUsers': '{{ typing }} stanno scrivendo',
+  'typing.twoUsers': '{{ firstUser }} e {{ secondUser }} stanno scrivendo',
   'videoPlayer.videoThumbnail.playVideo.ariaLabel': 'Riproduci video',
   'timestamp.ChannelDetailPinnedMessageTimestamp':
     '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "LT", "lastDay": "[Ieri]", "lastWeek": "dddd", "sameElse": "L" }) }}',

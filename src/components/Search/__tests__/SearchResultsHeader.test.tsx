@@ -33,7 +33,6 @@ describe('SearchResultsHeader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    // Reset mock sources
     Object.values(mockSources).forEach((source) => {
       source.items = source.type === 'messages' ? ['message1'] : [];
       source.search.mockClear();
@@ -81,6 +80,34 @@ describe('SearchResultsHeader', () => {
           `Search results header filter button for: ${source}`,
         );
       });
+    });
+  });
+
+  describe('custom source label', () => {
+    const customSource = { items: [], search: vi.fn(), state: {}, type: 'docs' };
+    const customLabelKey = 'search-results-header-filter-source-button-label--docs';
+
+    beforeEach(() => {
+      (mockSources as Record<string, typeof customSource>).docs = customSource;
+    });
+
+    afterEach(() => {
+      delete (mockSources as Record<string, typeof customSource>).docs;
+    });
+
+    it("shows the source's type until the app translates its label key", () => {
+      render(<SearchResultsHeader />);
+      expect(screen.getByRole('button', { name: /docs$/ })).toHaveTextContent(/^docs$/);
+      expect(screen.queryByText(customLabelKey)).not.toBeInTheDocument();
+    });
+
+    it("shows the app's translation of the label key", () => {
+      useTranslationContext['mockReturnValue']({
+        t: (key: string, ...rest: unknown[]) =>
+          key === customLabelKey ? 'Docs' : mockT(key, ...(rest as [])),
+      });
+      render(<SearchResultsHeader />);
+      expect(screen.getByText('Docs')).toBeInTheDocument();
     });
   });
 

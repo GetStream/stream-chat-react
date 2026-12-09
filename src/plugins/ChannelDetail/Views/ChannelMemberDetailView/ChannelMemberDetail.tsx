@@ -2,15 +2,12 @@ import { convertTimestampToDate } from 'stream-chat';
 import React, { useMemo } from 'react';
 import type { ChannelMemberResponse } from 'stream-chat';
 
-import {
-  useComponentContext,
-  useModalContext,
-  useTranslationContext,
-} from '../../../../context';
+import { useComponentContext, useTranslationContext } from '../../../../context';
 import {
   SectionNavigatorHeader,
   type SectionNavigatorSectionContentProps,
 } from '../../SectionNavigator';
+import { useChannelDetailContext } from '../../ChannelDetailContext';
 import { ChannelAvatar as DefaultChannelAvatar } from '../../../../components/Avatar';
 import { Prompt } from '../../../../components/Dialog';
 import {
@@ -21,10 +18,10 @@ import {
   useChannelMemberActionContext,
 } from './ChannelMemberActions.defaults';
 import { getMemberDisplayName } from '../ChannelMembersView/ChannelMembersView.utils';
+import { useIsUserOnline } from '../../../../components/ChannelHeader/hooks/useIsUserOnline';
 
 export type ChannelMemberDetailProps = SectionNavigatorSectionContentProps & {
-  /** The member whose details are shown. Required — the view is always opened
-   * for a specific, selected member. */
+  /** The member whose details are shown. */
   member: ChannelMemberResponse;
   channelMemberActionSet?: ChannelMemberActionItem[];
   onBack?: () => void;
@@ -32,9 +29,10 @@ export type ChannelMemberDetailProps = SectionNavigatorSectionContentProps & {
 
 const getPresenceStatusText = (
   user: ChannelMemberResponse['user'],
+  isOnline: boolean,
   t: ReturnType<typeof useTranslationContext>['t'],
 ) => {
-  if (user?.online) return t('common.online.label', 'Online');
+  if (isOnline) return t('common.online.label', 'Online');
 
   if (user?.last_active != null) {
     return t(
@@ -57,9 +55,11 @@ export const ChannelMemberDetail = ({
   onBack,
 }: ChannelMemberDetailProps) => {
   const { t } = useTranslationContext();
+  const { channel } = useChannelDetailContext();
+  const isOnline = useIsUserOnline(channel, member.user);
 
   const memberDisplayName = getMemberDisplayName(member);
-  const memberStatusText = getPresenceStatusText(member.user, t);
+  const memberStatusText = getPresenceStatusText(member.user, isOnline, t);
 
   const actionContextValue = useMemo(
     () => ({
@@ -95,12 +95,13 @@ const ChannelMemberDetailContent = ({
   memberStatusText,
   onBack,
 }: ChannelMemberDetailContentProps) => {
-  const { close } = useModalContext();
+  const { channel, close } = useChannelDetailContext();
   const { t } = useTranslationContext();
   const { Avatar = DefaultChannelAvatar } = useComponentContext();
   const { member } = useChannelMemberActionContext();
 
   const filteredActions = useBaseChannelMemberActionSetFilter(channelMemberActionSet);
+  const isOnline = useIsUserOnline(channel, member.user);
 
   return (
     <div className='str-chat__channel-detail__channel-member-detail-view'>
@@ -113,7 +114,7 @@ const ChannelMemberDetailContent = ({
         <div className='str-chat__channel-detail__channel-member-detail-view__profile'>
           <Avatar
             imageUrl={member.user?.image}
-            isOnline={member.user?.online}
+            isOnline={isOnline}
             size='2xl'
             userName={memberDisplayName}
           />
@@ -127,11 +128,13 @@ const ChannelMemberDetailContent = ({
           </div>
         </div>
 
-        <div className='str-chat__channel-detail__channel-member-detail-view__actions str-chat__form__switch-fieldset'>
-          {filteredActions.map(({ Component, type }) => (
-            <Component key={type} />
-          ))}
-        </div>
+        {filteredActions.length > 0 && (
+          <div className='str-chat__channel-detail__channel-member-detail-view__actions str-chat__form__switch-fieldset'>
+            {filteredActions.map(({ Component, type }) => (
+              <Component key={type} />
+            ))}
+          </div>
+        )}
       </Prompt.Body>
     </div>
   );

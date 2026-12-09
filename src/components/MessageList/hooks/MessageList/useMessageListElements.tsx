@@ -8,7 +8,7 @@ import { getLastReceived } from '../../utils';
 import { useChatContext } from '../../../../context/ChatContext';
 import { useComponentContext } from '../../../../context/ComponentContext';
 
-import type { LocalMessage, UnreadSnapshotState } from 'stream-chat';
+import type { LocalMessage } from 'stream-chat';
 import type { MessageRenderer, SharedMessageProps } from '../../renderMessages';
 import { useChannel } from '../../../../context';
 import { useMessagePaginator } from '../../../../hooks';
@@ -26,8 +26,6 @@ type UseMessageListElementsProps = {
   lastOwnMessage?: LocalMessage;
 };
 
-const unreadStateSnapshotSelector = (state: UnreadSnapshotState) => state;
-
 export const useMessageListElements = (props: UseMessageListElementsProps) => {
   const {
     enrichedMessages,
@@ -44,12 +42,9 @@ export const useMessageListElements = (props: UseMessageListElementsProps) => {
   const channel = useChannel();
   const messagePaginator = useMessagePaginator();
   const components = useComponentContext();
-  // The rendered list's own snapshot: in a thread that is the thread's, as for the rest of the list.
-  const channelUnreadUiState = useStateStore(
-    messagePaginator.unreadStateSnapshot,
-    unreadStateSnapshotSelector,
-  );
-  // get the readData, but only for messages submitted by the user themselves
+  // The snapshot of the rendered list: the thread's in a thread, the channel's otherwise.
+  const channelUnreadUiState = useStateStore(messagePaginator.unreadStateSnapshot);
+  // Read data only for the user's own messages.
   const readData = useLastReadData({
     channel,
     lastOwnMessage,

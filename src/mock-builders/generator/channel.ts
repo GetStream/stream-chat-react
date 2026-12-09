@@ -23,8 +23,8 @@ export const generateChannel = (options?: GenerateChannelOptions): ChannelAPIRes
 
   const { messages: optionMessages, ...optionsBesidesChannelAndMessages } =
     optionsBesidesChannel;
-  // Real channel query responses carry the channel cid on each message, and the message paginator
-  // filters ingested messages by cid — so stamp it (respecting any explicit per-message cid).
+  // Real channel query responses carry the channel cid on each message and the message paginator
+  // filters ingested messages by cid, so stamp it unless a message sets its own.
   const messages = (optionMessages ?? []).map((message) => ({ cid, ...message }));
 
   return {
@@ -56,6 +56,10 @@ export const generateChannel = (options?: GenerateChannelOptions): ChannelAPIRes
         reactions: true,
         read_events: true,
         replies: true,
+        scheduled_messages_max_lead_time_seconds: 120 * 24 * 60 * 60,
+        scheduled_messages_max_per_channel: 10,
+        scheduled_messages_max_per_user: 100,
+        scheduled_messages_min_lead_time_seconds: 60,
         search: true,
         shared_locations: true,
         typing_events: true,

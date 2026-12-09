@@ -7,22 +7,25 @@ import {
   useChatViewNavigation,
 } from './ChatViewNavigationContext';
 import { getChatViewEntityBinding, useChatViewContext } from './ChatView';
-import { useLayoutViewState } from './hooks/useLayoutViewState';
+import { getLayoutViewState, useLayoutViewState } from './hooks/useLayoutViewState';
 import { isPersistentSlotKind, useSlotRegistry } from './slotRegistry';
+import { readSlotStack, topOfStack } from './slotStack';
 
 import type { PropsWithChildren } from 'react';
 import type { Channel as StreamChannel, Thread as StreamThread } from 'stream-chat';
 import { Thread as StreamThreadClass } from 'stream-chat';
-import type { WorkspaceNavigation } from '../../context/WorkspaceNavigationContext';
+import type {
+  WorkspaceNavigation,
+  WorkspaceNavigationOptions,
+} from '../../context/WorkspaceNavigationContext';
 import type { ChatViewEntityBinding } from './ChatView';
 
 /**
- * Optional transform an app supplies (via `ChatView`) to customize the derived
- * {@link WorkspaceNavigation} — e.g. make `openChannel`/`openThread` open *beside* the current
- * content on ⌘/ctrl-click. Receives the fully-derived navigation and returns only the members to
- * override; they are merged over it, so every member left out keeps the SDK's behaviour. `base` is
- * there to delegate to (e.g. call `base.openChannel` with adjusted options). Must be referentially
- * stable (wrap in `useCallback`) — it participates in the adapter's `useMemo`.
+ * Overrides members of the {@link WorkspaceNavigation} that ChatView derives, e.g. to open channels
+ * beside the current content on cmd/ctrl-click. Receives the derived navigation as `base`, to
+ * delegate to, and returns the members to replace; members left out or `undefined` keep the
+ * default. Must be referentially stable (wrap in `useCallback`): it is a dependency of the
+ * adapter's `useMemo`.
  */
 export type DeriveWorkspaceNavigation = (
   base: WorkspaceNavigation,
@@ -33,14 +36,10 @@ export type WorkspaceNavigationAdapterProps = {
 };
 
 /**
- * Implements the core-owned {@link WorkspaceNavigation} abstraction (D1) over the ChatView slot
- * system and provides it to the subtree. Rendered inside `ChatViewNavigationProvider` (so it can
- * drive `open`/`close`) and the ChatView context (so it can read the active view's slot state).
- *
- * Every read/operation is derived from the same slot primitives the ChatView hooks use, so core
- * consumers routed through the adapter behave exactly as they did calling the slot API directly.
- * An app may pass `deriveWorkspaceNavigation` to override individual operations (e.g. additive
- * open on ⌘/ctrl-click); whatever it leaves out stays as derived here.
+ * Implements {@link WorkspaceNavigation} over the ChatView slot state and provides it to the
+ * subtree. Must render inside `ChatViewNavigationProvider` (it drives `open`, `close` and
+ * `release`) and the ChatView context. `deriveWorkspaceNavigation` overrides members; the rest
+ * stay as derived here.
  */
 export const WorkspaceNavigationAdapter = ({
   children,
@@ -48,18 +47,18 @@ export const WorkspaceNavigationAdapter = ({
 }: PropsWithChildren<WorkspaceNavigationAdapterProps>) => {
   const { close, open, release } = useChatViewNavigation();
   const registry = useSlotRegistry();
-  const { activeView } = useChatViewContext();
+  const { activeView, layoutController } = useChatViewContext();
   const { client } = useChatContext();
   const { availableSlots, slotBindings, slotLayers } = useLayoutViewState();
 
   const value = useMemo<WorkspaceNavigation>(() => {
     const bindingOf = (slot: string) => getChatViewEntityBinding(slotBindings[slot]);
-    // The slot (in the active view) whose base binding carries entity `key` — mirrors `useSlotForKey`.
+    // The slot whose base binding has entity `key`, found as `useSlotForKey` does.
     const slotOfKey = (key?: string) =>
       key === undefined
         ? undefined
         : availableSlots.find((slot) => bindingOf(slot)?.key === key);
-    // First slot holding a thread — mirrors `useSlotForKind('thread')`.
+    // The first slot holding a thread, found as `useSlotForKind('thread')` does.
     const activeThreadSlot = availableSlots.find(
       (slot) => bindingOf(slot)?.kind === 'thread',
     );
@@ -70,8 +69,8 @@ export const WorkspaceNavigationAdapter = ({
         ? getChatViewEntityBinding(layers[layers.length - 1])
         : bindingOf(slot);
     };
-    // A thread or channel opened into an occupied slot is stacked as a layer, so finding the panel
-    // showing an entity has to look at each slot's top layer, not only at its base binding.
+    // An entity opened into an occupied slot is stacked as a layer, so look at each slot's top
+    // layer, not only its base binding.
     const slotShowingKey = (key: string) =>
       availableSlots.find((slot) => visibleBindingOf(slot)?.key === key);
     const slotShowingThread = availableSlots.find(
@@ -118,6 +117,15 @@ export const WorkspaceNavigationAdapter = ({
 
     const isThreadsView = activeView === 'threads';
 
+    // Only a list or search selection carries `event`. Unless it opens beside the current content
+    // or over it as a layer, it shows the selected item alone; other opens leave the other panels
+    // as they are.
+    const withExclusiveDefault = (options?: WorkspaceNavigationOptions) => ({
+      ...options,
+      exclusive:
+        options?.exclusive ?? (!!options?.event && !options.additive && !options.layer),
+    });
+
     return {
       canGoBack: (key, panel) => hasContentBeneath(slotShowing(key, panel)),
       closeChannel: (cid, options) => {
@@ -125,7 +133,8 @@ export const WorkspaceNavigationAdapter = ({
         if (slot) dismissSlot(slot);
       },
       closeThread: (threadId, options) => {
-        // Mirror `closableThreadSlot = threadSlot ?? activeThreadSlot` from the previous Thread wiring.
+        // The slot showing `threadId`; falls back to the first thread slot when it is unset or
+        // not found.
         const slot =
           (threadId === undefined
             ? undefined
@@ -138,8 +147,19 @@ export const WorkspaceNavigationAdapter = ({
       },
       goBack: (key, options) => {
         const slot = slotShowing(key, options?.panel);
-        // `close` pops the top layer - the entity shown - revealing what it is stacked over.
-        if (hasContentBeneath(slot)) close(slot as string);
+        if (!slot) return;
+        // `close` pops the top layer, revealing what it is stacked over. It acts on the layout as
+        // it is now, so the slot is checked the same way: `key` must still be its top layer, or
+        // going back from something no longer shown would close what replaced it.
+        const stack = readSlotStack(
+          getLayoutViewState(layoutController.state.getLatestValue()),
+          slot,
+        );
+        // A layer, so something is beneath to go back to, and the one shown on top.
+        const isShownTopLayer =
+          stack.layers.length > 0 &&
+          getChatViewEntityBinding(topOfStack(stack))?.key === key;
+        if (isShownTopLayer) close(slot);
       },
       // Active = shown: a channel covered by another panel stacked in its slot is not.
       isChannelActive: (cid) => cid !== undefined && !!slotShowingKey(cid),
@@ -168,7 +188,7 @@ export const WorkspaceNavigationAdapter = ({
       openChannel: (channel, options) => {
         void open(
           { key: channel.cid ?? undefined, kind: 'channel', source: channel },
-          options,
+          withExclusiveDefault(options),
         );
       },
       openChannels,
@@ -177,7 +197,7 @@ export const WorkspaceNavigationAdapter = ({
           target instanceof StreamThreadClass
             ? { key: target.id ?? undefined, kind: 'thread', source: target }
             : createThreadEntityBinding(client, target);
-        void open(binding, options);
+        void open(binding, withExclusiveDefault(options));
       },
       openThreads,
     };
@@ -186,6 +206,7 @@ export const WorkspaceNavigationAdapter = ({
     availableSlots,
     client,
     close,
+    layoutController,
     open,
     registry,
     release,

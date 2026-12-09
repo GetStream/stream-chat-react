@@ -4,27 +4,29 @@ import type { StateStore } from '@stream-io/state-store';
 import type { PaginatorState } from 'stream-chat';
 
 import { useStateStore } from '../../store';
+import type { ListEndReachedUIProps, ListLoadingNextPageUIProps } from '../ListStates';
 import type { InfiniteScrollPaginatorProps } from './InfiniteScrollPaginator';
 import { InfiniteScrollPaginator } from './InfiniteScrollPaginator';
 
-/** Minimal structural view of a paginator this component reads — avoids coupling
- * to `BasePaginator`'s generic variance (items only need an optional `id` for keys). */
+/** Structural view of a paginator, to avoid coupling to `BasePaginator`'s generic variance. */
 type PaginatorLike<TItem> = {
-  hasNext: boolean;
-  hasPrev: boolean;
+  hasMoreHead: boolean;
+  hasMoreTail: boolean;
   state: StateStore<PaginatorState<TItem>>;
+  /**
+   * The item's identity in the paginator, used as the React key. Needed where `id` is not unique: a
+   * channel's `id` is unique only within its type, so a channel paginator keys by `cid`.
+   */
+  getItemId?: (item: TItem) => string;
 };
 
 export type InfiniteScrollWithComponentsProps<TItem extends { id?: string }> =
   InfiniteScrollPaginatorProps & {
-    EmptyListIndicator: React.ComponentType;
-    EndReachedIndicator: React.ComponentType<{
-      hasEnded: boolean;
-      reached: 'top' | 'bottom';
-    }>;
-    FirstPageLoadingIndicator: React.ComponentType;
+    ListEmptyUI: React.ComponentType;
+    ListEndReachedUI: React.ComponentType<ListEndReachedUIProps>;
+    ListFirstPageLoadingUI: React.ComponentType;
     ListItem: ComponentType<{ item: TItem }>;
-    LoadingNextPageIndicator: React.ComponentType<{ isLoading?: boolean }>;
+    ListLoadingNextPageUI: React.ComponentType<ListLoadingNextPageUIProps>;
     paginator: PaginatorLike<TItem>;
     hasReachedBottom?: (paginator: PaginatorLike<TItem>) => boolean;
     hasReachedTop?: (paginator: PaginatorLike<TItem>) => boolean;
@@ -35,10 +37,22 @@ type InfiniteScrollWithComponentsComponent = <TItem extends { id?: string }>(
 ) => React.ReactNode;
 
 /**
- * Renders any paginator-backed list with pluggable indicator/item components,
- * driven by the paginator's reactive `state`. Used by the ChannelManager-driven
- * channel list. `forwardRef` so callers can put the scroll root's DOM node to use
- * (e.g. the channel list marks it `role="listbox"` and drives keyboard roving off it).
+ * A loaded page holds no items. `undefined` items mean no page has loaded yet. A running reload
+ * keeps the empty page until it replaces it, so the list stays empty meanwhile.
+ */
+const isLoadedEmpty = (items: readonly unknown[] | undefined) => items?.length === 0;
+
+const paginatorStateSelector = <TItem,>(state: PaginatorState<TItem>) => ({
+  isLoading: state.isLoading,
+  items: state.items,
+});
+
+/**
+ * Renders a paginator-backed list with pluggable list-state and item components, driven by the
+ * paginator's `state`. Until a page loads it shows the first-page loading state; a failed first
+ * page is the caller's to render, with its retry. A loaded page without items shows the empty
+ * state, also while the list reloads. Next pages load at the bottom. The ref points to the scroll
+ * root element.
  */
 export const InfiniteScrollWithComponents = forwardRef(
   function InfiniteScrollWithComponents<TItem extends { id?: string }>(
@@ -46,39 +60,37 @@ export const InfiniteScrollWithComponents = forwardRef(
     ref: React.ForwardedRef<unknown>,
   ) {
     const {
-      EmptyListIndicator,
-      EndReachedIndicator,
-      FirstPageLoadingIndicator,
       hasReachedBottom,
       hasReachedTop,
+      ListEmptyUI,
+      ListEndReachedUI,
+      ListFirstPageLoadingUI,
       ListItem,
-      LoadingNextPageIndicator,
+      ListLoadingNextPageUI,
       paginator,
       ...componentProps
     } = props;
 
-    const { isLoading, items } = useStateStore(paginator.state, (state) => ({
-      isLoading: state.isLoading,
-      items: state.items,
-    }));
-    const isLoadingFirstPage = items === undefined;
-    const isEmpty = items?.length === 0;
-    const topEndReached = hasReachedTop?.(paginator) ?? !paginator.hasPrev;
-    const bottomEndReached = hasReachedBottom?.(paginator) ?? !paginator.hasNext;
+    const { isLoading, items } = useStateStore(
+      paginator.state,
+      paginatorStateSelector<TItem>,
+    );
+    const topEndReached = hasReachedTop?.(paginator) ?? !paginator.hasMoreHead;
+    const bottomEndReached = hasReachedBottom?.(paginator) ?? !paginator.hasMoreTail;
 
-    if (isLoadingFirstPage) return <FirstPageLoadingIndicator />;
-    if (isEmpty) return <EmptyListIndicator />;
+    if (items === undefined) return <ListFirstPageLoadingUI />;
+    if (isLoadedEmpty(items)) return <ListEmptyUI />;
 
     return (
       <>
-        <EndReachedIndicator hasEnded={topEndReached} reached='top' />
+        <ListEndReachedUI hasEnded={topEndReached} reached='top' />
         <InfiniteScrollPaginator {...componentProps} ref={ref}>
           {items.map((item) => (
-            <ListItem item={item} key={item.id} />
+            <ListItem item={item} key={paginator.getItemId?.(item) ?? item.id} />
           ))}
-          <LoadingNextPageIndicator isLoading={isLoading} />
+          <ListLoadingNextPageUI isLoading={isLoading} position='bottom' />
         </InfiniteScrollPaginator>
-        <EndReachedIndicator hasEnded={bottomEndReached} reached='bottom' />
+        <ListEndReachedUI hasEnded={bottomEndReached} reached='bottom' />
       </>
     );
   },

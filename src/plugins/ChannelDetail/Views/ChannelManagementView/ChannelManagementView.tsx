@@ -11,7 +11,6 @@ import {
   useChatContext,
   useComponentContext,
   useComponentContextIcons,
-  useModalContext,
   useTranslationContext,
 } from '../../../../context';
 import { isDmChannel } from '../../../../utils';
@@ -26,7 +25,7 @@ import {
 } from '../../../../components/ChannelListItem';
 import { useChannelMembershipState } from '../../../../components/ChannelList';
 import { useIsChannelMuted } from '../../../../components/ChannelListItem/hooks/useIsChannelMuted';
-import { useChannelHasMembersOnline } from '../../../../components/ChannelHeader/hooks/useChannelHasMembersOnline';
+import { useChannelHasOtherMembersOnline } from '../../../../components/ChannelHeader/hooks/useChannelHasOtherMembersOnline';
 import { Prompt } from '../../../../components/Dialog';
 import {
   type ChannelManagementActionItem,
@@ -55,13 +54,18 @@ export type ChannelManagementInfoBodyProps = {
 export const ChannelManagementInfoBody = ({
   actions,
 }: ChannelManagementInfoBodyProps) => {
-  const { IconMute, IconPin } = useComponentContextIcons();
+  const { IconMute, IconPin, IconUsers } = useComponentContextIcons();
   const { client } = useChatContext();
+  const { t } = useTranslationContext();
   const { channel } = useChannelDetailContext();
   const { Avatar = DefaultChannelAvatar } = useComponentContext();
-  const { displayImage, displayTitle, groupChannelDisplayInfo } = useChannelPreviewInfo({
-    channel,
-  });
+  const {
+    avatarName,
+    displayImage,
+    displayTitle,
+    groupChannelDisplayInfo,
+    isGroupChannel,
+  } = useChannelPreviewInfo({ channel });
   const resolvedIsDmChannel = isDmChannel({
     channel,
     ownUserId: client.user?.id,
@@ -73,14 +77,11 @@ export const ChannelManagementInfoBody = ({
       (member) => member.user?.id && member.user.id !== client.user?.id,
     )?.user?.id;
   }, [channel, client.user?.id, resolvedIsDmChannel]);
-  const isOnline = useChannelHasMembersOnline({ channel });
+  const isOnline = useChannelHasOtherMembersOnline({ channel });
   const { muted: channelMuted } = useIsChannelMuted(channel);
   const userMuted = useIsUserMuted(otherMemberUserId);
   const membership = useChannelMembershipState(channel);
-  // MERGE-RECONCILE: useChannelHeaderOnlineStatus was reworked (PR #2909) to read the channel
-  // from context (useChannel) instead of an argument. Verify this view renders within a
-  // Channel/ChannelInstance subtree so the context channel matches `channel`.
-  const onlineStatusText = useChannelHeaderOnlineStatus();
+  const onlineStatusText = useChannelHeaderOnlineStatus({ channel });
   const pinned = membership.pinned_at != null;
 
   return (
@@ -88,14 +89,17 @@ export const ChannelManagementInfoBody = ({
       <div className='str-chat__channel-detail__channel-management-view__profile'>
         <Avatar
           displayMembers={groupChannelDisplayInfo.members}
+          FallbackIcon={isGroupChannel ? IconUsers : undefined}
           imageUrl={displayImage}
           isOnline={resolvedIsDmChannel ? isOnline : undefined}
           size='2xl'
-          userName={displayTitle}
+          userName={avatarName}
         />
         <div className='str-chat__channel-detail__channel-management-view__profile__details'>
           <div className='str-chat__channel-detail__channel-management-view__profile__details__title'>
-            {displayTitle && <span>{displayTitle}</span>}
+            <span>
+              {displayTitle || t('common.unnamedChannel.text', 'Unnamed channel')}
+            </span>
             {pinned && <IconPin />}
             {(resolvedIsDmChannel && userMuted) ||
             (!resolvedIsDmChannel && channelMuted) ? (
@@ -131,9 +135,9 @@ type ChannelUpdatePayload = {
 };
 
 /**
- * Assembles the argument for `channel.updatePartial` from the pending edits,
- * or returns `null` when there is nothing to persist. `image` is a tri-state:
- * a string sets a new avatar, `null` clears it, `undefined` leaves it untouched.
+ * Assembles the argument for `channel.updatePartial` from the pending edits, or `null` when there
+ * is nothing to persist. `image` is a tri-state: a string sets the avatar, `null` clears it and
+ * `undefined` leaves it untouched.
  */
 const buildChannelUpdatePayload = ({
   image,
@@ -144,8 +148,8 @@ const buildChannelUpdatePayload = ({
 }): ChannelUpdatePayload | null => {
   const payload: ChannelUpdatePayload = {};
 
-  // Custom channel fields (name/image) live under `channel.data.custom` in v10, so partial-update
-  // set/unset target them by dot-path — mirroring the `channel.data.custom.name` read path.
+  // Custom channel fields (name, image) live under `channel.data.custom`, so partial-update
+  // set/unset target them by dot-path, like the `channel.data.custom.name` read path.
   const set: { 'custom.image'?: string; 'custom.name'?: string } = {};
   if (name !== undefined) set['custom.name'] = name;
   if (typeof image === 'string') set['custom.image'] = image;
@@ -157,9 +161,8 @@ const buildChannelUpdatePayload = ({
 };
 
 /**
- * Owns the channel-edit form: field state, the local image preview lifecycle,
- * the derived "can save" flags, and the save orchestration (upload → persist →
- * notify). The component is left to render the values this returns.
+ * Owns the channel-edit form: field state, the local image preview, the derived "can save" flags
+ * and saving (upload, persist, notify).
  */
 const useChannelManagementEditForm = ({
   uploadImage,
@@ -167,20 +170,18 @@ const useChannelManagementEditForm = ({
   const { t } = useTranslationContext();
   const { client } = useChatContext();
   const { channel } = useChannelDetailContext();
-  const { displayImage, displayTitle, groupChannelDisplayInfo } = useChannelPreviewInfo({
-    channel,
-  });
+  const { avatarName, displayImage, groupChannelDisplayInfo, isGroupChannel } =
+    useChannelPreviewInfo({ channel });
   const { addNotification } = useNotificationApi();
 
   const resolvedIsDmChannel = isDmChannel({ channel, ownUserId: client.user?.id });
-  const hasMembersOnline = useChannelHasMembersOnline({ channel });
-  const isOnline = resolvedIsDmChannel ? hasMembersOnline : undefined;
+  const hasOtherMembersOnline = useChannelHasOtherMembersOnline({ channel });
+  const isOnline = resolvedIsDmChannel ? hasOtherMembersOnline : undefined;
   const nameLabel = resolvedIsDmChannel
     ? t('channelDetail.channelManagementView.contactName.label', 'Contact name')
     : t('channelDetail.channelManagementView.groupName.label', 'Group name');
 
-  // Dirty-tracking baseline; advanced to the saved value on success so the form
-  // is no longer considered dirty (and the Save button hides) after a write.
+  // Dirty-tracking baseline, advanced to the saved value so the form is clean after a save.
   const [baselineName, setBaselineName] = useState(channel.data?.custom?.name ?? '');
   const [name, setName] = useState(baselineName);
   // null = keep current avatar, File = replace it, 'removed' = clear it
@@ -307,8 +308,8 @@ const useChannelManagementEditForm = ({
   );
 
   return {
+    avatarName,
     canSubmit,
-    displayTitle,
     fileInputRef,
     groupChannelDisplayInfo,
     handleDeleteImage,
@@ -316,6 +317,7 @@ const useChannelManagementEditForm = ({
     handleOpenFilePicker,
     handleSubmit,
     hasAvatarImage: !!previewImageUrl,
+    isGroupChannel,
     isOnline,
     name,
     nameLabel,
@@ -327,11 +329,11 @@ const useChannelManagementEditForm = ({
 };
 
 export const ChannelManagementEditBody = (props: ChannelManagementEditBodyProps) => {
-  const { IconCheckmark } = useComponentContextIcons();
+  const { IconCheckmark, IconUsers } = useComponentContextIcons();
   const { Avatar = DefaultChannelAvatar } = useComponentContext();
   const {
+    avatarName,
     canSubmit,
-    displayTitle,
     fileInputRef,
     groupChannelDisplayInfo,
     handleDeleteImage,
@@ -339,6 +341,7 @@ export const ChannelManagementEditBody = (props: ChannelManagementEditBodyProps)
     handleOpenFilePicker,
     handleSubmit,
     hasAvatarImage,
+    isGroupChannel,
     isOnline,
     name,
     nameLabel,
@@ -357,10 +360,11 @@ export const ChannelManagementEditBody = (props: ChannelManagementEditBodyProps)
         <div className='str-chat__channel-detail__channel-management-view__avatar-row'>
           <Avatar
             displayMembers={groupChannelDisplayInfo.members}
+            FallbackIcon={isGroupChannel ? IconUsers : undefined}
             imageUrl={previewImageUrl}
             isOnline={isOnline}
             size='2xl'
-            userName={trimmedName || displayTitle}
+            userName={trimmedName || avatarName}
           />
           <div className='str-chat__channel-detail__channel-management-view__avatar-row__actions'>
             <Button
@@ -434,8 +438,7 @@ export const ChannelManagementView = ({
 }: ChannelManagementViewProps) => {
   const { t } = useTranslationContext();
   const { client } = useChatContext();
-  const { channel } = useChannelDetailContext();
-  const { close } = useModalContext();
+  const { channel, close } = useChannelDetailContext();
   const resolvedIsDmChannel = isDmChannel({
     channel,
     ownUserId: client.user?.id,
@@ -443,8 +446,7 @@ export const ChannelManagementView = ({
   const actions = useBaseChannelManagementActionSetFilter(channelManagementActionSet);
   const [isEditing, setIsEditing] = useState(false);
   const canEditChannel = channel.data?.own_capabilities?.includes('update-channel');
-  // Edit mode requires the capability: revoking it (or swapping channels) must
-  // drop back to view mode so the form cannot keep editing/submitting.
+  // Edit mode requires the capability, so revoking it drops back to view mode.
   const isEditMode = isEditing && canEditChannel;
 
   useEffect(() => {

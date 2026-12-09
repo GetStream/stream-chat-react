@@ -42,6 +42,14 @@
       padding: 0;
       margin: 0;
     }
+
+    // The next-page indicator above or below the messages, centered as in the virtualized list.
+    .str-chat__list__loading {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      padding-block: var(--str-chat__space-8);
+    }
   }
 }
 
@@ -54,20 +62,6 @@
       list-style: none;
       padding: 0;
       margin: 0;
-    }
-  }
-}
-
-/* Scoped to the channel's main list (`.str-chat__channel`), not thread lists (which render
-   under `.str-chat__thread-container`). */
-.str-chat__channel {
-  .str-chat__ul {
-    .str-chat__li:first-of-type {
-      padding-top: 4.5rem;
-    }
-
-    .str-chat__date-separator + .str-chat__li:first-of-type {
-      padding-top: inherit;
     }
   }
 }

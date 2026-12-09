@@ -36,7 +36,7 @@ describe('ChannelPreview utils', () => {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useMockedApis(chatClient, [getOrCreateChannelApi(c)]);
 
-    const channel = chatClient.channelManager.ensure({ type: 'messaging' });
+    const channel = chatClient.channel('messaging');
 
     await channel.watch();
 
@@ -160,6 +160,16 @@ describe('ChannelPreview utils', () => {
       expect(getLatestMessagePreviewText(channel, t)).toBe('bold and em and link');
     });
 
+    it('announces separate paragraphs and list items as separate words', async () => {
+      const t = mockT as TranslationContextValue['t'];
+      const channel = await getQueriedChannelInstance(
+        generateChannel({
+          messages: [generateMessage({ text: 'first\n\n- one\n- two' })],
+        }),
+      );
+      expect(getLatestMessagePreviewText(channel, t)).toBe('first one two');
+    });
+
     it('returns AI-generated text verbatim (not stripped), matching the display path', async () => {
       const t = mockT as TranslationContextValue['t'];
       const channel = await getQueriedChannelInstance(
@@ -181,6 +191,89 @@ describe('ChannelPreview utils', () => {
         }),
       );
       expect(getLatestMessagePreviewText(channel, tAria)).toBe('Poll: Lunch spot?');
+    });
+
+    it('announces a poll by its question in the user language', async () => {
+      const channel = await getQueriedChannelInstance(
+        generateChannel({
+          messages: [
+            generateMessage({
+              poll: { name: 'Lunch spot?', name_i18n: { es_text: '¿Dónde comer?' } },
+              text: '',
+            }),
+          ],
+        }),
+      );
+      expect(getLatestMessagePreviewText(channel, tAria, 'es')).toBe(
+        'Poll: ¿Dónde comer?',
+      );
+      expect(getLatestMessagePreviewText(channel, tAria, 'de')).toBe('Poll: Lunch spot?');
+    });
+
+    it('announces a vote by the option text in the user language', async () => {
+      const voter = generateUser({ id: 'voter', name: 'Ana' });
+      const vote = {
+        created_at: convertDateToTimestamp(),
+        id: 'vote-1',
+        option_id: 'apples',
+        poll_id: 'poll-voted',
+        updated_at: convertDateToTimestamp(),
+        user: voter,
+        user_id: voter.id,
+      };
+      const channel = await getQueriedChannelInstance(
+        generateChannel({
+          messages: [
+            generateMessage({
+              poll: {
+                id: 'poll-voted',
+                latest_votes_by_option: { apples: [vote] },
+                name: 'Fruit?',
+                options: [
+                  { id: 'apples', text: 'Apples', text_i18n: { es_text: 'Manzanas' } },
+                ],
+                vote_count: 1,
+              },
+              text: '',
+            }),
+          ],
+        }),
+      );
+      const preview = getLatestMessagePreview(channel, tAria, 'es');
+      expect(preview).toBe('📊 Ana voted: Manzanas');
+    });
+
+    it('announces a vote by the original option text when the user language has no translation', async () => {
+      const voter = generateUser({ id: 'voter', name: 'Ana' });
+      const vote = {
+        created_at: convertDateToTimestamp(),
+        id: 'vote-1',
+        option_id: 'apples',
+        poll_id: 'poll-voted-untranslated',
+        updated_at: convertDateToTimestamp(),
+        user: voter,
+        user_id: voter.id,
+      };
+      const channel = await getQueriedChannelInstance(
+        generateChannel({
+          messages: [
+            generateMessage({
+              poll: {
+                id: 'poll-voted-untranslated',
+                latest_votes_by_option: { apples: [vote] },
+                name: 'Fruit?',
+                options: [
+                  { id: 'apples', text: 'Apples', text_i18n: { es_text: 'Manzanas' } },
+                ],
+                vote_count: 1,
+              },
+              text: '',
+            }),
+          ],
+        }),
+      );
+      const preview = getLatestMessagePreview(channel, tAria, 'de');
+      expect(preview).toBe('📊 Ana voted: Apples');
     });
 
     it('announces an attachment-only message with a localized type label', async () => {
@@ -427,7 +520,8 @@ describe('ChannelPreview utils', () => {
       });
 
       expect(label).toContain('Last message from Alice: look at these');
-      // mock t does not pluralize, so it yields the base "{{ count }} attachment" → "2 attachment"
+      // The mock `t` does not pluralize, so it yields the base "{{ count }} attachment", i.e.
+      // "2 attachment".
       expect(label).toContain('2 attachment');
     });
 
@@ -526,7 +620,7 @@ describe('ChannelPreview utils', () => {
         tDateTimeParser,
       });
 
-      // The message text AND the link are both announced (link as its own segment after it).
+      // The message text and the link are both announced (link as its own segment after it).
       expect(label).toContain('Last message from Alice: https://example.com');
       expect(label).toContain('Shared a link with title: Example Domain');
     });
@@ -561,7 +655,7 @@ describe('ChannelPreview utils', () => {
         generateChannel({ messages: [generateMessage({ text: 'x', user: bob })] }),
       );
       const latestMessage =
-        channel.messagePaginator.aggregateState.getLatestValue().lastMessage;
+        channel.messagePaginator.aggregateState.getLatestValue().latestMessage;
 
       const label = composeChannelListItemAccessibleLabel(
         {

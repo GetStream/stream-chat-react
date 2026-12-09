@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import type { Channel, StreamChat } from 'stream-chat';
+import { type Channel, type StreamChat, Thread } from 'stream-chat';
 
 import { ChatView } from '../ChatView';
 import { DisposedChannelRelease } from '../DisposedChannelRelease';
@@ -10,7 +10,7 @@ import { ChatProvider } from '../../../context/ChatContext';
 import type { ChatContextValue } from '../../../context/ChatContext';
 import { TranslationProvider } from '../../../context/TranslationContext';
 import type { TranslationContextValue } from '../../../context/TranslationContext';
-import { getTestClientWithUser } from '../../../mock-builders';
+import { generateMessage, getTestClientWithUser } from '../../../mock-builders';
 import { mockT } from '../../../mock-builders/translator';
 
 vi.mock('../../../components/Channel/Channel', () => ({
@@ -24,7 +24,7 @@ describe('DisposedChannelRelease', () => {
 
   beforeEach(async () => {
     client = await getTestClientWithUser({ id: 'ann' });
-    channel = client.channelManager.ensure({ id: 'general', type: 'messaging' });
+    channel = client.channel('messaging', 'general');
     layoutController = new LayoutController({
       initialState: { availableSlots: ['slot1'] },
     });
@@ -90,7 +90,7 @@ describe('DisposedChannelRelease', () => {
   });
 
   it('leaves a slot that shows another channel', () => {
-    const other = client.channelManager.ensure({ id: 'other', type: 'messaging' });
+    const other = client.channel('messaging', 'other');
     renderInChatView();
 
     act(() => {
@@ -105,5 +105,71 @@ describe('DisposedChannelRelease', () => {
     });
 
     expect(boundSource()).toBe(other);
+  });
+
+  describe('a slot holding a thread', () => {
+    let thread: Thread;
+
+    beforeEach(() => {
+      thread = new Thread({ channel, client, parentMessage: generateMessage() });
+      layoutController.bind(
+        'slot1',
+        createChatViewSlotBinding({ key: thread.id, kind: 'thread', source: thread }),
+      );
+    });
+
+    it('leaves the thread while its channel is live', () => {
+      renderInChatView();
+
+      expect(boundSource()).toBe(thread);
+    });
+
+    it('empties the slot when the current user is removed from the thread channel', () => {
+      renderInChatView();
+
+      act(() => {
+        client.dispatchEvent({
+          cid: channel.cid,
+          type: 'notification.removed_from_channel',
+        } as never);
+      });
+
+      expect(boundSource()).toBeUndefined();
+    });
+
+    it('empties the slot when the thread channel is deleted', () => {
+      renderInChatView();
+
+      act(() => {
+        client.dispatchEvent({
+          cid: channel.cid,
+          type: 'channel.deleted',
+        } as never);
+      });
+
+      expect(boundSource()).toBeUndefined();
+    });
+
+    it('leaves a thread whose channel is not the one disposed of', () => {
+      const other = new Thread({
+        channel: client.channel('messaging', 'other'),
+        client,
+        parentMessage: generateMessage(),
+      });
+      layoutController.bind(
+        'slot1',
+        createChatViewSlotBinding({ key: other.id, kind: 'thread', source: other }),
+      );
+      renderInChatView();
+
+      act(() => {
+        client.dispatchEvent({
+          cid: channel.cid,
+          type: 'notification.removed_from_channel',
+        } as never);
+      });
+
+      expect(boundSource()).toBe(other);
+    });
   });
 });

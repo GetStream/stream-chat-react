@@ -33,8 +33,8 @@ export const useChat = ({ client }: UseChatParams) => {
 
     const userAgent = client.getUserAgent();
     if (!userAgent.includes('stream-chat-react')) {
-      // result looks like: 'stream-chat-react-2.3.2-stream-chat-javascript-client-browser-2.2.2'
-      // the upper-case text between double underscores is replaced with the actual semantic version of the library
+      // e.g. 'stream-chat-react-2.3.2-stream-chat-javascript-client-browser-2.2.2'. The build
+      // replaces `process.env.STREAM_CHAT_REACT_VERSION` with the package version.
       client.setUserAgent(`stream-chat-react-${version}-${userAgent}`);
     }
 
@@ -43,6 +43,8 @@ export const useChat = ({ client }: UseChatParams) => {
     client.polls.registerSubscriptions();
     client.reminders.registerSubscriptions();
     client.reminders.initTimers();
+    const releaseScheduledMessagePaginators =
+      client.scheduledMessagePaginators.registerSubscriptions();
 
     return () => {
       releaseChannelManager();
@@ -50,6 +52,7 @@ export const useChat = ({ client }: UseChatParams) => {
       client.polls.unregisterSubscriptions();
       client.reminders.unregisterSubscriptions();
       client.reminders.clearTimers();
+      releaseScheduledMessagePaginators();
     };
   }, [client]);
 

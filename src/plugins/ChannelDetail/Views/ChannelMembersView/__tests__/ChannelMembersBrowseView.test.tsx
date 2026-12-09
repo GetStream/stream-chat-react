@@ -9,9 +9,13 @@ import {
   useTranslationContext,
 } from '../../../../../context';
 import * as DEFAULT_ICONS from '../../../../../components/Icons/icons';
-import { useStateStore } from '../../../../../store';
 import { ChannelMembersBrowseView } from '../ChannelMembersBrowseView';
-import { createChannel, emitChannelEvent, renderWithChannel } from './testUtils';
+import {
+  createChannel,
+  mockUseStateStoreForChannel,
+  renderWithChannel,
+  updateChannelMembersState,
+} from './testUtils';
 import { mockT } from '../../../../../mock-builders/translator';
 import { convertDateToTimestamp } from '../../../../../mock-builders';
 
@@ -52,9 +56,8 @@ vi.mock('stream-chat', async (importOriginal) => {
 vi.mock('../../../../../context');
 vi.mock('../../../../../store');
 
-// Render react-virtuoso synchronously: jsdom has no layout, so the real
-// component would window down to zero items. The stub renders every item plus
-// the empty/footer slots so behavior assertions still hold.
+// Renders react-virtuoso synchronously: jsdom has no layout, so the real component would window
+// down to zero items. The stub renders every item plus the empty/footer slots.
 vi.mock('react-virtuoso', () => ({
   Virtuoso: ({
     components = {},
@@ -113,9 +116,9 @@ const members: ChannelMemberResponse[] = [
 ];
 
 describe('ChannelMembersBrowseView', () => {
-  beforeEach(() => {
-    // The context module is auto-mocked, so the icon hook would return undefined; hand back
-    // the real icons rather than stubs, so assertions still describe what users see.
+  beforeEach(async () => {
+    // The context module is auto-mocked, so the icon hook would return undefined; hand back the
+    // real icons so assertions still describe what users see.
     vi.mocked(useComponentContextIcons).mockReturnValue(DEFAULT_ICONS);
     vi.clearAllMocks();
     mocks.virtuosoRenderCount = 0;
@@ -132,7 +135,7 @@ describe('ChannelMembersBrowseView', () => {
       {} as ReturnType<typeof useComponentContext>,
     );
 
-    vi.mocked(useStateStore).mockReturnValue({
+    await mockUseStateStoreForChannel({
       isLoading: false,
       members,
     });
@@ -185,26 +188,22 @@ describe('ChannelMembersBrowseView', () => {
 
     renderWithChannel(<ChannelMembersBrowseView />, channel);
 
-    // No members yet: the search input is suppressed and nothing is queried.
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(mocks.searchSourceSearch).not.toHaveBeenCalled();
 
-    // A member joins; the count is tracked reactively, so the list activates
-    // without a remount.
-    channel.data!.member_count = 1;
-    channel.state.members['user-1'] = {
-      user: { id: 'user-1', name: 'Alice' },
-      user_id: 'user-1',
-    };
-    emitChannelEvent(channel, 'member.added');
+    // A member joins; the count is reactive, so the list activates without a remount.
+    updateChannelMembersState(channel, {
+      memberCount: 1,
+      members: { 'user-1': { user: { id: 'user-1', name: 'Alice' }, user_id: 'user-1' } },
+    });
 
     expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
     expect(mocks.searchSourceActivate).toHaveBeenCalled();
     expect(mocks.searchSourceSearch).toHaveBeenCalledWith('');
   });
 
-  it('falls back to channel state members when the search source has no items', () => {
-    vi.mocked(useStateStore).mockReturnValue({
+  it('falls back to channel state members when the search source has no items', async () => {
+    await mockUseStateStoreForChannel({
       isLoading: false,
       members: null,
     });

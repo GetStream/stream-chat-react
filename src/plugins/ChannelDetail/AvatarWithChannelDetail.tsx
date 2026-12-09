@@ -1,8 +1,9 @@
 import clsx from 'clsx';
 import React, { useCallback, useState } from 'react';
-import type { ChannelStateData } from 'stream-chat';
+import type { Channel, ChannelStateData } from 'stream-chat';
 
-import { useChannel, useComponentContext, useTranslationContext } from '../../context';
+import { useComponentContext, useTranslationContext } from '../../context';
+import { useResolvedChannel } from '../../context/useContextChannel';
 import {
   type ChannelAvatarProps,
   ChannelAvatar as DefaultChannelAvatar,
@@ -16,6 +17,8 @@ import { useStateStore } from '../../store';
 
 export type AvatarWithChannelDetailProps = ChannelAvatarProps & {
   Avatar?: React.ComponentType<ChannelAvatarProps>;
+  /** The channel whose details it opens. Defaults to the channel in context. */
+  channel?: Channel;
   ChannelDetail?: React.ComponentType<ChannelDetailProps>;
 };
 
@@ -24,9 +27,8 @@ const avatarWithChannelDetailDialogRootProps = {
 };
 
 /**
- * Whether the channel exists on the server: a query's response was applied to it, or it was restored
- * from the offline database. The details are loaded from the server, so a channel created only
- * locally (sent to the server with its first message) has none to show yet.
+ * Whether the channel exists on the server: a query response was applied to it, or it was restored
+ * from the offline database. A channel created only locally has no details to show yet.
  */
 const existsOnServerSelector = ({ initialized, offlineMode }: ChannelStateData) => ({
   existsOnServer: initialized || offlineMode,
@@ -34,12 +36,13 @@ const existsOnServerSelector = ({ initialized, offlineMode }: ChannelStateData) 
 
 export const AvatarWithChannelDetail = ({
   Avatar,
+  channel: channelOverride,
   ChannelDetail = DefaultChannelDetail,
   className,
   ...avatarProps
 }: AvatarWithChannelDetailProps) => {
   const { t } = useTranslationContext();
-  const channel = useChannel();
+  const channel = useResolvedChannel(channelOverride);
   const { Avatar: ContextAvatar, Modal = GlobalModal } = useComponentContext();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { existsOnServer } = useStateStore(channel.state, existsOnServerSelector);

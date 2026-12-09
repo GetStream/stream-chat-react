@@ -23,7 +23,8 @@ describe('AttachmentPreview.Item', () => {
 
   it('applies no state modifier for an unknown state', () => {
     const { container } = render(<Item file={textFile()} state='finished' />);
-    expect(container.querySelector(`.${itemClass}`)?.className).toBe(itemClass);
+    const classes = [...(container.querySelector(`.${itemClass}`)?.classList ?? [])];
+    expect(classes.filter((name) => name.startsWith(`${itemClass}--`))).toEqual([]);
   });
 
   it('calls onDelete from the delete button', () => {
@@ -102,8 +103,37 @@ describe('AIMessageComposer.AttachmentPreview', () => {
     expect(screen.getByText('b.txt')).toBeInTheDocument();
   });
 
-  it('renders nothing without children', () => {
+  it('renders nothing without children while nothing is picked', () => {
     const { container } = render(<AIMessageComposer.AttachmentPreview />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the picked attachments, each removable, without children', () => {
+    const createObjectURL = vi.fn(() => 'blob:preview');
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const { container, unmount } = render(
+      <AIMessageComposer>
+        <AIMessageComposer.FileInput name='attachments' />
+        <AIMessageComposer.AttachmentPreview className='custom' />
+      </AIMessageComposer>,
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const image = new File([new Uint8Array(4)], 'photo.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [textFile('a.txt'), image] } });
+
+    const preview = container.querySelector('.str-chat__ai-attachment-preview');
+    expect(preview).toHaveClass('str-chat__ai-attachment-preview', 'custom');
+    expect(screen.getByText('a.txt')).toBeInTheDocument();
+    expect(screen.getByAltText('photo.png')).toHaveAttribute('src', 'blob:preview');
+    expect(createObjectURL).toHaveBeenCalledWith(image);
+
+    fireEvent.click(screen.getAllByLabelText('Delete attachment')[0] as HTMLElement);
+    expect(screen.queryByText('a.txt')).toBeNull();
+    // The photo that stays keeps its URL rather than getting a new one.
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });
 });

@@ -20,6 +20,10 @@ export type AudioPlayerDescriptor = {
   /** Audio duration in seconds. */
   durationSeconds?: number;
   fileSize?: number | string;
+  /**
+   * MIME type checked with `canPlayType` when the player is created. When unsupported,
+   * `canPlayRecord` is false and `play` registers a `'not-playable'` error.
+   */
   mimeType?: string;
   title?: string;
   waveformData?: number[];
@@ -33,17 +37,17 @@ export type AudioPlayerPlayAudioParams = {
 export type AudioPlayerState = {
   /** Signals whether the browser can play the record. */
   canPlayRecord: boolean;
-  /** Current playback speed. Initiated with the first item of the playbackRates array. */
+  /** Current playback speed. Starts as the first item of `playbackRates`. */
   currentPlaybackRate: number;
   /** Audio duration in seconds, from descriptor or loaded metadata. */
   durationSeconds?: number;
-  /** The audio element ref */
+  /** Audio element held by the player, `null` while it holds none. */
   elementRef: HTMLAudioElement | null;
   /** Signals whether the playback is in progress. */
   isPlaying: boolean;
   /** Keeps the latest playback error reference. */
   playbackError: Error | null;
-  /** An array of fractional numeric values of playback speed to override the defaults (1.0, 1.5, 2.0) */
+  /** Available playback speeds. Defaults to 1.0, 1.5 and 2.0. */
   playbackRates: number[];
   /** Playback progress expressed in percent. */
   progressPercent: number;
@@ -52,7 +56,7 @@ export type AudioPlayerState = {
 };
 
 export type AudioPlayerOptions = AudioPlayerDescriptor & {
-  /** An array of fractional numeric values of playback speed to override the defaults (1.0, 1.5, 2.0) */
+  /** Playback speeds that replace the defaults (1.0, 1.5, 2.0). */
   playbackRates?: number[];
   plugins?: AudioPlayerPlugin[];
   pool: AudioPlayerPool;
@@ -73,6 +77,9 @@ export const defaultRegisterAudioPlayerError = ({
 export const elementIsPlaying = (audioElement: HTMLAudioElement | null) =>
   audioElement && !(audioElement.paused || audioElement.ended);
 
+/** Whether `element.play()` rejected because something interrupted the start (`AbortError`). */
+const isPlayInterrupted = (error: unknown) => (error as Error)?.name === 'AbortError';
+
 export type SeekFn = (params: {
   clientX: number;
   currentTarget: HTMLDivElement;
@@ -80,7 +87,6 @@ export type SeekFn = (params: {
 
 export class AudioPlayer {
   state: StateStore<AudioPlayerState>;
-  /** The audio MIME type that is checked before the audio is played. If the type is not supported the controller registers error in playbackError. */
   private _data: AudioPlayerDescriptor;
   private _plugins = new Map<string, AudioPlayerPlugin>();
   private playTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
@@ -122,7 +128,7 @@ export class AudioPlayer {
       ? customPlaybackRates
       : DEFAULT_PLAYBACK_RATES;
 
-    // do not create element here; only evaluate canPlayRecord cheaply
+    // The shared element is acquired lazily; a temporary `Audio` probes the MIME type instead.
     const canPlayRecord = mimeType ? !!new Audio().canPlayType(mimeType) : true;
 
     this.state = new StateStore<AudioPlayerState>({
@@ -348,7 +354,7 @@ export class AudioPlayer {
         // ignore
       }
     };
-    // No information is available about the media resource.
+    // readyState below 1 (HAVE_NOTHING): nothing is known about the media resource yet.
     if (elementRef.readyState < 1) {
       this.clearPendingLoadedMeta();
       this._restoringPosition = true;
@@ -372,11 +378,38 @@ export class AudioPlayer {
     }
   };
 
+  /** Whether a `play()` call is waiting for the element to start. */
+  private get isStartingPlayback() {
+    return this.playTimeout !== undefined;
+  }
+
+  /**
+   * Loads `src` into the element this player holds, at the position reached so far, and resumes
+   * playback if it was playing or starting: the same audio continues from its new address.
+   */
+  private switchElementSource = (elementRef: HTMLAudioElement, src: string) => {
+    const resumes = !!elementIsPlaying(elementRef) || this.isStartingPlayback;
+    if (elementRef.currentTime > 0) this.setSecondsElapsed(elementRef.currentTime);
+    // A source the element could not load (an expired or revoked URL) does not make the new one
+    // unplayable: playability comes from the MIME type again.
+    this.state.partialNext({
+      canPlayRecord: this.mimeType ? this.canPlayMimeType(this.mimeType) : true,
+    });
+    elementRef.src = src;
+    this.restoreSavedPosition(elementRef);
+    if (resumes) void this.play();
+  };
+
   setDescriptor(descriptor: AudioPlayerDescriptor) {
     const previousSrc = this.src;
     this._data = { ...this._data, ...descriptor };
     if (descriptor.src !== previousSrc && this.elementRef) {
-      this.elementRef.src = descriptor.src;
+      this.switchElementSource(this.elementRef, descriptor.src);
+      // The same audio keeps the duration known so far; the element's `loadedmetadata` refreshes it.
+      if (descriptor.durationSeconds != null) {
+        this.setDurationSeconds(descriptor.durationSeconds);
+      }
+      return;
     }
     if (descriptor.src && descriptor.src !== previousSrc) {
       this.clearMetadataProbe();
@@ -442,7 +475,6 @@ export class AudioPlayer {
     this._restoringPosition = false;
     this._elementIsReadyPromise = undefined;
     this.state.partialNext({ elementRef });
-    // When a new element is attached, make sure listeners are wired to it
     if (elementRef) {
       this.registerSubscriptions();
     }
@@ -491,12 +523,13 @@ export class AudioPlayer {
       return;
     }
 
-    // Restore last known position for this player before attempting to play
     this.restoreSavedPosition(elementRef);
 
     elementRef.playbackRate = currentPlaybackRate ?? this.currentPlaybackRate;
 
     this.setPlaybackStartSafetyTimeout();
+    const startTimeout = this.playTimeout;
+    const startSrc = this.src;
 
     try {
       await elementRef.play();
@@ -507,10 +540,15 @@ export class AudioPlayer {
       });
       this._pool.setActiveAudioPlayer(this);
     } catch (e) {
-      this.registerError({ error: e as Error });
-      this.state.partialNext({ isPlaying: false });
+      // A start interrupted by a new source is not a failure: the switch resumes playback itself.
+      const replacedBySourceSwitch = isPlayInterrupted(e) && this.src !== startSrc;
+      if (!replacedBySourceSwitch) {
+        this.registerError({ error: e as Error });
+        this.state.partialNext({ isPlaying: false });
+      }
     } finally {
-      this.clearPlaybackStartSafetyTimeout();
+      // A later `play()` may have armed its own safety timeout, which stays.
+      if (this.playTimeout === startTimeout) this.clearPlaybackStartSafetyTimeout();
     }
   };
 
@@ -579,8 +617,8 @@ export class AudioPlayer {
   };
 
   /**
-   * Removes the audio element reference, event listeners and audio player from the player pool.
-   * Helpful when only a single AudioPlayer instance is to be removed from the AudioPlayerPool.
+   * Disposes the player: releases its element and listeners, runs plugins' `onRemove`, and
+   * deregisters it from the pool.
    */
   requestRemoval = () => {
     this._disposed = true;
@@ -609,8 +647,8 @@ export class AudioPlayer {
   };
 
   /**
-   * Releases only the underlying element back to the pool without disposing the player instance.
-   * Used by the pool to hand off the shared element in single-playback mode.
+   * Releases the element and its listeners without disposing the player. Used by
+   * `AudioPlaybackArbiter` to hand the shared element to another player.
    */
   releaseElementForHandoff = () => {
     if (!this.elementRef) return;
@@ -633,12 +671,9 @@ export class AudioPlayer {
     };
 
     const handleError = (e: HTMLMediaElementEventMap['error']) => {
-      // if fired probably is one of these (e.srcElement.error.code)
-      // 1 = MEDIA_ERR_ABORTED         (fetch aborted by user/JS)
-      // 2 = MEDIA_ERR_NETWORK         (network failed while fetching)
-      // 3 = MEDIA_ERR_DECODE          (data fetched but couldn’t decode)
-      // 4 = MEDIA_ERR_SRC_NOT_SUPPORTED (no resource supported / bad type)
-      // reported during the mount so only logging to the console
+      // `audio.error.code` is 1 MEDIA_ERR_ABORTED, 2 MEDIA_ERR_NETWORK, 3 MEDIA_ERR_DECODE or
+      // 4 MEDIA_ERR_SRC_NOT_SUPPORTED. The error is only logged; code 4 also marks the record
+      // as not playable.
       const audio = e.currentTarget as HTMLAudioElement | null;
       const state: Partial<AudioPlayerState> = { isPlaying: false };
 

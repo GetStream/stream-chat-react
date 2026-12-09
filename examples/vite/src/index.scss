@@ -10,13 +10,18 @@
 @import url('./CustomMessageActions/CustomMessageActions.scss')
 layer(stream-app-overrides);
 @import url('./InlineEditMessage/InlineEditMessage.scss') layer(stream-app-overrides);
+@import url('./ComposerPreviews/PollPreview.scss') layer(stream-app-overrides);
+@import url('./ScheduledMessages/ScheduledMessagePickers.scss')
+layer(stream-app-overrides);
 @import url('./SystemNotification/SystemNotification.scss') layer(stream-app-overrides);
 @import url('./AccessibilityNavigation/ReturnToSkipNavigation.scss')
 layer(stream-app-overrides);
 @import url('./SingleChannel/SingleChannel.scss') layer(stream-app-overrides);
 @import url('./AppSettings/ActionsMenu/DraggableDialog.scss') layer(stream-app-overrides);
 @import url('./Debug/ComposerInspector.scss') layer(stream-app-overrides);
+@import url('./Debug/PaginationScenarios.scss') layer(stream-app-overrides);
 @import url('./UserProfile/UserProfile.scss') layer(stream-app-overrides);
+@import url('./UserSwitcher/UserSwitcher.scss') layer(stream-app-overrides);
 @import url('./NewConversation/NewConversation.scss') layer(stream-app-overrides);
 @import url('stream-chat-react/dist/css/emoji-picker.css') layer(stream-new-plugins);
 @import url('stream-chat-react/dist/css/channel-detail.css') layer(stream-new-plugins);
@@ -117,32 +122,25 @@ body {
     z-index: 2;
   }
 
-  /* The channels view's content row (`.app-chat-view__channel-content`) is the layout's main
-     flex child; its own columns — the primary channel (`.app-chat-view__channel-main`) and the
-     secondary panel (`.app-chat-secondary-panel`) — are sized by the rules further down. Each
-     column element is now a <Channel> (or the thread dropzone) carrying that column class, so
-     the channel and thread are siblings rather than one nested inside the other. */
-  .app-chat-view__threads-main {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
-  }
+  /* Both views are a `WorkspaceLayout`: the sidebar, then the SDK's row of slots
+     (`.str-chat__chat-view__workspace-layout-slots`). Each column is a slot `<section>` carrying
+     the column's class: the main one (`.app-chat-view__channel-main`, `.app-chat-view__thread-main`)
+     and the secondary one (`.app-chat-secondary-panel`), with the resize handle between them. What
+     a slot shows is the column's direct child; a layer over it renders in a
+     `.str-chat__chat-view__slot-layer`, `display: contents` while it is the top layer (`--top`). The SDK hides a slot that shows nothing, so columns
+     here set no `display` unless they must stay while empty. */
 
-  /* Each column (main channel / 2nd channel) wraps a <Channel>; let its root fill the column
-     so the channel’s own message panel stretches edge to edge. */
+  /* A column's <Channel> fills it, so the channel's own message panel stretches edge to edge. */
   .app-chat-view__channel-main > .str-chat__channel,
-  .app-chat-secondary-panel > .str-chat__channel {
+  .app-chat-secondary-panel > .str-chat__channel,
+  .app-chat-secondary-panel > .str-chat__chat-view__slot-layer > .str-chat__channel {
     flex: 1 1 auto;
     min-width: 0;
   }
 
-  .app-chat-view__channel-content,
   .app-chat-view__channel-main {
-    display: flex;
     flex: 1 1 auto;
     min-width: 0;
-    height: 100%;
   }
 
   .app-chat-view__channel-body {
@@ -153,18 +151,25 @@ body {
     min-height: 0;
   }
 
-  /* Threads view mirrors the channels view: the primary thread (and the empty-state
-     placeholder) fill the main column; an optional 2nd thread sits in the resizable secondary
-     column beside it, behind a resize handle. Only the primary/placeholder grow — the handle
-     and secondary panel keep their own widths. */
-  .app-chat-view__threads-main > .str-chat__dropzone-root--thread,
-  .app-chat-view__threads-main > .str-chat__thread-container {
+  /* Threads view mirrors the channels view: the primary thread fills the main column; an
+     optional 2nd thread sits in the resizable secondary column beside it, behind a resize
+     handle. Only the primary grows — the handle and secondary panel keep their own widths. */
+  .app-chat-view__thread-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .app-chat-view__thread-main > .str-chat__thread-container,
+  .app-chat-view__thread-main
+    > .str-chat__chat-view__slot-layer
+    > .str-chat__thread-container {
     flex: 1 1 auto;
     min-width: 0;
     height: 100%;
   }
 
-  .app-chat-view__threads-main
+  .app-chat-view__threads-layout
+    > .str-chat__chat-view__workspace-layout-slots
     > .app-chat-resize-handle--secondary
     + .app-chat-secondary-panel.app-chat-secondary-panel--open {
     flex: 0 0 max(var(--app-secondary-panel-width), 360px);
@@ -176,12 +181,12 @@ body {
   @media (max-width: 767px) {
     /* The resize handle is hidden globally on mobile; when a 2nd thread is open show it
        full-width and collapse the primary (one panel at a time, like the channels view). */
-    .app-chat-view__threads-main--secondary-open > .str-chat__dropzone-root--thread,
-    .app-chat-view__threads-main--secondary-open > .str-chat__thread-container {
+    .app-chat-view__threads-layout--secondary-open .app-chat-view__thread-main {
       display: none;
     }
 
-    .app-chat-view__threads-main--secondary-open
+    .app-chat-view__threads-layout--secondary-open
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-resize-handle--secondary
       + .app-chat-secondary-panel.app-chat-secondary-panel--open {
       flex: 1 1 auto;
@@ -246,48 +251,176 @@ body {
 
   .app-chat-secondary-panel {
     background: var(--str-chat__secondary-background-color);
-    display: flex;
     flex-direction: column;
     height: 100%;
     min-width: 0;
   }
 
-  /* Positioning context for the member-detail layer overlay (below). */
-  .app-chat-view__channel-content {
-    position: relative;
+  /* The channels view keeps its secondary column while it is empty, as a zero-width shell (sized
+     by the rules further down), so opening and closing it animates. Not while the layout's
+     placeholder shows (`--empty`), which then takes the whole row, nor while the slot is hidden. */
+  .app-chat-view__channels-layout
+    .app-chat-secondary-panel:not(.str-chat__chat-view__slot--empty):not(
+      .str-chat__chat-view__slot--hidden
+    ) {
+    display: flex;
   }
 
-  /* A `pushLayer` overlay (e.g. the member detail) covering the secondary column. It sits above
-     the base panel — which stays mounted underneath at its exact scroll position — pinned to the
-     same reserved width the secondary panel uses (`--app-secondary-panel-width`), so popping the
-     layer reveals the thread/2nd-channel untouched. Full-bleed on mobile, where the secondary
-     region is the whole content area. */
-  .app-chat-secondary-overlay {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    inline-size: max(var(--app-secondary-panel-width, 360px), 360px);
-    z-index: 3;
+  /* A member's profile, a channel's details or the user's own profile in the secondary slot,
+     as its base or as a layer over a reply thread or a 2nd channel. The slot keeps what it
+     covers mounted, at its scroll position, and shows it again when the layer closes. */
+  .app-chat-secondary-surface {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
-    /* Opaque, theme-aware surface (light: #fff, dark: dark) so the covered thread doesn't bleed
-       through. This theme exposes the `background-core-elevation-*` tokens, not the legacy
-       `--str-chat__*-background-color` ones. */
+    min-width: 0;
+    min-height: 0;
+    /* Theme-aware surface (light: #fff, dark: dark). This theme exposes the
+       `background-core-elevation-*` tokens, not the legacy `--str-chat__*-background-color`
+       ones. */
     background: var(--str-chat__background-core-elevation-1, #ffffff);
   }
 
-  .app-chat-secondary-overlay > .str-chat__channel-detail__channel-member-detail-view {
+  .app-chat-secondary-surface > .str-chat__channel-detail__channel-member-detail-view {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
 
-  /* The secondary slot's divider border lives on the SLOT region — the open base panel AND any
-     layer overlay covering it — so it shows consistently for a reply thread, a 2nd channel, and
-     stacked layers like the member profile. This is the same border the SDK Thread draws; we drop
-     the Thread's own copy below (search "border owned by the slot") so it isn't doubled. */
-  .app-chat-secondary-panel--open,
-  .app-chat-secondary-overlay {
+  /* "Member not found" in the secondary slot: the prompt fills the panel, its message centred. */
+  .app-chat-secondary-surface > .app-member-detail-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .app-member-detail-panel__not-found {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    color: var(--str-chat__text-secondary);
+  }
+
+  /* The member panel's loading skeleton: the member detail's layout (64px avatar, name, status and
+     an actions card of four rows) with the shimmer of the SDK's channel list skeleton. */
+  .app-member-detail-panel__skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-md);
+    width: 100%;
+  }
+
+  .app-member-detail-panel__skeleton-profile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--str-chat__spacing-xs);
+  }
+
+  .app-member-detail-panel__skeleton-avatar,
+  .app-member-detail-panel__skeleton-name,
+  .app-member-detail-panel__skeleton-status,
+  .app-member-detail-panel__skeleton-action {
+    background-color: var(--str-chat__background-core-surface-default);
+    background-image: linear-gradient(
+      90deg,
+      var(--str-chat__skeleton-loading-base) 0%,
+      var(--str-chat__skeleton-loading-highlight) 50%,
+      var(--str-chat__skeleton-loading-base) 100%
+    );
+    background-repeat: no-repeat;
+    background-size: 200% 100%;
+    animation: app-member-detail-skeleton-shimmer 1.2s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  .app-member-detail-panel__skeleton-avatar {
+    width: 64px;
+    height: 64px;
+    margin-block-end: var(--str-chat__spacing-xs);
+    border-radius: 50%;
+  }
+
+  .app-member-detail-panel__skeleton-name,
+  .app-member-detail-panel__skeleton-status,
+  .app-member-detail-panel__skeleton-action {
+    border-radius: 999px;
+  }
+
+  .app-member-detail-panel__skeleton-name {
+    width: min(60%, 180px);
+    height: 20px;
+  }
+
+  .app-member-detail-panel__skeleton-status {
+    width: min(35%, 100px);
+    height: 14px;
+  }
+
+  .app-member-detail-panel__skeleton-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-md);
+    padding: var(--str-chat__spacing-md);
+    border-radius: var(--str-chat__radius-lg);
+    background-color: var(--str-chat__surface-card);
+  }
+
+  .app-member-detail-panel__skeleton-action {
+    height: 20px;
+
+    &:nth-child(1) {
+      width: 55%;
+    }
+
+    &:nth-child(2) {
+      width: 40%;
+    }
+
+    &:nth-child(3) {
+      width: 45%;
+    }
+
+    &:nth-child(4) {
+      width: 50%;
+    }
+  }
+
+  @keyframes app-member-detail-skeleton-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  /* A member's profile in a modal is as wide as the user's own profile modal (`.app__user-profile`),
+     and keeps the channel details modal's height. */
+  .str-chat__channel-detail.app-member-detail-modal {
+    width: min(440px, 92vw);
+  }
+
+  /* The SDK sizes ChannelDetail as a modal (a fixed box, or the whole viewport inline). In the
+     secondary slot it is a panel: it fills the slot, without the modal's corners and shadow. */
+  .app-chat-secondary-surface > .str-chat__channel-detail {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* The secondary slot's divider border lives on the slot, so it shows the same for a reply
+     thread, a 2nd channel, and layers like the member profile. This is the same border the SDK
+     Thread draws; we drop the Thread's own copy below (search "border owned by the slot") so it
+     isn't doubled. */
+  .app-chat-secondary-panel--open {
     border-inline-start: 1px solid var(--str-chat__border-core-default);
   }
 
@@ -297,13 +430,6 @@ body {
   .app-chat-secondary-panel .str-chat__thread,
   .app-chat-secondary-panel .str-chat__thread-container {
     border-inline-start: none;
-  }
-
-  @media (max-width: 767px) {
-    .app-chat-secondary-overlay {
-      inset-inline: 0;
-      inline-size: auto;
-    }
   }
 
   .app-loading-screen__window {
@@ -397,7 +523,8 @@ body {
       display: none;
     }
 
-    .app-chat-view__channel-content
+    .app-chat-view__channels-layout
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-secondary-panel:not(.app-chat-secondary-panel--open) {
       flex: 0 0 0;
       width: 0;
@@ -411,7 +538,8 @@ body {
       );
     }
 
-    .app-chat-view__channel-content
+    .app-chat-view__channels-layout
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-secondary-panel.app-chat-secondary-panel--open {
       flex: 1 1 auto;
       min-width: 0;
@@ -564,7 +692,7 @@ body {
       transform: none;
     }
 
-    .app-chat-view__channel-content {
+    .app-chat-view__channels-layout > .str-chat__chat-view__workspace-layout-slots {
       overflow-x: hidden;
       flex: 1 1 auto;
       min-width: 0;
@@ -590,14 +718,6 @@ body {
             var(--str-chat__channel-list-transition-easing, ease),
           transform var(--str-chat__channel-list-transition-duration, 180ms)
             var(--str-chat__channel-list-transition-easing, ease);
-      }
-
-      &.app-chat-view__channel-content--secondary-open > .app-chat-view__channel-main {
-        /* With thread open, give the thread its reserved width first,
-           then let the main panel take whatever space is left. */
-        flex-basis: max(0px, calc(100% - max(var(--app-secondary-panel-width), 360px)));
-        max-width: max(0px, calc(100% - max(var(--app-secondary-panel-width), 360px)));
-        min-width: 360px;
       }
 
       > .app-chat-resize-handle--secondary + .app-chat-secondary-panel {
@@ -639,18 +759,25 @@ body {
       }
     }
 
-    .app-chat-view__channel-content
+    .app-chat-view__channels-layout--secondary-open
+      > .str-chat__chat-view__workspace-layout-slots
+      > .app-chat-view__channel-main {
+      /* With thread open, give the thread its reserved width first,
+         then let the main panel take whatever space is left. */
+      flex-basis: max(0px, calc(100% - max(var(--app-secondary-panel-width), 360px)));
+      max-width: max(0px, calc(100% - max(var(--app-secondary-panel-width), 360px)));
+      min-width: 360px;
+    }
+
+    .app-chat-view__channels-layout
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-resize-handle--secondary
       + .app-chat-secondary-panel
       .str-chat__dropzone-root--thread,
-    .app-chat-view__channel-content
+    .app-chat-view__channels-layout
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-resize-handle--secondary
       + .app-chat-secondary-panel
-      .str-chat__thread-container,
-    .app-chat-view__channel-content
-      > .app-chat-resize-handle--secondary
-      + .app-chat-secondary-panel
-      .str-chat__dropzone-root--thread
       .str-chat__thread-container {
       width: 100%;
       height: 100%;
@@ -660,10 +787,10 @@ body {
     /* If space gets tight while sidebar + thread are both open,
        prioritize the thread and collapse the main panel. */
     @container (max-width: 1148px) {
-      .app-chat-view__channels-layout:not(
+      .app-chat-view__channels-layout--secondary-open:not(
           .app-chat-view__channels-layout--sidebar-collapsed
         )
-        .app-chat-view__channel-content--secondary-open
+        > .str-chat__chat-view__workspace-layout-slots
         > .app-chat-view__channel-main {
         flex: 0 0 0;
         width: 0;
@@ -676,10 +803,10 @@ body {
         );
       }
 
-      .app-chat-view__channels-layout:not(
+      .app-chat-view__channels-layout--secondary-open:not(
           .app-chat-view__channels-layout--sidebar-collapsed
         )
-        .app-chat-view__channel-content--secondary-open
+        > .str-chat__chat-view__workspace-layout-slots
         > .app-chat-resize-handle--secondary {
         flex: 0 0 0;
         width: 0;
@@ -689,10 +816,10 @@ body {
         pointer-events: none;
       }
 
-      .app-chat-view__channels-layout:not(
+      .app-chat-view__channels-layout--secondary-open:not(
           .app-chat-view__channels-layout--sidebar-collapsed
         )
-        .app-chat-view__channel-content--secondary-open
+        > .str-chat__chat-view__workspace-layout-slots
         > .app-chat-secondary-panel.app-chat-secondary-panel--open {
         flex: 1 1 auto;
         width: auto;
@@ -708,8 +835,8 @@ body {
       display: none;
     }
 
-    .str-chat__chat-view__channels
-      .app-chat-view__channel-content
+    .app-chat-view__channels-layout
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-resize-handle--secondary
       + .app-chat-secondary-panel.app-chat-secondary-panel--open,
     .str-chat__thread-container {
@@ -819,7 +946,7 @@ body {
       display: none;
     }
 
-    .app-chat-view__channel-content--secondary-open .app-chat-view__channel-main {
+    .app-chat-view__channels-layout--secondary-open .app-chat-view__channel-main {
       flex: 0 0 0;
       width: 0;
       min-width: 0;
@@ -831,7 +958,9 @@ body {
       );
     }
 
-    .app-chat-view__channel-content--secondary-open > .app-chat-resize-handle--secondary {
+    .app-chat-view__channels-layout--secondary-open
+      > .str-chat__chat-view__workspace-layout-slots
+      > .app-chat-resize-handle--secondary {
       flex: 0 0 0;
       width: 0;
       min-width: 0;
@@ -840,7 +969,8 @@ body {
       pointer-events: none;
     }
 
-    .app-chat-view__channel-content--secondary-open
+    .app-chat-view__channels-layout--secondary-open
+      > .str-chat__chat-view__workspace-layout-slots
       > .app-chat-secondary-panel.app-chat-secondary-panel--open {
       flex: 1 1 auto;
       min-width: 0;

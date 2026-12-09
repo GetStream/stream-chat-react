@@ -36,12 +36,13 @@ import { useAttachmentContext } from '../../context/AttachmentContext';
 import type { MessageContextValue } from '../../context';
 import { RemoveAttachmentPreviewButton } from './RemoveAttachmentPreviewButton';
 import clsx from 'clsx';
-import { BaseImage } from '../BaseImage';
+import { type BaseImageProps, BaseImage as DefaultBaseImage } from '../BaseImage';
 import { FileIcon } from '../FileIcon';
 import { QuotedMessageIndicator } from './QuotedMessageIndicator';
 import { getRenderTextMentionEntities } from '../Message/renderText/rehypePlugins';
 import { isDeletedMessage } from '../MessageList';
-import { useComponentContextIcons } from '../../context';
+import { getPollTextTranslation } from '../Poll/utils/translations';
+import { useComponentContext, useComponentContextIcons } from '../../context';
 import type { IconSlots } from '../Icons/slots';
 
 const messageComposerStateStoreSelector = (state: MessageComposerState) => ({
@@ -165,9 +166,10 @@ type PreviewType =
 const getAttachmentIconWithType = (
   quotedMessage: LocalMessage | MessageResponse | null,
   giphyVersionName: GiphyVersions,
-  // Icons arrive as an argument rather than from the hook: this is a plain helper, called from a
-  // `useMemo` inside the component, so it is not a place a hook may run.
+  // Passed in rather than read from the hooks: this plain helper runs inside a `useMemo`, where
+  // hooks cannot be called.
   icons: Required<IconSlots>,
+  BaseImage: ComponentType<BaseImageProps>,
 ): {
   groupedAttachments: GroupedAttachments;
   Icon: ComponentType;
@@ -330,6 +332,7 @@ type QuotedMessagePreviewUIProps = QuotedMessagePreviewProps & {
   className?: string;
   onClick?: MouseEventHandler<HTMLDivElement>;
   onRemove?: () => void;
+  removeLabel?: string;
 };
 
 export const QuotedMessagePreviewUI = ({
@@ -339,14 +342,14 @@ export const QuotedMessagePreviewUI = ({
   onClick,
   onRemove,
   quotedMessage,
+  removeLabel,
   renderText,
 }: QuotedMessagePreviewUIProps) => {
   const { client } = useChatContext();
   const { t, userLanguage } = useTranslationContext();
-  // MERGE-RECONCILE: `giphyVersion` was read from the deleted ChannelStateContext;
-  // migrated to the PR's source (useAttachmentContext().giphyVersion — same as Giphy.tsx).
   const { giphyVersion: giphyVersionName = 'fixed_height' } = useAttachmentContext();
   const icons = useComponentContextIcons();
+  const { BaseImage = DefaultBaseImage } = useComponentContext();
 
   const quotedMessageText = useMemo(
     () =>
@@ -380,7 +383,7 @@ export const QuotedMessagePreviewUI = ({
       Icon: AttachmentIcon,
       PreviewImage,
       previewType,
-    } = getAttachmentIconWithType(quotedMessage, giphyVersionName, icons);
+    } = getAttachmentIconWithType(quotedMessage, giphyVersionName, icons, BaseImage);
 
     let renderedText: ReactNode | undefined;
 
@@ -389,7 +392,8 @@ export const QuotedMessagePreviewUI = ({
     } else if (!quotedMessageText) {
       if (previewType === 'poll') {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        renderedText = quotedMessage.poll!.name;
+        const poll = quotedMessage.poll!;
+        renderedText = getPollTextTranslation(poll.name_i18n, userLanguage) ?? poll.name;
       } else if (previewType === 'location') {
         renderedText = t('common.liveLocation.text', 'Live location');
       } else if (previewType === 'voice') {
@@ -436,7 +440,7 @@ export const QuotedMessagePreviewUI = ({
               });
       }
     } else if (renderText) {
-      renderedText = renderText(quotedMessageText, quotedMessage?.mentioned_users, {
+      renderedText = renderText(quotedMessageText, {
         messageMentionEntities: quotedMessageMentionEntities,
       });
     } else {
@@ -449,6 +453,7 @@ export const QuotedMessagePreviewUI = ({
       renderedText,
     };
   }, [
+    BaseImage,
     giphyVersionName,
     icons,
     quotedMessage,
@@ -456,6 +461,7 @@ export const QuotedMessagePreviewUI = ({
     quotedMessageText,
     renderText,
     t,
+    userLanguage,
   ]);
 
   const isOwnMessage = client.user?.id === quotedMessage?.user?.id;
@@ -521,10 +527,13 @@ export const QuotedMessagePreviewUI = ({
 
       {onRemove && (
         <RemoveAttachmentPreviewButton
-          aria-label={t(
-            'messageComposer.quotedMessagePreview.cancelReply.ariaLabel',
-            'Cancel Reply',
-          )}
+          aria-label={
+            removeLabel ??
+            t(
+              'messageComposer.quotedMessagePreview.cancelReply.ariaLabel',
+              'Cancel Reply',
+            )
+          }
           data-testid='quoted-message-preview-dismiss-btn'
           onClick={onRemove}
         />

@@ -5,6 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { axe } from '../../../../axe-helper';
 
 import { DialogManagerProvider } from '../../../context';
+import { getItemsMinHeight } from '../../Dialog/hooks/usePopoverPosition';
 import { SuggestionList } from '../SuggestionList';
 
 const renderSuggestionList = () =>
@@ -15,10 +16,10 @@ const renderSuggestionList = () =>
   );
 
 const announceInteractionMock = vi.fn();
+let mockComponentContextValue: Record<string, unknown> = {};
 
-// F1: useInteractionAnnouncements already debounces + dedups `suggestions.count`
-// internally, so the test asserts the CALL to announceInteraction (not the
-// underlying live-region text).
+// `useInteractionAnnouncements` debounces and dedups `suggestions.count` itself, so the tests
+// assert the call to `announceInteraction`, not the live-region text.
 vi.mock('../../Accessibility', () => ({
   useInteractionAnnouncements: () => ({
     announceInteraction: announceInteractionMock,
@@ -27,7 +28,7 @@ vi.mock('../../Accessibility', () => ({
 
 vi.mock('../../../context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../context')>()),
-  useComponentContext: () => ({}),
+  useComponentContext: () => mockComponentContextValue,
   useMessageComposerContext: () => ({
     textareaRef: { current: null },
   }),
@@ -55,7 +56,7 @@ vi.mock('../../../context', async (importOriginal) => ({
 }));
 
 vi.mock('../../../context/ComponentContext', () => ({
-  useComponentContext: () => ({}),
+  useComponentContext: () => mockComponentContextValue,
 }));
 
 vi.mock('../../../context/MessageComposerContext', () => ({
@@ -84,9 +85,8 @@ vi.mock('../../MessageComposer/hooks/useMessageComposerController', () => ({
   useMessageComposerController: () => composerController,
 }));
 
-// Drive the composer state the component reads via useStateStore. Both selectors
-// (textComposerStateSelector -> { selection, suggestions } and
-// searchSourceStateSelector -> { items }) read from a single shared fake state.
+// Both composer state selectors (`{ selection, suggestions }` and `{ items }`) read from this
+// single fake state.
 let fakeComposerState: {
   items: Array<{
     id: string;
@@ -100,10 +100,8 @@ let fakeComposerState: {
   };
 };
 
-// Only intercept the composer's state stores (textComposer.state /
-// searchSource.state — both `{}` in this harness). Any real StateStore (e.g. the
-// DialogManager's, which exposes getLatestValue/subscribe) is delegated to the
-// original implementation so dialog plumbing keeps working.
+// Only the composer's state stores (`{}` in this harness) are faked. Real stores, such as the
+// DialogManager's, go to the original `useStateStore` so dialog plumbing keeps working.
 vi.mock('../../../store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../store')>();
   return {
@@ -127,22 +125,27 @@ vi.mock('../../../utils/getTextareaCaretRect', () => ({
   getTextareaCaretRect: () => new DOMRect(0, 0, 1, 1),
 }));
 
-vi.mock('../../Dialog/hooks/usePopoverPosition', () => ({
-  usePopoverPosition: () => ({
-    refs: { setFloating: vi.fn(), setReference: vi.fn() },
-    strategy: 'absolute',
-    update: vi.fn(),
-    x: 0,
-    y: 0,
-  }),
+let popoverOptions: Record<string, unknown> | undefined;
+
+vi.mock('../../Dialog/hooks/usePopoverPosition', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../Dialog/hooks/usePopoverPosition')>()),
+  usePopoverPosition: (options: Record<string, unknown>) => {
+    popoverOptions = options;
+    return {
+      refs: { setFloating: vi.fn(), setReference: vi.fn() },
+      strategy: 'absolute',
+      update: vi.fn(),
+      x: 0,
+      y: 0,
+    };
+  },
 }));
 
 const buildState = (count: number, type = 'mentions') => {
   const items = Array.from({ length: count }, (_, i) => ({
     id: `id-${i}`,
-    // MentionItem dispatches on `mentionType` (user/role/user_group/channel/here) to its
-    // subcomponent; a user mention renders the option row. Without it the item falls through to
-    // SpecialMentionItem and no `[role="option"]` is emitted.
+    // Without `mentionType: 'user'`, MentionItem falls through to SpecialMentionItem and no
+    // `[role="option"]` is rendered.
     mentionType: 'user',
     name: `name-${i}`,
     tokenizedDisplayName: { parts: [`name-${i}`], token: 'name' },
@@ -170,7 +173,7 @@ describe('SuggestionList', () => {
 
     expect(announceInteractionMock).toHaveBeenCalledWith('suggestions.count', {
       count: 3,
-      suggestionsLabel: 'Mention Suggestions', // mentions → localized type label (t mock returns the key)
+      suggestionsLabel: 'Mention Suggestions',
     });
   });
 
@@ -195,13 +198,11 @@ describe('SuggestionList', () => {
     });
   });
 
-  // The SDK's EmojiSearchSource uses the singular `emoji` type (not `emojis`); the label
-  // switch must match it exactly or emoji suggestions fall back to the generic label.
   it('re-announces on a re-filter even when the count is unchanged', () => {
     const { rerender } = renderSuggestionList();
     expect(announceInteractionMock).toHaveBeenCalledTimes(1);
 
-    // New results array, same count (3) — e.g. a capped result set as the query narrows.
+    // A new results array with the same count, as when a capped result set narrows.
     fakeComposerState = buildState(3);
     rerender(
       <DialogManagerProvider>
@@ -209,7 +210,6 @@ describe('SuggestionList', () => {
       </DialogManagerProvider>,
     );
 
-    // The count is re-announced so the user gets feedback the query was applied.
     expect(announceInteractionMock).toHaveBeenCalledTimes(2);
     expect(announceInteractionMock).toHaveBeenLastCalledWith('suggestions.count', {
       count: 3,
@@ -217,6 +217,7 @@ describe('SuggestionList', () => {
     });
   });
 
+  // The SDK's EmojiSearchSource type is the singular `emoji`; `emojis` would get the generic label.
   it('passes the localized type for an emoji source', () => {
     fakeComposerState = buildState(2, 'emoji');
     renderSuggestionList();
@@ -243,28 +244,55 @@ describe('SuggestionList', () => {
     expect(announceInteractionMock).not.toHaveBeenCalled();
   });
 
+  it('caps the list to the space available, keeping room for one and a half items', () => {
+    renderSuggestionList();
+
+    expect(popoverOptions).toMatchObject({
+      fitAvailableSpace: true,
+      getMinHeight: getItemsMinHeight,
+    });
+    // Flipping stays on, so the list can open below the caret when there is more room there.
+    expect(popoverOptions?.allowFlip).not.toBe(false);
+  });
+
   it('exposes listbox/option semantics with wired ids and has no axe violations', async () => {
     const { container } = renderSuggestionList();
 
     const listbox = container.querySelector('[role="listbox"]');
     expect(listbox).toBeInTheDocument();
-    // The listbox carries the localized type label as its accessible name.
     expect(listbox).toHaveAttribute('aria-label', 'Mention Suggestions');
 
     const options = container.querySelectorAll('[role="option"]');
     expect(options.length).toBe(3);
 
-    // Every option id is derived from the listbox id as `{listboxId}-option-{index}`
-    // so the controlling combobox can target them via aria-activedescendant.
+    // Option IDs are `{listboxId}-option-{index}` so the combobox can target them with
+    // `aria-activedescendant`.
     const listboxId = listbox?.getAttribute('id');
     expect(listboxId).toBeTruthy();
     options.forEach((option, index) => {
       expect(option).toHaveAttribute('id', `${listboxId}-option-${index}`);
-      // No item is active in this harness (focusedItemIndex defaults to undefined).
       expect(option).toHaveAttribute('aria-selected', 'false');
     });
 
     const results = await axe(container);
     expect(results).toHaveNoViolations();
+  });
+
+  it('renders no loading indicator while a further page of suggestions loads', () => {
+    // A further page loads at a non-zero offset; the suggestion list has no loading state, so it
+    // renders neither the default spinner nor an app's `ListLoadingNextPageUI`.
+    const ListLoadingNextPageUI = vi.fn(() => <div data-testid='next-page' />);
+    mockComponentContextValue = { ListLoadingNextPageUI };
+    fakeComposerState = {
+      ...buildState(3),
+      ...{ isLoading: true, offset: 3 },
+    };
+    const { container } = renderSuggestionList();
+
+    expect(ListLoadingNextPageUI).not.toHaveBeenCalled();
+    expect(
+      container.querySelector('.str-chat__loading-indicator'),
+    ).not.toBeInTheDocument();
+    mockComponentContextValue = {};
   });
 });

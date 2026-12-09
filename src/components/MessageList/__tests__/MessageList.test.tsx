@@ -1,5 +1,13 @@
 import React, { useEffect } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { axe } from '../../../../axe-helper';
 import {
@@ -19,11 +27,15 @@ import {
 import { Chat } from '../../Chat';
 import { MessageList } from '../MessageList';
 import { Channel } from '../../Channel';
+import { Message } from '../../Message';
 import { CHANNEL_CONTAINER_ID } from '../../Channel/constants';
 import { MESSAGE_LIST_MAIN_PANEL_CLASS } from '../MessageListMainPanel';
+import { Thread as ThreadComponent } from '../../Thread';
 import { ThreadProvider } from '../../Threads';
 import { useChannel, useMessageContext, WithComponents } from '../../../context';
-import { EmptyStateIndicator as EmptyStateIndicatorMock } from '../../EmptyStateIndicator';
+import { EventComponent } from '../../EventComponent';
+import type { EventComponentProps } from '../../EventComponent';
+import type { ListLoadingNextPageUIProps } from '../../ListStates';
 import { mockedApiResponse } from '../../../mock-builders/api/utils';
 import { nanoid } from 'nanoid';
 import { StateStore } from '@stream-io/state-store';
@@ -39,24 +51,17 @@ import type { ComponentContextValue } from '../../../context';
 import type { MockInstance } from 'vitest';
 import type { ChannelProps } from '../../Channel';
 import type { MessageListProps } from '../MessageList';
+import type { MessageProps } from '../../Message';
 import { convertDateToTimestamp } from '../../../mock-builders';
-
-// MERGE-RECONCILE (test migration): PR #2909 moved the rendered message collection off the
-// `messages` prop / removed ChannelStateContext onto `channel.messagePaginator`. MessageList now
-// renders `messagePaginator.state.items`, reads unread info from `messagePaginator.unreadStateSnapshot`,
-// and marks read via `client.messageDeliveryReporter`. Tests seed the paginator via `seedPaginator`
-// instead of passing a `messages` prop (which is now a no-op), and provide `hasMoreNewer` /
-// highlighted-message overrides through the paginator state / message-focus signal rather than the
-// removed ChannelStateContext.
+import { ResizeObserverMock } from '../../../mock-builders/browser';
 
 const seedPaginator = (
   channel: ChannelType,
   messages: Array<Partial<LocalMessage>> = [],
   { hasMoreNewer = false }: { hasMoreNewer?: boolean } = {},
 ) => {
-  // setItems populates the paginator's interval/itemIndex storage (not just the visible
-  // `state.items`), so subsequent live ingestion (message.new -> messagePaginator.ingestItem
-  // triggered by the channel) merges correctly with the seeded messages.
+  // `setItems` fills the paginator's interval and item index storage, not just `state.items`, so
+  // later live ingestion (message.new, then `ingestItem`) merges with the seeded messages.
   channel.messagePaginator.setItems({
     isFirstPage: true,
     isLastPage: true,
@@ -68,10 +73,8 @@ const seedPaginator = (
   });
 };
 
-// Reactively mirrors a harness's message set + pagination flags into the channel's
-// messagePaginator, so the paginator-based MessageList can be driven the way the v14 tests drove
-// the old `messages` / `hasMoreNewer` / `loadingMore` props. Writes once per distinct input during
-// render (before the child MessageList reads the store via useStateStore).
+// Mirrors a harness's message set and pagination flags into the channel's message paginator. Writes
+// once per distinct input during render, before the child MessageList reads the store.
 const SyncPaginator = ({
   channel,
   children,
@@ -104,9 +107,8 @@ const SyncPaginator = ({
   return <>{children}</>;
 };
 
-// A thread is now resolved from ThreadContext (useThreadContext) rather than a `threadList` prop.
-// This lightweight stub exposes just what MessageList + ScrollToLatestMessageButton + useMarkRead
-// read from a thread; it reuses the channel's paginator as the thread's message source.
+// Exposes just what MessageList, ScrollToLatestMessageButton and useMarkRead read from a thread,
+// and reuses the channel's paginator as the thread's message source.
 const makeThreadStub = (channel: ChannelType, parentMessage?: LocalMessage): Thread =>
   fromPartial<Thread>({
     id: 'thread-stub-id',
@@ -140,13 +142,6 @@ const mockReducedMotionPreference = (matches: boolean) => {
     }),
   });
 };
-
-// Reactively keeps the channel paginator in sync with a harness's local message state and
-// hasMoreNewer flag. Replaces the removed ChannelStateContext override + the now-inert `messages`
-// prop for the scroll-behavior harnesses.
-vi.mock('../../EmptyStateIndicator', () => ({
-  EmptyStateIndicator: vi.fn(),
-}));
 
 vi.mock('../../ChatView', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../ChatView')>();
@@ -191,11 +186,11 @@ const renderComponent = ({
   msgListProps?: Partial<MessageListProps> & Record<string, unknown>;
   thread?: Thread;
 }) => {
-  // The `messages` prop is now a no-op; seed the paginator that MessageList actually renders from.
+  // `messages` is not a MessageList prop: seed the paginator that MessageList renders from.
   const channel = channelProps?.channel as ChannelType | undefined;
   if (channel) {
     const messages = (msgListProps?.messages ??
-      channel.messagePaginator.headItems) as unknown as LocalMessage[];
+      channel.messagePaginator.anchoredHeadItems) as unknown as LocalMessage[];
     seedPaginator(channel, messages ?? []);
   }
   const messageList = (
@@ -224,10 +219,7 @@ describe('MessageList', () => {
   beforeEach(async () => {
     chatClient = await getTestClientWithUser({ id: 'vishal' });
     useMockedApis(chatClient, [getOrCreateChannelApi(mockedChannelData)]);
-    channel = chatClient.channelManager.ensure({
-      id: mockedChannelData['id'],
-      type: 'messaging',
-    });
+    channel = chatClient.channel('messaging', mockedChannelData['id']);
     await channel.watch();
 
     markReadMock = vi
@@ -238,6 +230,7 @@ describe('MessageList', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
     markReadMock.mockRestore();
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -261,26 +254,125 @@ describe('MessageList', () => {
     await waitFor(() => {
       expect(getByText(newMessage.text)).toBeInTheDocument();
     });
-    // MessageErrorIcon has path with id "background" - that is not permitted from the a11i standpoint
+    // MessageErrorIcon has a path with id "background", which a11y rules do not permit.
     // const results = await axe(container);
     // expect(results).toHaveNoViolations();
+  });
+
+  it('renders after the current user is removed from its channel', async () => {
+    const list = () => (
+      <Chat client={chatClient}>
+        <Channel channel={channel}>
+          <MessageList />
+        </Channel>
+      </Chat>
+    );
+    const { findByTestId, rerender } = render(list());
+    expect(await findByTestId('reverse-infinite-scroll')).toBeInTheDocument();
+
+    act(() => {
+      chatClient.dispatchEvent({
+        cid: channel.cid,
+        type: 'notification.removed_from_channel',
+      } as never);
+    });
+
+    expect(channel.pendingDisposal).toBe(true);
+    expect(() => rerender(list())).not.toThrow();
+  });
+
+  describe('the scroll container', () => {
+    let scrolledElements: string[];
+    let originalScrollTo: HTMLElement['scrollTo'] | undefined;
+
+    beforeEach(() => {
+      scrolledElements = [];
+      originalScrollTo = HTMLElement.prototype.scrollTo;
+      Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+        configurable: true,
+        value: function scrollTo(this: HTMLElement) {
+          scrolledElements.push(this.className);
+        },
+      });
+    });
+
+    afterEach(() => {
+      if (originalScrollTo) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+          configurable: true,
+          value: originalScrollTo,
+        });
+      } else {
+        // @ts-expect-error jsdom has no scrollTo on elements; the mock above added it.
+        delete HTMLElement.prototype.scrollTo;
+      }
+    });
+
+    const scrolledOnlyThePaginator = () =>
+      scrolledElements.length > 0 &&
+      scrolledElements.every((className) =>
+        className.includes('str-chat__message-list-scroll'),
+      );
+
+    // A typing indicator present on the first render makes the wrapper briefly scrollable in a
+    // browser; scrolling it then moves the paginator out of view.
+    it('scrolls only the paginator, not its wrapper, when it opens with someone typing', () => {
+      channel.state.typing = {
+        [user2.id]: fromPartial({ type: 'typing.start', user: user2 }),
+      };
+
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [message1] },
+      });
+
+      expect(container.querySelector('.str-chat__typing-indicator')).toBeInTheDocument();
+      expect(scrolledOnlyThePaginator()).toBe(true);
+    });
+
+    it('gives the paginator element to a ref passed in internalInfiniteScrollProps', () => {
+      const paginatorRef = React.createRef<HTMLDivElement>();
+
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: {
+          internalInfiniteScrollProps: { ref: paginatorRef },
+          messages: [message1],
+        },
+      });
+
+      expect(paginatorRef.current).toHaveClass('str-chat__message-list-scroll');
+      expect(scrolledOnlyThePaginator()).toBe(true);
+    });
   });
 
   describe('older-page loading indicator', () => {
     // Scrolls the list to its top (jsdom has no layout, so `offsetParent` is stubbed) and holds
     // `toTail` open, so the list stays in the "loading an older page" state.
-    const startLoadingOlder = async (msgListProps?: Partial<MessageListProps>) => {
+    const startLoadingOlder = async (
+      msgListProps?: Partial<MessageListProps>,
+      components?: Partial<ComponentContextValue>,
+    ) => {
       const pageDeferred = createDeferred();
       const toTail = vi
         .spyOn(channel.messagePaginator, 'toTail')
         .mockImplementation(async () => {
-          channel.messagePaginator.state.partialNext({ isLoading: true });
+          channel.messagePaginator.state.partialNext({
+            isLoading: true,
+            loadingDirection: 'tailward',
+          });
           await pageDeferred.promise;
-          channel.messagePaginator.state.partialNext({ isLoading: false });
+          channel.messagePaginator.state.partialNext({
+            isLoading: false,
+            loadingDirection: undefined,
+          });
         });
       const { container } = renderComponent({
         channelProps: { channel },
         chatClient,
+        components,
         msgListProps: {
           ...msgListProps,
           internalInfiniteScrollProps: { loadNextDebounceMs: 0 },
@@ -335,8 +427,8 @@ describe('MessageList', () => {
       });
     });
 
-    it('does not request an older page while another load is in flight', async () => {
-      const toTail = vi.spyOn(channel.messagePaginator, 'toTail');
+    // The paginator itself declines the older page while it loads (see `BasePaginator.canExecuteQuery`).
+    it('shows no older-page indicator while another load is in flight', async () => {
       const { container } = renderComponent({
         channelProps: { channel },
         chatClient,
@@ -348,7 +440,7 @@ describe('MessageList', () => {
         get: () => document.body,
       });
       act(() => {
-        // e.g. a jump to a message, or the newer page `scrollToBottom` asked for
+        // e.g. a jump to a message, or the newer page that `scrollToBottom` requested
         channel.messagePaginator.state.partialNext({
           hasMoreTail: true,
           isLoading: true,
@@ -358,7 +450,7 @@ describe('MessageList', () => {
       fireEvent.scroll(scroller);
       await new Promise((resolve) => setTimeout(resolve, 10));
 
-      expect(toTail).not.toHaveBeenCalled();
+      expect(channel.messagePaginator.loadingDirection).toBeUndefined();
       expect(
         container.querySelector('.str-chat__list__loading .str-chat__loading-indicator'),
       ).not.toBeInTheDocument();
@@ -376,6 +468,347 @@ describe('MessageList', () => {
       expect(
         container.querySelector('.str-chat__list__loading .str-chat__loading-indicator'),
       ).not.toBeInTheDocument();
+    });
+    it('renders ListLoadingNextPageUI at the top while an older page loads', async () => {
+      const ListLoadingNextPageUI = vi.fn(() => null);
+      const { pageDeferred } = await startLoadingOlder(undefined, {
+        ListLoadingNextPageUI,
+      });
+
+      await waitFor(() => {
+        expect(ListLoadingNextPageUI).toHaveBeenLastCalledWith(
+          { isLoading: true, position: 'top' },
+          undefined,
+        );
+      });
+      expect(ListLoadingNextPageUI).not.toHaveBeenCalledWith(
+        expect.objectContaining({ position: 'bottom' }),
+        undefined,
+      );
+
+      await act(() => {
+        pageDeferred.resolve();
+      });
+    });
+
+    it('renders ListLoadingNextPageUI at the bottom while a newer page loads', async () => {
+      const ListLoadingNextPageUI = vi.fn(() => null);
+      const pageDeferred = createDeferred();
+      const toHead = vi
+        .spyOn(channel.messagePaginator, 'toHead')
+        .mockImplementation(async () => {
+          channel.messagePaginator.state.partialNext({
+            isLoading: true,
+            loadingDirection: 'headward',
+          });
+          await pageDeferred.promise;
+          channel.messagePaginator.state.partialNext({
+            isLoading: false,
+            loadingDirection: undefined,
+          });
+        });
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListLoadingNextPageUI },
+        msgListProps: { internalInfiniteScrollProps: { loadNextDebounceMs: 0 } },
+      });
+      act(() => {
+        channel.messagePaginator.state.partialNext({
+          hasMoreHead: true,
+          hasMoreTail: false,
+        });
+      });
+      const scroller = await screen.findByTestId('reverse-infinite-scroll');
+      Object.defineProperty(scroller, 'offsetParent', {
+        configurable: true,
+        get: () => document.body,
+      });
+
+      fireEvent.scroll(scroller);
+      await waitFor(() => expect(toHead).toHaveBeenCalled());
+
+      await waitFor(() => {
+        expect(ListLoadingNextPageUI).toHaveBeenCalledWith(
+          { isLoading: true, position: 'bottom' },
+          undefined,
+        );
+      });
+      // The older-page edge stays idle while the newer page loads.
+      expect(ListLoadingNextPageUI).not.toHaveBeenCalledWith(
+        expect.objectContaining({ isLoading: true, position: 'top' }),
+        undefined,
+      );
+
+      await act(() => {
+        pageDeferred.resolve();
+      });
+      await waitFor(() => {
+        expect(container.querySelector('.str-chat__list__loading')).toBeNull();
+      });
+    });
+
+    it('renders ListLoadingNextPageUI over the LoadingIndicator at the top', async () => {
+      const ListLoadingNextPageUI = ({
+        isLoading,
+        position,
+      }: ListLoadingNextPageUIProps) =>
+        isLoading ? <div data-position={position} data-testid='app-next-page' /> : null;
+      const LoadingIndicator = () => <div data-testid='app-loading-indicator' />;
+      const { container, pageDeferred } = await startLoadingOlder(undefined, {
+        ListLoadingNextPageUI,
+        LoadingIndicator,
+      });
+
+      await waitFor(() => {
+        expect(
+          container.querySelector(
+            '.str-chat__list__loading [data-testid="app-next-page"]',
+          ),
+        ).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId('app-loading-indicator')).not.toBeInTheDocument();
+
+      await act(() => {
+        pageDeferred.resolve();
+      });
+    });
+
+    it('renders no spinner at the top while LoadingIndicator is set to null', async () => {
+      const { container, pageDeferred } = await startLoadingOlder(undefined, {
+        // Apps turn the spinners off with `null`, which the key's type does not name.
+        LoadingIndicator: null as unknown as undefined,
+      });
+
+      await waitFor(() => {
+        expect(container.querySelector('.str-chat__list__loading')).toBeInTheDocument();
+      });
+      expect(container.querySelector('.str-chat__list__loading')).toBeEmptyDOMElement();
+
+      await act(() => {
+        pageDeferred.resolve();
+      });
+    });
+
+    it('renders ListLoadingNextPageUI over the LoadingIndicator at the bottom', async () => {
+      const ListLoadingNextPageUI = ({
+        isLoading,
+        position,
+      }: ListLoadingNextPageUIProps) =>
+        isLoading ? <div data-position={position} data-testid='app-next-page' /> : null;
+      const LoadingIndicator = () => <div data-testid='app-loading-indicator' />;
+      const pageDeferred = createDeferred();
+      const toHead = vi
+        .spyOn(channel.messagePaginator, 'toHead')
+        .mockImplementation(async () => {
+          channel.messagePaginator.state.partialNext({
+            isLoading: true,
+            loadingDirection: 'headward',
+          });
+          await pageDeferred.promise;
+          channel.messagePaginator.state.partialNext({
+            isLoading: false,
+            loadingDirection: undefined,
+          });
+        });
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListLoadingNextPageUI, LoadingIndicator },
+        msgListProps: { internalInfiniteScrollProps: { loadNextDebounceMs: 0 } },
+      });
+      act(() => {
+        channel.messagePaginator.state.partialNext({
+          hasMoreHead: true,
+          hasMoreTail: false,
+        });
+      });
+      const scroller = await screen.findByTestId('reverse-infinite-scroll');
+      Object.defineProperty(scroller, 'offsetParent', {
+        configurable: true,
+        get: () => document.body,
+      });
+
+      fireEvent.scroll(scroller);
+      await waitFor(() => expect(toHead).toHaveBeenCalled());
+
+      await waitFor(() => {
+        expect(
+          container.querySelectorAll(
+            '.str-chat__list__loading [data-testid="app-next-page"]',
+          ),
+        ).toHaveLength(1);
+      });
+      expect(screen.queryByTestId('app-loading-indicator')).not.toBeInTheDocument();
+
+      await act(() => {
+        pageDeferred.resolve();
+      });
+    });
+  });
+
+  describe('list states', () => {
+    it('renders ListEmptyUI for an empty channel', async () => {
+      const ListEmptyUI = vi.fn(() => <div data-testid='empty-list' />);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListEmptyUI },
+        msgListProps: { messages: [] },
+      });
+
+      expect(await screen.findByTestId('empty-list')).toBeInTheDocument();
+      expect(ListEmptyUI).toHaveBeenCalledWith({}, undefined);
+    });
+
+    it('renders ListEmptyUI for a channel whose messages never loaded', async () => {
+      const ListEmptyUI = vi.fn(() => <div data-testid='empty-list' />);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListEmptyUI },
+        msgListProps: { messages: [] },
+      });
+      // A channel whose `watch()` failed or has not run holds no page and loads none.
+      await act(() => {
+        channel.messagePaginator.state.partialNext({
+          isLoading: false,
+          items: undefined,
+        });
+      });
+
+      expect(await screen.findByTestId('empty-list')).toBeInTheDocument();
+    });
+
+    it('renders the deprecated EmptyStateIndicator instead of ListEmptyUI while set', async () => {
+      const ListEmptyUI = vi.fn(() => null);
+      const EmptyStateIndicator = vi.fn(() => <div data-testid='deprecated-empty' />);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { EmptyStateIndicator, ListEmptyUI },
+        msgListProps: { messages: [] },
+      });
+
+      expect(await screen.findByTestId('deprecated-empty')).toBeInTheDocument();
+      expect(EmptyStateIndicator).toHaveBeenCalledWith(
+        { listType: 'message' },
+        undefined,
+      );
+      expect(ListEmptyUI).not.toHaveBeenCalled();
+    });
+
+    it('renders no empty state while the deprecated EmptyStateIndicator is null', async () => {
+      const ListEmptyUI = vi.fn(() => <div data-testid='empty-list' />);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        // Apps turn the empty state off with `null`, which the key's type does not name.
+        components: {
+          EmptyStateIndicator: null as unknown as undefined,
+          ListEmptyUI,
+        },
+        msgListProps: { messages: [] },
+      });
+
+      await act(() => Promise.resolve());
+      expect(screen.queryByTestId('empty-list')).not.toBeInTheDocument();
+      expect(ListEmptyUI).not.toHaveBeenCalled();
+    });
+
+    it('keeps the empty state while a page loads into the empty list', async () => {
+      const ListEmptyUI = vi.fn(() => <div data-testid='empty-list' />);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListEmptyUI },
+        msgListProps: { messages: [] },
+      });
+      expect(await screen.findByTestId('empty-list')).toBeInTheDocument();
+
+      act(() => {
+        channel.messagePaginator.state.partialNext({ isLoading: true });
+      });
+
+      expect(screen.getByTestId('empty-list')).toBeInTheDocument();
+    });
+
+    it('renders no ListEndReachedUI, as the message lists have no end-reached state', async () => {
+      const ListEndReachedUI = vi.fn(() => null);
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ListEndReachedUI },
+      });
+      await screen.findByTestId('reverse-infinite-scroll');
+
+      act(() => {
+        channel.messagePaginator.state.partialNext({ hasMoreTail: false });
+      });
+      expect(ListEndReachedUI).not.toHaveBeenCalled();
+    });
+
+    describe('in a thread', () => {
+      const renderThreadList = (
+        thread: Thread,
+        components: Partial<ComponentContextValue> = {},
+      ) =>
+        render(
+          <Chat client={chatClient}>
+            <Channel channel={channel}>
+              <ThreadComponent thread={thread}>
+                <WithComponents overrides={components}>
+                  <MessageList />
+                </WithComponents>
+              </ThreadComponent>
+            </Channel>
+          </Chat>,
+        );
+
+      // A thread opened the way the SDK opens one: stale, with replies on the server and none
+      // loaded, so `Thread` loads it on mount. The load never settles.
+      const openThread = (id: string) => {
+        const thread = chatClient.threads.ensure({
+          channel,
+          parentMessage: generateMessage({
+            cid: channel.cid,
+            id,
+            reply_count: 2,
+            user: user1,
+          }) as unknown as LocalMessage,
+        });
+        const reload = vi.spyOn(thread, 'reload').mockImplementation(() => {
+          thread.state.partialNext({ isLoading: true });
+          return createDeferred<void>().promise;
+        });
+        return { reload, thread };
+      };
+
+      it('renders the parent message and no first-page state while the replies load', async () => {
+        const ListFirstPageLoadingUI = vi.fn(() => (
+          <div data-testid='first-page-loading' />
+        ));
+        const { reload, thread } = openThread('loading-replies-parent');
+
+        renderThreadList(thread, { ListFirstPageLoadingUI });
+
+        expect(
+          await screen.findByText(thread.state.getLatestValue().parentMessage.text!),
+        ).toBeInTheDocument();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('first-page-loading')).not.toBeInTheDocument();
+      });
+
+      it('never renders the empty state', async () => {
+        const ListEmptyUI = vi.fn(() => null);
+        const { thread } = openThread('empty-replies-parent');
+        thread.messagePaginator.state.partialNext({ isLoading: false, items: [] });
+
+        renderThreadList(thread, { ListEmptyUI });
+        await screen.findByTestId('reverse-infinite-scroll');
+
+        expect(ListEmptyUI).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -401,9 +834,69 @@ describe('MessageList', () => {
     });
   });
 
+  it('should give no actions to the parent message that a ThreadHead override renders', async () => {
+    const thread = chatClient.threads.ensure({ channel, parentMessage: message1 });
+    const CustomThreadHead = (props: MessageProps) => (
+      <div data-testid='custom-thread-head'>
+        <Message {...props} />
+      </div>
+    );
+
+    await act(() => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ThreadHead: CustomThreadHead },
+        msgListProps: { messages: [] },
+        thread,
+      });
+    });
+
+    const threadHead = await screen.findByTestId('custom-thread-head');
+    expect(within(threadHead).getByText(message1.text)).toBeInTheDocument();
+    expect(
+      threadHead.querySelector('.str-chat__message-options'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should give the thread parent message the message props of its replies', async () => {
+    const CustomThreadHead = vi.fn<(props: MessageProps) => React.ReactElement>(() => (
+      <div />
+    ));
+    const onMentionsClick = vi.fn();
+    const onUserClick = vi.fn();
+    const renderText = vi.fn();
+
+    await act(() => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        components: { ThreadHead: CustomThreadHead },
+        msgListProps: {
+          messages: [reply1, reply2],
+          onMentionsClick,
+          onUserClick,
+          renderText,
+        },
+        thread: makeThreadStub(channel, message1),
+      });
+    });
+
+    await waitFor(() => {
+      expect(CustomThreadHead.mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          message: expect.objectContaining({ id: message1.id }),
+          onMentionsClick,
+          onUserClick,
+          renderText,
+        }),
+      );
+    });
+  });
+
   it('should render the thread parent message when no head is provided', async () => {
-    // The head is the list's to render: it has to sit inside the scroll container, so `Thread`
-    // cannot place it as a sibling. Resolved from thread context, not passed down.
+    // The list resolves the head from thread context and renders it inside its scroll container,
+    // so `Thread` cannot place it as a sibling.
     await act(() => {
       renderComponent({
         channelProps: { channel },
@@ -435,22 +928,40 @@ describe('MessageList', () => {
     });
   });
 
-  it('should render EmptyStateIndicator with corresponding list type in main message list', async () => {
+  it('should render the ScrollToLatestMessageButton override with the list state', async () => {
+    const ScrollToLatestMessageButton = vi.fn(() => (
+      <div data-testid='custom-scroll-to-latest' />
+    ));
+    renderComponent({
+      channelProps: { channel },
+      chatClient,
+      components: { ScrollToLatestMessageButton },
+      msgListProps: { messages: [message1] },
+    });
+
+    expect(await screen.findByTestId('custom-scroll-to-latest')).toBeInTheDocument();
+    expect(ScrollToLatestMessageButton).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isNotAtLatestMessageSet: false,
+        onClick: expect.any(Function),
+      }),
+      undefined,
+    );
+  });
+
+  it('should render the message list empty state in the main message list', async () => {
     renderComponent({
       channelProps: { channel },
       chatClient,
       msgListProps: { messages: [] },
     });
 
-    await waitFor(() => {
-      expect(EmptyStateIndicatorMock).toHaveBeenCalledWith(
-        expect.objectContaining({ listType: 'message' }),
-        undefined,
-      );
-    });
+    expect(
+      await screen.findByText('Send a message to start the conversation'),
+    ).toBeInTheDocument();
   });
 
-  it('should not render EmptyStateIndicator with corresponding list type in thread', async () => {
+  it('should not render the message list empty state in a thread', async () => {
     renderComponent({
       channelProps: { channel },
       chatClient,
@@ -458,9 +969,10 @@ describe('MessageList', () => {
       thread: makeThreadStub(channel),
     });
 
-    await waitFor(() => {
-      expect(EmptyStateIndicatorMock).toHaveBeenCalledTimes(0);
-    });
+    await screen.findByTestId('reverse-infinite-scroll');
+    expect(
+      screen.queryByText('Send a message to start the conversation'),
+    ).not.toBeInTheDocument();
   });
 
   it('Message UI components should render `Avatar` when the custom prop is provided', async () => {
@@ -491,7 +1003,9 @@ describe('MessageList', () => {
         channel,
       },
       chatClient,
-      msgListProps: fromPartial<MessageListProps>({ groupStyles: () => classNameSuffix }),
+      msgListProps: fromPartial<MessageListProps>({
+        getGroupStyles: () => classNameSuffix,
+      }),
     });
 
     await waitFor(() => {
@@ -514,7 +1028,7 @@ describe('MessageList', () => {
         screen.getAllByTestId(`str-chat__li str-chat__li--${classNameSuffix}`),
       ).toHaveLength(4); // 1 for channel initial message + 3 just sent
     });
-    // MessageErrorIcon has path with id "background" - that is not permitted from the a11i standpoint
+    // MessageErrorIcon has a path with id "background", which a11y rules do not permit.
     // const results = await axe(renderResult.container);
     // expect(results).toHaveNoViolations();
   });
@@ -585,6 +1099,45 @@ describe('MessageList', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(system.text)).toBeInTheDocument();
+    });
+  });
+
+  it("should keep a MessageSystem override's own unsafeHTML when the list doesn't set it", async () => {
+    const MessageSystem = (props: EventComponentProps) => (
+      <EventComponent unsafeHTML {...props} />
+    );
+    const system = generateMessage({
+      html: '<span data-testid="custom-html" />',
+      text: 'system text',
+      type: 'system',
+    });
+
+    renderComponent({
+      channelProps: { channel },
+      chatClient,
+      components: { MessageSystem },
+      msgListProps: { messages: [system] },
+    });
+
+    expect(await screen.findByTestId('custom-html')).toBeInTheDocument();
+  });
+
+  it('should give the system message list item the str-chat__li class', async () => {
+    const system = generateMessage({
+      text: 'system message in a list item',
+      type: 'system',
+    });
+
+    renderComponent({
+      channelProps: { channel },
+      chatClient,
+      msgListProps: {
+        messages: [system],
+      },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(system.text).closest('li')).toHaveClass('str-chat__li');
     });
   });
 
@@ -691,9 +1244,8 @@ describe('MessageList', () => {
 
     it('should display unread messages separator when a channel is marked unread and remove it when marked read by markRead()', async () => {
       const markReadBtnTestId = 'test-mark-read';
-      // The markRead ChannelActionContext handler was removed. Marking read is now a channel
-      // method, and the unread UI is driven by messagePaginator.unreadStateSnapshot which the
-      // Channel's own markChannelRead clears on success — mirror that here.
+      // Marking read is a channel method; clear the unread snapshot that drives the unread UI once
+      // it succeeds.
       const MarkReadButton = () => {
         const channel = useChannel();
         return (
@@ -803,8 +1355,9 @@ describe('MessageList', () => {
       // @ts-expect-error - mock implementation has simplified signature
       const markReadSpy = vi.spyOn(channel, 'markRead').mockResolvedValue(false);
 
-      // The unread separator is driven by messagePaginator.unreadStateSnapshot (populated from the
-      // read state on a first-page query in production). Seed it here to mirror an unread channel.
+      // The unread separator is driven by `messagePaginator.unreadStateSnapshot` (populated from
+      // the read state on a first-page query in production), so seed it to mirror an unread
+      // channel.
       channel.messagePaginator.setUnreadSnapshot({
         firstUnreadMessageId: messages[3].id,
         lastReadAt: messages[2].created_at,
@@ -821,6 +1374,59 @@ describe('MessageList', () => {
       });
 
       expect(screen.queryByTestId(UNREAD_MESSAGES_SEPARATOR_TEST_ID)).toBeInTheDocument();
+      markReadSpy.mockRestore();
+    });
+
+    it('renders one date separator per day when the unread messages start mid-day', async () => {
+      const user = generateUser();
+      const otherUser = generateUser();
+      const messages = ['08:00', '09:00', '11:00', '12:00'].map((time) =>
+        generateMessage({
+          created_at: convertDateToTimestamp(`2026-03-10T${time}:00.000Z`),
+          user: otherUser,
+        }),
+      );
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [
+          {
+            messages,
+            read: [
+              {
+                last_read: messages[1].created_at,
+                last_read_message_id: messages[1].id,
+                unread_messages: 2,
+                user,
+              },
+            ],
+          },
+        ],
+        customUser: user,
+      });
+      // Guards the setup: the list sees the second message as the last one read.
+      expect(channel.lastRead()).toBe(messages[1].created_at);
+
+      // @ts-expect-error - mock implementation has simplified signature
+      const markReadSpy = vi.spyOn(channel, 'markRead').mockResolvedValue(false);
+      channel.messagePaginator.setUnreadSnapshot({
+        firstUnreadMessageId: messages[2].id,
+        lastReadAt: messages[1].created_at,
+        lastReadMessageId: messages[1].id,
+        unreadCount: 2,
+      });
+
+      await act(() => {
+        renderComponent({
+          channelProps: { channel },
+          chatClient: client,
+          msgListProps: { messages },
+        });
+      });
+
+      expect(screen.getAllByTestId('date-separator')).toHaveLength(1);
+      expect(screen.getByTestId(UNREAD_MESSAGES_SEPARATOR_TEST_ID)).toBeInTheDocument();
       markReadSpy.mockRestore();
     });
 
@@ -911,9 +1517,9 @@ describe('MessageList', () => {
           chatClient: client,
           msgListProps: {
             messages: replies,
-            threadList: true,
             withDateSeparator: false,
           },
+          thread: makeThreadStub(channel),
         });
       });
 
@@ -944,7 +1550,7 @@ describe('MessageList', () => {
         }),
       );
 
-      // the channel's snapshot belongs to the channel list: changing it must not re-render the thread
+      // The channel list owns the channel's snapshot: changing it must not re-render the thread.
       const renderCountBeforeChannelChange = renderMessages.mock.calls.length;
       act(() => {
         channel.messagePaginator.unreadStateSnapshot.partialNext({ unreadCount: 7 });
@@ -1032,8 +1638,8 @@ describe('MessageList', () => {
         components = {},
         dispatchMarkUnreadPayload = {},
         entries,
+        inThread = false,
         msgListProps = {},
-        threadList = false,
       }) => {
         const {
           channels: [channel],
@@ -1046,7 +1652,7 @@ describe('MessageList', () => {
             chatClient: client,
             components,
             msgListProps: { messages, ...msgListProps },
-            thread: threadList ? makeThreadStub(channel) : undefined,
+            thread: inThread ? makeThreadStub(channel) : undefined,
           });
         });
 
@@ -1170,7 +1776,7 @@ describe('MessageList', () => {
       it('should not display unread messages notification in thread', async () => {
         await setupTest({
           entries: observerEntriesScrolledBelowSeparator,
-          threadList: true,
+          inThread: true,
         });
         expect(
           screen.queryByTestId(UNREAD_MESSAGES_NOTIFICATION_TEST_ID),
@@ -1221,7 +1827,8 @@ describe('MessageList', () => {
               channel,
             },
             chatClient: client,
-            msgListProps: { messages, threadList: true },
+            msgListProps: { messages },
+            thread: makeThreadStub(channel),
           });
         });
 
@@ -1235,10 +1842,9 @@ describe('MessageList', () => {
         expect(screen.queryByTestId(NEW_MESSAGE_COUNTER_TEST_ID)).not.toBeInTheDocument();
       });
 
-      // These specs describe master's smooth-scroll functionality, expressed against PR #2909's
-      // reactive paginator: scroll-to-latest and jump-to-message animate smoothly (reduced-motion
-      // aware). Smooth scroll-to-latest with the newer page unloaded is deferred until the latest
-      // page renders — the paginator emits a 'jump-to-latest' focus signal that drives the scroll.
+      // Scroll-to-latest and jump-to-message animate smoothly, honoring reduced motion. With the
+      // newer page unloaded, scroll-to-latest waits until the latest page renders: the paginator
+      // emits a 'jump-to-latest' focus signal that drives the scroll.
       it('scrolls to the latest message only after the latest page renders (smoothly)', async () => {
         const olderMessages = [
           generateMessage({ id: 'older-1', text: 'older-1', user: user1 }),
@@ -1260,9 +1866,9 @@ describe('MessageList', () => {
           const [renderedMessages, setRenderedMessages] = React.useState(olderMessages);
           const [canLoadNewer, setCanLoadNewer] = React.useState(true);
 
-          // Scroll-to-latest with the newer page unloaded calls jumpToTheLatestMessage(); the real
-          // paginator loads the latest page and emits a 'jump-to-latest' focus signal that drives
-          // the smooth scroll to the newest message. Emulate that after the deferred.
+          // Scroll-to-latest with the newer page unloaded calls `jumpToTheLatestMessage()`; the
+          // real paginator loads the latest page and emits a 'jump-to-latest' focus signal that
+          // drives the scroll. Emulate that after the deferred.
           React.useEffect(() => {
             vi.spyOn(
               channel.messagePaginator,
@@ -1308,7 +1914,7 @@ describe('MessageList', () => {
 
         fireEvent.click(screen.getByTestId(SCROLL_TO_LATEST_MESSAGE_TEST_ID));
 
-        // Deferred until the latest page renders — nothing scrolls before the jump resolves.
+        // Nothing scrolls before the jump resolves.
         expect(scrollIntoViewMock).not.toHaveBeenCalled();
 
         await act(async () => {
@@ -1467,8 +2073,8 @@ describe('MessageList', () => {
         const MessageListHarness = () => {
           const [renderedMessages, setRenderedMessages] = React.useState(olderMessages);
 
-          // A highlighted/deep-link jump now surfaces through the paginator's message-focus signal
-          // (reason 'jump-to-message'), not a ChannelStateContext `highlightedMessageId` override.
+          // A highlighted or deep-link jump surfaces through the paginator's message-focus signal
+          // (reason 'jump-to-message').
           const jumpToQuotedMessage = React.useCallback(
             () =>
               jumpDeferred.promise.then(() => {
@@ -1558,9 +2164,9 @@ describe('MessageList', () => {
         }
       });
 
-      // Covers the "thread panel covers the channel" case: the jump resolves while the list is
-      // still hidden, so the highlight must survive until the message is actually viewed, and the
-      // scroll must re-center once the list is revealed (relaid out).
+      // Covers a thread panel covering the channel: the jump resolves while the list is hidden, so
+      // the highlight must survive until the message is viewed and the scroll must re-center once
+      // the list is revealed (relaid out).
       it('re-centers on relayout and starts dismissal only once the focused message is viewed', async () => {
         const olderMessages = [
           generateMessage({ id: 'older-1', text: 'older-1', user: user1 }),
@@ -1579,10 +2185,9 @@ describe('MessageList', () => {
           value: scrollIntoViewMock,
         });
 
-        // MessageList spins up several ResizeObservers/IntersectionObservers (floating date
+        // MessageList creates several ResizeObservers and IntersectionObservers (floating date
         // separator, InfiniteScrollPaginator, unread notification, and the focus effect under
-        // test). Track every instance with the elements it observes so the test can drive the
-        // focus effect's own observers precisely instead of whichever was constructed last.
+        // test). Track each with the elements it observes to drive the focus effect's own ones.
         type Tracked<Cb> = { cb: Cb; observed: Element[]; root: Element | null };
         const roInstances: Tracked<ResizeObserverCallback>[] = [];
         const ioInstances: Tracked<IntersectionObserverCallback>[] = [];
@@ -1665,15 +2270,15 @@ describe('MessageList', () => {
         });
         await waitFor(() => expect(screen.getByText('target-2')).toBeInTheDocument());
 
-        // The focus effect's IntersectionObserver is the one watching the target message; its root
-        // is the list, which its ResizeObserver watches too — tie the pair together via that root.
+        // The focus effect's IntersectionObserver is the one watching the target message. Its root
+        // is the list, which its ResizeObserver also watches, so use that root to find the pair.
         const targetEl = document.querySelector('[data-message-id="target-2"]');
         const viewObserver = ioInstances.find((i) => i.observed.includes(targetEl!));
         expect(viewObserver).toBeDefined();
         const focusListEl = viewObserver!.root!;
-        // Several ResizeObservers watch the list element (InfiniteScrollPaginator's scroll listener,
-        // the focus effect's re-center). Fire them all; only the focus effect re-centers via
-        // scrollIntoView, so the assertion below still isolates it.
+        // Several ResizeObservers watch the list element (InfiniteScrollPaginator's scroll
+        // listener, the focus effect's re-center). Fire them all: only the focus effect calls
+        // `scrollIntoView`, so the assertions below still isolate it.
         const relayoutObservers = roInstances.filter((i) =>
           i.observed.includes(focusListEl),
         );
@@ -1701,22 +2306,23 @@ describe('MessageList', () => {
             {} as IntersectionObserver,
           );
 
-        // Initial smooth scroll fired, but the message isn't viewed yet → no dismissal scheduled.
+        // The initial smooth scroll fired but the message is not viewed yet, so no dismissal is
+        // scheduled.
         expect(scrollIntoViewMock).toHaveBeenCalledWith({
           behavior: 'smooth',
           block: 'center',
         });
         expect(scheduleSpy).not.toHaveBeenCalled();
 
-        // A resize with no size change (observer baseline) must not re-center — the initial smooth
-        // scroll would otherwise be interrupted.
+        // A resize with no size change (observer baseline) must not re-center, or it would
+        // interrupt the initial smooth scroll.
         fireResize();
         expect(scrollIntoViewMock).not.toHaveBeenCalledWith({
           behavior: 'auto',
           block: 'center',
         });
 
-        // A genuine relayout (reveal: 0 → full width) re-centers instantly.
+        // A genuine relayout (reveal from 0 to full width) re-centers instantly.
         scrollIntoViewMock.mockClear();
         setListSize(680, 250);
         fireResize();
@@ -1726,11 +2332,11 @@ describe('MessageList', () => {
         });
         expect(scheduleSpy).not.toHaveBeenCalled();
 
-        // Not visible enough → still no dismissal.
+        // Not visible enough: still no dismissal.
         fireIntersection(false, 0, 0);
         expect(scheduleSpy).not.toHaveBeenCalled();
 
-        // Genuinely on screen → dismissal starts now, keyed to the active signal's token.
+        // On screen: the dismissal starts now, keyed to the active signal's token.
         fireIntersection(true, 1, 200);
         expect(scheduleSpy).toHaveBeenCalledWith({ token: 7 });
 
@@ -1747,11 +2353,9 @@ describe('MessageList', () => {
         }
       });
 
-      // PENDING: snap-back prevention (not auto-scrolling to bottom when a loadMoreNewer page merges
-      // in while the user is scrolled up) was part of master's jump-phase engine, which we did NOT
-      // reintroduce with the paginator-native smooth-scroll graft. Left skipped until/unless that
-      // behavior is added; kept here as the paginator-driven spec for it.
-      it.skip('does not auto-scroll to bottom when reaching the latest merged page via loadMoreNewer', async () => {
+      // Snap-back prevention: a loadMoreNewer page that merges into the latest one while the user
+      // is scrolled up does not auto-scroll to the bottom.
+      it('does not auto-scroll to bottom when reaching the latest merged page via loadMoreNewer', async () => {
         const olderMessages = Array.from({ length: 2 }, (_, index) =>
           generateMessage({
             id: `older-${index + 1}`,
@@ -1842,14 +2446,122 @@ describe('MessageList', () => {
           delete HTMLElement.prototype.scrollTo;
         }
       });
+    });
+  });
 
-      // NOTE: the v14 'preserves the viewport on older-message prepend' (#3068) integration test
-      // was removed here. Its assertions pin exact pixel scrollBy/scrollTop values derived from
-      // mocked getBoundingClientRect, which are coupled to master's synchronous prop-driven measure
-      // timing; the paginator's store-driven flow (via SyncPaginator) shifts when the scroll manager
-      // caches measures, so the exact-pixel assertions no longer hold. The underlying prepend
-      // viewport-preservation logic is covered directly by useMessageListScrollManager.test.tsx
-      // ('emits scrollTop delta when messages are prepended').
+  // The reaction selector's dialog ID is the same in both lists. Each list keeps its dialogs in its
+  // own dialog manager, which is what keeps the two dialogs for one message apart.
+  it.each([
+    ['channel-list', 'thread-list'],
+    ['thread-list', 'channel-list'],
+  ])(
+    'opens the reaction selector only in the list it was opened from (%s)',
+    async (openedList, otherList) => {
+      const reactionChannelData = generateChannel({
+        channel: { own_capabilities: ['send-reaction'] },
+        members: [generateMember({ user: user1 }), generateMember({ user: user2 })],
+        messages: [message1],
+      });
+      const client = await getTestClientWithUser({ id: user2.id });
+      useMockedApis(client, [getOrCreateChannelApi(reactionChannelData)]);
+      const reactionChannel = client.channel('messaging', reactionChannelData.channel.id);
+      await reactionChannel.watch();
+      seedPaginator(reactionChannel, [message1]);
+      // The open selector observes its own size to stay positioned.
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+
+      await act(() => {
+        render(
+          <Chat client={client}>
+            <Channel channel={reactionChannel}>
+              <div data-testid='channel-list'>
+                <MessageList />
+              </div>
+              {/* The thread stub reads the channel's paginator, so both lists render message1. */}
+              <ThreadProvider thread={makeThreadStub(reactionChannel)}>
+                <div data-testid='thread-list'>
+                  <MessageList />
+                </div>
+              </ThreadProvider>
+            </Channel>
+          </Chat>,
+        );
+      });
+
+      const reactionButtonIn = (listTestId: string) =>
+        within(screen.getByTestId(listTestId)).getByTestId('message-reaction-action');
+
+      await act(() => {
+        fireEvent.click(reactionButtonIn(openedList));
+      });
+
+      expect(reactionButtonIn(openedList)).toHaveAttribute('aria-expanded', 'true');
+      expect(reactionButtonIn(otherList)).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getAllByTestId('reaction-selector')).toHaveLength(1);
+      expect(
+        within(screen.getByTestId(openedList)).getByTestId('reaction-selector'),
+      ).toBeInTheDocument();
+    },
+  );
+
+  describe('groupByUser', () => {
+    // Three consecutive messages from one user, one second apart so their order is fixed.
+    const renderGroupStyles = async (msgListProps = {}) => {
+      const at = (second: number) => new Date(Date.UTC(2026, 0, 1, 12, 0, second));
+      const messages = [1, 2, 3].map((second) =>
+        generateMessage({ timestamp: at(second), user: user1 }),
+      );
+      let container: HTMLElement;
+      await act(() => {
+        ({ container } = renderComponent({
+          channelProps: { channel },
+          chatClient,
+          msgListProps: { messages, ...msgListProps },
+        }));
+      });
+      return messages.map(({ id }) =>
+        Array.from(container.querySelector(`[data-message-id="${id}"]`)!.classList).find(
+          (className) => className.startsWith('str-chat__li--'),
+        ),
+      );
+    };
+
+    it('groups consecutive messages from one user by default', async () => {
+      expect(await renderGroupStyles()).toEqual([
+        'str-chat__li--top',
+        'str-chat__li--middle',
+        'str-chat__li--bottom',
+      ]);
+    });
+
+    it.each([
+      [{}, true],
+      [{ groupByUser: false }, false],
+    ])(
+      'passes groupByUser and maxTimeBetweenGroupedMessages to a custom getGroupStyles (props: %j)',
+      async (props, expectedGroupByUser) => {
+        const getGroupStyles = vi.fn(() => 'single' as const);
+        await renderGroupStyles({
+          ...props,
+          getGroupStyles,
+          maxTimeBetweenGroupedMessages: 60_000,
+        });
+
+        expect(getGroupStyles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            groupByUser: expectedGroupByUser,
+            maxTimeBetweenGroupedMessages: 60_000,
+          }),
+        );
+      },
+    );
+
+    it('does not group messages by user when set to false', async () => {
+      expect(await renderGroupStyles({ groupByUser: false })).toEqual([
+        'str-chat__li--single',
+        'str-chat__li--single',
+        'str-chat__li--single',
+      ]);
     });
   });
 
@@ -1933,10 +2645,9 @@ describe('MessageList', () => {
   });
 });
 
-// The notification area is rendered here, above `MessageList`'s own
-// `key={getMessageSourceKey(...)}`. A channel or thread switch rebuilds the list inside that key
-// without touching the notification, which keeps its element, its countdown and the panel box it
-// is positioned against. See specs/notification-list-stable-host/spec.md
+// The notification list sits above `MessageList`'s keyed list, so a channel or thread switch
+// rebuilds the list without touching the notification: its element, countdown and positioning box
+// survive.
 describe('MessageList notification area', () => {
   const NOTIFICATION_DURATION = 3000;
 
@@ -1957,10 +2668,10 @@ describe('MessageList notification area', () => {
       await Promise.resolve();
     });
 
-  // `NotificationList` starts a notification's countdown when the list intersects the viewport, and
-  // starts it immediately where there is no `IntersectionObserver` -- the path these tests take,
-  // since jsdom reports no intersections. An earlier describe in this file installs a stub on
-  // `window` without restoring it, so drop it here rather than inheriting one that never fires.
+  // `NotificationList` starts a notification's countdown when the list intersects the viewport, or
+  // immediately when there is no `IntersectionObserver` (the path these tests take, since jsdom
+  // reports no intersections). An earlier describe installs a stub on `window` without restoring
+  // it, so drop it here instead of inheriting one that never fires.
   let inheritedIntersectionObserver: typeof IntersectionObserver | undefined;
 
   beforeEach(() => {
@@ -1975,7 +2686,6 @@ describe('MessageList notification area', () => {
     }
   });
 
-  // https://github.com/GetStream/stream-chat-react/issues/3279
   describe('the notification area across a channel switch', () => {
     const setup = async () => {
       const {
@@ -2028,10 +2738,9 @@ describe('MessageList notification area', () => {
 
       rerender(renderChannel(client, channelB));
 
-      // Whichever panel is now on screen holds the notification, which is what keeps
-      // `position: absolute` resolving against the message list's box. Deliberately does not assert
-      // that the panel element changed: whether the channel subtree remounts is not this mechanism's
-      // business, and it should keep working if that ever stops happening.
+      // Whichever panel is on screen holds the notification, which keeps `position: absolute`
+      // resolving against the message list's box. Whether the panel element changed is not
+      // asserted: that depends on whether the channel subtree remounts.
       expect(currentPanel()).toContainElement(screen.getByTestId('notification-list'));
       expect(screen.getAllByTestId('notification-list')).toHaveLength(1);
     });
@@ -2077,9 +2786,8 @@ describe('MessageList notification area', () => {
     });
   });
 
-  // The notification area belongs to the message list, so it exists exactly when one is mounted --
-  // as it did before this change. These pin that boundary: a switch does not lose it, and a channel
-  // that never had a list does not gain one.
+  // The notification area belongs to the message list, so it exists exactly when one is mounted: a
+  // switch does not lose it, and a channel that never had a list does not gain one.
   describe('the notification area and the message list that owns it', () => {
     const setup = async () => {
       const {
@@ -2119,10 +2827,7 @@ describe('MessageList notification area', () => {
     it('stays on screen when the channel being opened is still bootstrapping', async () => {
       const { channelA, client } = await setup();
       // Never watched: `Channel` renders it without querying, so the switch commits immediately.
-      const bootstrapping = client.channelManager.ensure({
-        id: 'never-watched',
-        type: 'messaging',
-      });
+      const bootstrapping = client.channel('messaging', 'never-watched');
 
       const { rerender } = render(renderChannel(client, channelA));
       raise(client);
@@ -2141,10 +2846,133 @@ describe('MessageList notification area', () => {
       render(renderWithList(client, channelA, false));
       raise(client);
 
-      // No message list has ever existed here, so there is no panel wrapper for the fallback to
-      // catch. Unchanged from before this mechanism: nothing rendered a notification either.
+      // No message list has existed here, so there is no panel wrapper for the fallback to catch.
       expect(screen.queryByTestId('notification-list')).not.toBeInTheDocument();
       expect(client.notifications.notifications).toHaveLength(1);
+    });
+  });
+});
+
+// The "New Messages!" pill is for messages that arrived while the reader was scrolled up. Reading a
+// window older than the latest messages (e.g. after a jump) is the scroll-to-latest button's job.
+describe('MessageList NewMessageNotification', () => {
+  const NEW_MESSAGE_NOTIFICATION_TEST_ID = 'message-notification';
+  const SCROLL_TO_LATEST_MESSAGE_TEST_ID = 'scroll-to-latest-message-button';
+
+  let chatClient: StreamChat;
+  let channel: ChannelType;
+
+  const windowChannelData = generateChannel({
+    members: [generateMember({ user: user1 }), generateMember({ user: user2 })],
+    messages: Array.from({ length: 5 }, (_, index) =>
+      generateMessage({ id: `window-${index}`, text: `window-${index}`, user: user1 }),
+    ),
+  });
+
+  // jsdom has no layout, so give the list a scrollable box and scroll it away from the bottom. The
+  // list reports "scrolled up" only on leaving the bottom, hence the scroll to the bottom first.
+  const scrollUp = () => {
+    const listElement = screen.getByTestId('reverse-infinite-scroll');
+    Object.defineProperties(listElement, {
+      offsetHeight: { configurable: true, value: 250 },
+      scrollHeight: { configurable: true, value: 1000 },
+      scrollTop: { configurable: true, value: 0, writable: true },
+    });
+    fireEvent.scroll(listElement, { target: { scrollTop: 750 } });
+    fireEvent.scroll(listElement, { target: { scrollTop: 0 } });
+  };
+
+  const renderList = async ({ hasMoreNewer }: { hasMoreNewer: boolean }) => {
+    channel.messagePaginator.state.partialNext({ hasMoreHead: hasMoreNewer });
+    render(
+      <Chat client={chatClient}>
+        <Channel channel={channel}>
+          <MessageList />
+        </Channel>
+      </Chat>,
+    );
+    await screen.findByText('window-4');
+  };
+
+  beforeEach(async () => {
+    chatClient = await getTestClientWithUser({ id: 'vishal' });
+    useMockedApis(chatClient, [getOrCreateChannelApi(windowChannelData)]);
+    channel = chatClient.channel('messaging', windowChannelData.channel.id);
+    await channel.watch();
+    vi.spyOn(channel, 'markRead').mockResolvedValue(fromPartial(markReadApi(channel)));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('is not shown for a scrolled-up window older than the latest messages', async () => {
+    await renderList({ hasMoreNewer: true });
+
+    act(() => scrollUp());
+
+    expect(screen.getByTestId(SCROLL_TO_LATEST_MESSAGE_TEST_ID)).toBeInTheDocument();
+    expect(
+      screen.queryByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
+    ).not.toBeInTheDocument();
+  });
+
+  it('is shown when a message from another user arrives while scrolled up', async () => {
+    await renderList({ hasMoreNewer: false });
+
+    act(() => scrollUp());
+    expect(
+      screen.queryByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
+    ).not.toBeInTheDocument();
+
+    act(() =>
+      dispatchMessageNewEvent(
+        chatClient,
+        generateMessage({
+          cid: channel.cid,
+          id: 'arrived',
+          text: 'arrived',
+          user: user2,
+        }),
+        windowChannelData.channel,
+      ),
+    );
+
+    expect(
+      await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
+    ).toBeInTheDocument();
+  });
+
+  describe('pruning', () => {
+    const scrollBackToBottom = () => {
+      const listElement = screen.getByTestId('reverse-infinite-scroll');
+      fireEvent.scroll(listElement, { target: { scrollTop: 750 } });
+    };
+
+    it('suspends pruning while scrolled up', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(true);
+    });
+
+    it('resumes pruning once scrolled back to the bottom', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+      act(() => scrollBackToBottom());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
     });
   });
 });

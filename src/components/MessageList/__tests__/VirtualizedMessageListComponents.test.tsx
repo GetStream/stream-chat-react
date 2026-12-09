@@ -1,12 +1,13 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
-  EmptyPlaceholder,
+  Footer,
   Header,
   Item,
   messageRenderer,
 } from '../VirtualizedMessageListComponents';
+import { VirtualizedMessageListEmptyUI } from '../ListStates';
 import type { VirtuosoContext } from '../VirtualizedMessageList';
 import {
   generateMessage,
@@ -23,33 +24,29 @@ import {
 } from '../../../context';
 import type { ComponentContextValue } from '../../../context';
 import { Chat } from '../../Chat';
+import { EventComponent } from '../../EventComponent';
+import type { EventComponentProps } from '../../EventComponent';
 import { Channel as ChannelComponent } from '../../Channel';
 import { ThreadProvider } from '../../Threads';
-import { MessageUI } from '../../Message';
 import { UnreadMessagesSeparator } from '../UnreadMessagesSeparator';
 import type { GroupStyle, RenderedMessage } from '../utils';
-import type { Channel, StreamChat, Thread } from 'stream-chat';
+import type { Channel, LocalMessage, StreamChat, Thread } from 'stream-chat';
 import { convertDateToTimestamp } from '../../../mock-builders';
 
-// EmptyPlaceholder derives thread-ness from useThreadContext() rather than context.threadList,
-// so a truthy thread must be provided to exercise the thread branch.
+// `VirtualizedMessageListEmptyUI` reads thread-ness from `useThreadContext()`, so provide a truthy thread to
+// exercise the thread branch.
 const threadStub = {} as unknown as Thread;
 
-// MERGE-RECONCILE (test migration): the removed ChannelStateContext / ChannelActionContext
-// providers and the removed ChatViewContext are gone. Item / Header / EmptyPlaceholder only consume
-// ComponentContext + ThreadContext (and TranslationContext via their default sub-components), so
-// they use a lightweight provider wrapper that renders no DOM chrome, keeping the original
-// snapshots intact. Tests that render an actual Message use the real <Chat>/<Channel> providers
-// (renderWithChannel), which supply the full context stack the Message component requires.
-
 const prependOffset = 0;
-const user1 = generateUser();
-const user2 = generateUser();
 let client: StreamChat;
 let channel: Channel;
 
 const PREPEND_OFFSET = 10 ** 7;
 
+// Item, Header and VirtualizedMessageListEmptyUI only consume `ComponentContext`, `ThreadContext` and
+// `TranslationContext` (through their default sub-components), so this wrapper provides just those
+// and renders no DOM chrome. Tests that render a `Message` use `renderWithChannel` instead, which
+// supplies the full context stack.
 const Wrapper = ({
   children,
   componentContext = {},
@@ -105,7 +102,8 @@ describe('VirtualizedMessageComponents', () => {
   });
 
   describe('Item', function () {
-    const processedMessages = [generateMessage()];
+    // A fixed ID: the wrapper carries it as `data-message-id`, which the snapshots record.
+    const processedMessages = [generateMessage({ id: 'item-message' })];
     const withVirtualMessageClasses = { virtualMessage: 'XXX' };
     const withMessageGroupStyles = { [processedMessages[0].id]: 'single' };
     const withoutVirtualMessageClasses = undefined;
@@ -139,96 +137,73 @@ describe('VirtualizedMessageComponents', () => {
     );
   });
 
+  // The list-state part of the Virtuoso context: a channel's loaded list with older messages above.
+  const listContext = (overrides: Partial<VirtuosoContext> = {}) =>
+    ({
+      head: null,
+      loadingEdge: undefined,
+      loadingMore: false,
+      processedMessages: [],
+      ...overrides,
+    }) as unknown as VirtuosoContext;
+
   describe('Header', () => {
     const head = <div>Custom head</div>;
     const CustomLoadingIndicator = () => <div>Custom Loading Indicator</div>;
-    it('should render empty div in Header when not loading more messages', () => {
+
+    it('should render nothing without a Virtuoso context', () => {
       const { container } = renderElements(<Header />);
       expect(container).toBeEmptyDOMElement();
     });
 
-    it('should render LoadingIndicator in Header when loading more messages', () => {
-      const context = { loadingMore: true };
-      const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
-      );
-      expect(container).toMatchSnapshot();
-    });
-
-    it('should render custom LoadingIndicator in Header when loading more messages', () => {
-      const componentContext = { LoadingIndicator: CustomLoadingIndicator };
-      const context = { loadingMore: true };
-      const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
-        componentContext,
-      );
-      expect(container).toMatchInlineSnapshot(`
-        <div>
-          <div
-            class="str-chat__virtual-list__loading"
-          >
-            <div>
-              Custom Loading Indicator
-            </div>
-          </div>
-        </div>
-      `);
-    });
-
-    it('should not render custom LoadingIndicator in Header when not loading more messages', () => {
-      const componentContext = { LoadingIndicator: CustomLoadingIndicator };
-      const { container } = renderElements(<Header />, componentContext);
+    it('should render nothing while no page loads at the top', () => {
+      const { container } = renderElements(<Header context={listContext()} />);
       expect(container).toBeEmptyDOMElement();
     });
 
-    // FIXME: this is a crazy pattern of having to set LoadingIndicator to null so that additionalVirtuosoProps.head can be rendered.
-    it('should not render custom head in Header when loading more messages, but the LoadingIndicator', () => {
-      const context = { head, loadingMore: true };
+    it('should render the LoadingIndicator while an older page loads', () => {
       const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
       );
-      expect(container).toMatchSnapshot();
+      expect(
+        container.querySelector(
+          '.str-chat__virtual-list__loading > .str-chat__loading-indicator',
+        ),
+      ).toBeInTheDocument();
     });
 
-    // FIXME: this is a crazy pattern of having to set LoadingIndicator to null so that additionalVirtuosoProps.head can be rendered.
-    it('should render custom head in Header when LoadingIndicator in component context is set to null', () => {
-      const componentContext = {
-        LoadingIndicator: null,
-      };
-      const context = { head, loadingMore: true };
+    it('should render the custom LoadingIndicator while an older page loads', () => {
       const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
-        componentContext,
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
+        { LoadingIndicator: CustomLoadingIndicator },
       );
       expect(container).toMatchInlineSnapshot(`
         <div>
-          <div>
-            Custom head
+          <div
+            class="str-chat__virtual-list__loading"
+          >
+            <div>
+              Custom Loading Indicator
+            </div>
           </div>
         </div>
       `);
     });
 
-    it('should not render custom head in Header when not loading more messages', () => {
-      const context = { head };
-      const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
-      );
-      expect(container).toMatchInlineSnapshot(`
-        <div>
-          <div>
-            Custom head
-          </div>
-        </div>
-      `);
+    it.each([
+      ['a newer page loads', { loadingEdge: 'bottom' as const, loadingMore: true }],
+      ['the list jumps to a message', { loadingEdge: undefined, loadingMore: true }],
+    ])('should not render the LoadingIndicator while %s', (_, overrides) => {
+      const { container } = renderElements(<Header context={listContext(overrides)} />, {
+        LoadingIndicator: CustomLoadingIndicator,
+      });
+      expect(container).toBeEmptyDOMElement();
     });
 
-    it('should render custom LoadingIndicator instead of head when loading more', () => {
-      const componentContext = { LoadingIndicator: CustomLoadingIndicator };
-      const context = { head, loadingMore: true };
+    it('should render the head above the LoadingIndicator while an older page loads', () => {
       const { container } = renderElements(
-        <Header context={context as unknown as VirtuosoContext} />,
-        componentContext,
+        <Header context={listContext({ head, loadingEdge: 'top', loadingMore: true })} />,
+        { LoadingIndicator: CustomLoadingIndicator },
       );
       expect(container).toMatchInlineSnapshot(`
         <div>
@@ -244,53 +219,235 @@ describe('VirtualizedMessageComponents', () => {
           </div>
         </div>
       `);
+    });
+
+    it('should render the head while no page loads', () => {
+      const { container } = renderElements(<Header context={listContext({ head })} />);
+      expect(container).toMatchInlineSnapshot(`
+        <div>
+          <div>
+            Custom head
+          </div>
+        </div>
+      `);
+    });
+
+    it('should pass the top edge to ListLoadingNextPageUI', () => {
+      const ListEndReachedUI = vi.fn(() => null);
+      const ListLoadingNextPageUI = vi.fn(() => null);
+      renderElements(
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
+        { ListEndReachedUI, ListLoadingNextPageUI },
+      );
+      expect(ListLoadingNextPageUI.mock.lastCall?.[0]).toEqual({
+        isLoading: true,
+        position: 'top',
+      });
+      expect(ListEndReachedUI).not.toHaveBeenCalled();
+    });
+
+    it('should render no loading wrapper while LoadingIndicator is set to null', () => {
+      const { container } = renderElements(
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
+        // Apps turn the spinners off with `null`, which the key's type does not name.
+        { LoadingIndicator: null as unknown as undefined },
+      );
+      expect(container.querySelector('.str-chat__virtual-list__loading')).toBeNull();
+    });
+
+    it('should render ListLoadingNextPageUI over the LoadingIndicator while an older page loads', () => {
+      const ListLoadingNextPageUI = () => <div>Loading older</div>;
+      const { container } = renderElements(
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
+        { ListLoadingNextPageUI, LoadingIndicator: CustomLoadingIndicator },
+      );
+      const wrapper = container.querySelector('.str-chat__virtual-list__loading');
+      expect(wrapper).toHaveTextContent('Loading older');
+      expect(wrapper).not.toHaveTextContent('Custom Loading Indicator');
+    });
+
+    it('should render ListLoadingNextPageUI in its wrapper while the LoadingIndicator is null', () => {
+      const ListLoadingNextPageUI = () => <div>Loading older</div>;
+      const { container } = renderElements(
+        <Header context={listContext({ loadingEdge: 'top', loadingMore: true })} />,
+        {
+          ListLoadingNextPageUI,
+          LoadingIndicator: null as unknown as undefined,
+        },
+      );
+      expect(
+        container.querySelector('.str-chat__virtual-list__loading'),
+      ).toHaveTextContent('Loading older');
+    });
+
+    it('should render the head alone when ListLoadingNextPageUI renders nothing', () => {
+      const { container } = renderElements(
+        <Header context={listContext({ head, loadingEdge: 'top', loadingMore: true })} />,
+        { ListLoadingNextPageUI: () => null },
+      );
+      expect(container).toHaveTextContent('Custom head');
+      expect(container.querySelector('.str-chat__loading-indicator')).toBeNull();
     });
   });
 
-  describe('EmptyPlaceholder', () => {
+  describe('Footer', () => {
+    it.each([
+      ['without a Virtuoso context', undefined],
+      ['while no page loads', listContext()],
+      [
+        'while an older page loads',
+        listContext({ loadingEdge: 'top', loadingMore: true }),
+      ],
+    ])('should render nothing %s', (_, context) => {
+      const { container } = renderElements(<Footer context={context} />);
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it('should render ListLoadingNextPageUI at the bottom while a newer page loads', () => {
+      const ListLoadingNextPageUI = vi.fn(() => <div>Loading newer</div>);
+      const { container } = renderElements(
+        <Footer
+          context={listContext({
+            loadingEdge: 'bottom',
+            loadingMore: true,
+          })}
+        />,
+        { ListLoadingNextPageUI },
+      );
+      expect(
+        container.querySelector('.str-chat__virtual-list__loading'),
+      ).toHaveTextContent('Loading newer');
+      expect(ListLoadingNextPageUI.mock.lastCall?.[0]).toEqual({
+        isLoading: true,
+        position: 'bottom',
+      });
+    });
+
+    it('should render ListLoadingNextPageUI over the LoadingIndicator while a newer page loads', () => {
+      const ListLoadingNextPageUI = () => <div>Loading newer</div>;
+      const { container } = renderElements(
+        <Footer context={listContext({ loadingEdge: 'bottom', loadingMore: true })} />,
+        {
+          ListLoadingNextPageUI,
+          LoadingIndicator: () => <div>Custom Loading Indicator</div>,
+        },
+      );
+      const wrapper = container.querySelector('.str-chat__virtual-list__loading');
+      expect(wrapper).toHaveTextContent('Loading newer');
+      expect(wrapper).not.toHaveTextContent('Custom Loading Indicator');
+    });
+
+    it('should render no loading wrapper at the bottom for a null LoadingIndicator', () => {
+      const { container } = renderElements(
+        <Footer context={listContext({ loadingEdge: 'bottom', loadingMore: true })} />,
+        { LoadingIndicator: null as unknown as undefined },
+      );
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it('should render the default LoadingIndicator while a newer page loads', () => {
+      const { container } = renderElements(
+        <Footer context={listContext({ loadingEdge: 'bottom', loadingMore: true })} />,
+      );
+      expect(container.querySelector('.str-chat__loading-indicator')).toBeInTheDocument();
+    });
+  });
+
+  describe('VirtualizedMessageListEmptyUI', () => {
     const EmptyStateIndicator = ({ listType }: { listType?: string }) => (
       <div data-listtype={listType}>Custom EmptyStateIndicator</div>
     );
-    const NullEmptyStateIndicator = null;
-    const componentContext = { EmptyStateIndicator };
-    it('should render for main message list by default', () => {
-      const { container } = renderElements(<EmptyPlaceholder />);
-      expect(container).toMatchSnapshot();
-    });
+    const emptyContext = listContext();
 
-    it('should render empty for thread by default', () => {
-      const { container } = renderElements(
-        <EmptyPlaceholder context={{ threadList: true } as unknown as VirtuosoContext} />,
-        undefined,
-        threadStub,
-      );
-      expect(container).toBeEmptyDOMElement();
-    });
-    it('should render custom EmptyStateIndicator for main message list', () => {
-      const { container } = renderElements(<EmptyPlaceholder />, componentContext);
-      expect(container).toMatchSnapshot();
-    });
-
-    it('should render custom EmptyStateIndicator for thread', () => {
-      const { container } = renderElements(
-        <EmptyPlaceholder context={{ threadList: true } as unknown as VirtuosoContext} />,
-        componentContext,
-        threadStub,
-      );
-      expect(container).toMatchSnapshot();
-    });
-
-    it('should render empty if EmptyStateIndicator nullified', () => {
-      const componentContext = { EmptyStateIndicator: NullEmptyStateIndicator };
-      const { container } = renderElements(<EmptyPlaceholder />, componentContext);
+    it('should render nothing without a Virtuoso context', () => {
+      const { container } = renderElements(<VirtualizedMessageListEmptyUI />);
       expect(container).toBeEmptyDOMElement();
     });
 
-    it('should render empty in thread if EmptyStateIndicator nullified', () => {
-      const componentContext = { EmptyStateIndicator: NullEmptyStateIndicator };
+    it('should render the default empty state for the main message list', () => {
       const { container } = renderElements(
-        <EmptyPlaceholder context={{ threadList: true } as unknown as VirtuosoContext} />,
-        componentContext,
+        <VirtualizedMessageListEmptyUI context={emptyContext} />,
+      );
+      expect(container.querySelector('.str-chat__empty-channel')).toHaveTextContent(
+        'Send a message to start the conversation',
+      );
+    });
+
+    it('should render ListEmptyUI', () => {
+      const ListEmptyUI = vi.fn(() => <div>Custom ListEmptyUI</div>);
+      renderElements(<VirtualizedMessageListEmptyUI context={emptyContext} />, {
+        ListEmptyUI,
+      });
+      expect(screen.getByText('Custom ListEmptyUI')).toBeInTheDocument();
+      expect(ListEmptyUI.mock.lastCall?.[0]).toEqual({});
+    });
+
+    it('should render the deprecated EmptyStateIndicator instead of ListEmptyUI while set', () => {
+      const ListEmptyUI = vi.fn(() => null);
+      renderElements(<VirtualizedMessageListEmptyUI context={emptyContext} />, {
+        EmptyStateIndicator,
+        ListEmptyUI,
+      });
+      expect(screen.getByText('Custom EmptyStateIndicator')).toHaveAttribute(
+        'data-listtype',
+        'message',
+      );
+      expect(ListEmptyUI).not.toHaveBeenCalled();
+    });
+
+    it('should render nothing while messages are loaded', () => {
+      const ListEmptyUI = vi.fn(() => null);
+      const { container } = renderElements(
+        <VirtualizedMessageListEmptyUI
+          context={listContext({
+            processedMessages: [generateMessage()],
+          } as Partial<VirtuosoContext>)}
+        />,
+        { EmptyStateIndicator, ListEmptyUI },
+      );
+      expect(container).toBeEmptyDOMElement();
+      expect(ListEmptyUI).not.toHaveBeenCalled();
+    });
+
+    it('should render the empty state while a page loads into the empty list', () => {
+      const ListEmptyUI = vi.fn(() => <div data-testid='empty-list' />);
+      renderElements(
+        <VirtualizedMessageListEmptyUI context={listContext({ loadingMore: true })} />,
+        {
+          ListEmptyUI,
+        },
+      );
+      expect(screen.getByTestId('empty-list')).toBeInTheDocument();
+    });
+
+    it('should render nothing for a thread by default', () => {
+      const ListEmptyUI = vi.fn(() => null);
+      const { container } = renderElements(
+        <VirtualizedMessageListEmptyUI context={listContext()} />,
+        { ListEmptyUI },
+        threadStub,
+      );
+      expect(container).toBeEmptyDOMElement();
+      expect(ListEmptyUI).not.toHaveBeenCalled();
+    });
+
+    it('should render the deprecated EmptyStateIndicator with listType thread in a thread', () => {
+      renderElements(
+        <VirtualizedMessageListEmptyUI context={listContext()} />,
+        { EmptyStateIndicator },
+        threadStub,
+      );
+      expect(screen.getByText('Custom EmptyStateIndicator')).toHaveAttribute(
+        'data-listtype',
+        'thread',
+      );
+    });
+
+    it('should render nothing in a thread if EmptyStateIndicator nullified', () => {
+      const { container } = renderElements(
+        <VirtualizedMessageListEmptyUI context={listContext()} />,
+        { EmptyStateIndicator: null },
+        threadStub,
       );
       expect(container).toBeEmptyDOMElement();
     });
@@ -358,6 +515,116 @@ describe('VirtualizedMessageComponents', () => {
           messageGroupStyles[processedMessages[0].id],
         ]);
       });
+
+      describe('list-wide message props', () => {
+        const author = generateUser({ name: 'author' });
+        const mentionedUser = generateUser({ name: 'mentioned' });
+
+        // Renders one message with the default message UI, so the props reach real DOM handlers.
+        const renderMessage = async (
+          message: LocalMessage,
+          messageProps: Partial<VirtuosoContext>,
+        ) => {
+          const virtuosoContext = {
+            ...messageProps,
+            channel,
+            messageGroupStyles: {},
+            numItemsPrepended,
+            ownMessagesDeliveredToOthers: {},
+            ownMessagesReadByOthers: {},
+            processedMessages: [message],
+            virtuosoRef: { current: {} },
+          } as unknown as VirtuosoContext;
+          let result: ReturnType<typeof render>;
+          // eslint-disable-next-line require-await
+          await act(async () => {
+            result = renderWithChannel(
+              messageRenderer(virtuosoIndex, undefined, virtuosoContext),
+            );
+          });
+          return result!;
+        };
+
+        const mentionMessage = () =>
+          generateMessage({
+            mentioned_users: [mentionedUser],
+            text: `@${mentionedUser.name} hello`,
+            user: author,
+          });
+
+        it('should call onMentionsClick and onMentionsHover with the message', async () => {
+          const onMentionsClick = vi.fn();
+          const onMentionsHover = vi.fn();
+          const message = mentionMessage();
+          await renderMessage(message, { onMentionsClick, onMentionsHover });
+
+          const text = screen.getByTestId('message-text-inner-wrapper');
+          fireEvent.click(text);
+          fireEvent.mouseOver(text);
+
+          expect(onMentionsClick).toHaveBeenCalledTimes(1);
+          expect(onMentionsClick).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: message.id }),
+          );
+          expect(onMentionsHover).toHaveBeenCalledTimes(1);
+          expect(onMentionsHover).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: message.id }),
+          );
+        });
+
+        it('should call onUserClick and onUserHover with the message author', async () => {
+          const onUserClick = vi.fn();
+          const onUserHover = vi.fn();
+          await renderMessage(generateMessage({ user: author }), {
+            onUserClick,
+            onUserHover,
+          });
+
+          const avatar = screen.getByTitle(author.name as string);
+          fireEvent.click(avatar);
+          fireEvent.mouseOver(avatar);
+
+          expect(onUserClick).toHaveBeenCalledTimes(1);
+          expect(onUserClick).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: author.id }),
+          );
+          expect(onUserHover).toHaveBeenCalledTimes(1);
+          expect(onUserHover).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ id: author.id }),
+          );
+        });
+
+        it('should render the message HTML when unsafeHTML is set', async () => {
+          await renderMessage(
+            generateMessage({
+              html: '<span data-testid="custom-html" />',
+              user: author,
+            }),
+            { unsafeHTML: true },
+          );
+
+          expect(screen.getByTestId('custom-html')).toBeInTheDocument();
+        });
+
+        it('should render the message text instead of its HTML without unsafeHTML', async () => {
+          await renderMessage(
+            generateMessage({
+              html: '<span data-testid="custom-html" />',
+              text: 'plain text',
+              user: author,
+            }),
+            {},
+          );
+
+          expect(screen.queryByTestId('custom-html')).not.toBeInTheDocument();
+          expect(screen.getByText('plain text')).toBeInTheDocument();
+        });
+      });
+
       it('should render nothing if MessageSystem component is undefined for system messages', () => {
         const virtuosoContext = {
           numItemsPrepended,
@@ -391,6 +658,88 @@ describe('VirtualizedMessageComponents', () => {
           ),
         );
         expect(screen.getByText(text)).toBeInTheDocument();
+      });
+
+      describe('system message HTML', () => {
+        // Renders a system message that has both HTML and text with the default MessageSystem.
+        const renderSystemMessage = (unsafeHTML?: boolean) => {
+          const virtuosoContext = {
+            MessageSystem: EventComponent,
+            numItemsPrepended,
+            processedMessages: [
+              generateMessage({
+                html: '<span data-testid="custom-html" />',
+                text: 'system text',
+                type: 'system',
+              }),
+            ],
+            unsafeHTML,
+          };
+          render(
+            messageRenderer(
+              virtuosoIndex,
+              undefined,
+              virtuosoContext as unknown as VirtuosoContext,
+            ),
+          );
+        };
+
+        it("should render a system message's HTML when unsafeHTML is set", () => {
+          renderSystemMessage(true);
+
+          expect(screen.getByTestId('custom-html')).toBeInTheDocument();
+          expect(screen.queryByText('system text')).not.toBeInTheDocument();
+        });
+
+        describe('with a MessageSystem override that sets its own unsafeHTML', () => {
+          const MessageSystem = (props: EventComponentProps) => (
+            <EventComponent unsafeHTML {...props} />
+          );
+          const renderWithOverride = (unsafeHTML?: boolean) => {
+            const virtuosoContext = {
+              MessageSystem,
+              numItemsPrepended,
+              processedMessages: [
+                generateMessage({
+                  html: '<span data-testid="custom-html" />',
+                  text: 'system text',
+                  type: 'system',
+                }),
+              ],
+              unsafeHTML,
+            };
+            render(
+              messageRenderer(
+                virtuosoIndex,
+                undefined,
+                virtuosoContext as unknown as VirtuosoContext,
+              ),
+            );
+          };
+
+          it("should keep the override's value when the list doesn't set unsafeHTML", () => {
+            renderWithOverride();
+
+            expect(screen.getByTestId('custom-html')).toBeInTheDocument();
+          });
+
+          it('should pass unsafeHTML false from the list over the override', () => {
+            renderWithOverride(false);
+
+            expect(screen.getByText('system text')).toBeInTheDocument();
+            expect(screen.queryByTestId('custom-html')).not.toBeInTheDocument();
+          });
+        });
+
+        it.each([false, undefined])(
+          "should render a system message's text when unsafeHTML is %s",
+          (unsafeHTML) => {
+            renderSystemMessage(unsafeHTML);
+
+            expect(screen.getByText('system text')).toBeInTheDocument();
+            expect(screen.queryByTestId('custom-html')).not.toBeInTheDocument();
+          },
+        );
       });
 
       it('should render nothing if DateSeparator component is undefined for custom message type date', () => {
@@ -480,8 +829,7 @@ describe('VirtualizedMessageComponents', () => {
             channels: [markUnreadChannel],
             client: markUnreadClient,
           } = await initClientWithChannels();
-          // messageRenderer's getIsFirstUnreadMessage now requires a channel on the context
-          // (returns false without one), so inject the created channel into the context.
+          // `getIsFirstUnreadMessage` returns false without a channel on the context, so add one.
           const ctx = {
             ...virtuosoContext,
             channel: markUnreadChannel,
@@ -549,10 +897,8 @@ describe('VirtualizedMessageComponents', () => {
           expect(container.querySelector('.message-component')).toBeInTheDocument();
         });
 
-        // MERGE-RECONCILE (behavior change): getIsFirstUnreadMessage now short-circuits on
-        // `!unreadCount` before considering `firstUnreadMessageId` (unread separator is
-        // snapshot-driven per the source comment). A known first-unread id no longer forces the
-        // separator when the unread count is 0, so this now asserts the separator is NOT rendered.
+        // `getIsFirstUnreadMessage` returns false on a falsy `unreadCount` before considering
+        // `firstUnreadMessageId`: the unread separator is snapshot-driven.
         it('should not be rendered if unread count is falsy even when the first unread message is known', async () => {
           const { container } = await renderMarkUnread({
             virtuosoContext: {
@@ -617,90 +963,6 @@ describe('VirtualizedMessageComponents', () => {
           expect(container.querySelector('.message-component')).toBeInTheDocument();
         });
       });
-
-      // In v14, grouping CSS classes (groupedByUser, firstOfGroup, endOfGroup) are no longer
-      // derived inside messageRenderer. The messageGroupStyles map determines groupStyles prop
-      // passed to Message, but the --group/--first/--end CSS classes are only applied when
-      // the Message component receives groupedByUser/firstOfGroup/endOfGroup props directly.
-      it.each([
-        ['not ', 'by default', 'not ', false],
-        ['not ', '(grouping CSS classes are now set externally)', 'not ', true],
-      ])(
-        'should %sgroup messages %s and mark the first and the last group message',
-        (_, __, ___, shouldGroupByUser) => {
-          const virtuosoRef = { current: {} };
-          const user1MessageGroup = [
-            generateMessage({ user: user1 }),
-            generateMessage({ user: user1 }),
-            generateMessage({ user: user1 }),
-            generateMessage({ user: user1 }),
-          ];
-          const processedMessages = [
-            generateMessage({ user: user2 }),
-            ...user1MessageGroup,
-            generateMessage({ user: user2 }),
-          ];
-
-          // In v14, grouping is pre-computed and passed via messageGroupStyles
-          // rather than being computed inside messageRenderer via shouldGroupByUser
-          const messageGroupStyles = {};
-          if (shouldGroupByUser) {
-            // user2 message (single)
-            messageGroupStyles[processedMessages[0].id] = 'single';
-            // user1 group: top, middle, middle, bottom
-            messageGroupStyles[processedMessages[1].id] = 'top';
-            messageGroupStyles[processedMessages[2].id] = 'middle';
-            messageGroupStyles[processedMessages[3].id] = 'middle';
-            messageGroupStyles[processedMessages[4].id] = 'bottom';
-            // user2 message (single)
-            messageGroupStyles[processedMessages[5].id] = 'single';
-          }
-
-          const { container } = renderWithChannel(
-            <>
-              {processedMessages.map((_, numItemsPrepended) => {
-                const virtuosoContext = {
-                  messageGroupStyles,
-                  numItemsPrepended,
-                  ownMessagesDeliveredToOthers: {},
-                  ownMessagesReadByOthers: {},
-                  prependOffset,
-                  processedMessages,
-                  shouldGroupByUser,
-                  virtuosoRef,
-                };
-                return (
-                  <div key={numItemsPrepended}>
-                    {messageRenderer(
-                      virtuosoIndex,
-                      undefined,
-                      virtuosoContext as unknown as VirtuosoContext,
-                    )}
-                  </div>
-                );
-              })}
-            </>,
-            { MessageUI },
-          );
-          const messageElements = container.querySelectorAll('.str-chat__message');
-
-          // Grouping CSS classes (--group, --first, --end) are no longer applied via
-          // messageRenderer in v14; they require explicit groupedByUser/firstOfGroup/endOfGroup
-          // props to be passed to the Message component from higher up the tree.
-          // Here we verify that messages render without grouping classes.
-          const firstGroupItemClass = 'str-chat__virtual-message__wrapper--first';
-          const lastGroupItemClass = 'str-chat__virtual-message__wrapper--end';
-          expect(
-            container.getElementsByClassName('str-chat__virtual-message__wrapper--group'),
-          ).toHaveLength(0);
-
-          expect(container.getElementsByClassName(firstGroupItemClass)).toHaveLength(0);
-          expect(container.getElementsByClassName(lastGroupItemClass)).toHaveLength(0);
-
-          // Verify that messages are rendered
-          expect(messageElements.length).toBe(processedMessages.length);
-        },
-      );
     });
   });
 });

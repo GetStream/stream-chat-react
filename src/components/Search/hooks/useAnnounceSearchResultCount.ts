@@ -3,32 +3,46 @@ import type { RefObject } from 'react';
 import type { SearchSource } from 'stream-chat';
 
 import { useInteractionAnnouncements } from '../../Accessibility';
+import { getErrorShownInPlaceOfList } from '../../ListStates/utils';
 import { useMutationObserver } from '../../UtilityComponents/hooks/useMutationObserver';
 
 const OPTION_SELECTOR = '[role="option"]';
 
+/** The source shows the error of its failed first page in place of its results. */
+const showsFirstPageLoadError = (source: SearchSource) => {
+  const { isLoading, items, lastQueryError } = source.state.getLatestValue();
+  return !!getErrorShownInPlaceOfList({
+    hasItemsToShow: !!items?.length,
+    isLoading,
+    lastQueryError,
+  });
+};
+
+/** The source has no results yet: its first page is loading, or failed (also while it retries). */
+const hasNoResultsYet = (source: SearchSource) => {
+  const { isLoading, items } = source.state.getLatestValue();
+  return (isLoading && !items?.length) || showsFirstPageLoadError(source);
+};
+
+/** The source has loaded every result: none is left to load and its first page did not fail. */
+const hasLoadedAllResults = (source: SearchSource) => {
+  const { hasNext, isLoading } = source.state.getLatestValue();
+  return !hasNext && !isLoading && !showsFirstPageLoadError(source);
+};
+
 /**
- * Announces how many items are listed in the search results — and, when the list is fully loaded,
- * folds the "all results loaded" end-of-list status into that SAME announcement.
+ * Announces how many `[role="option"]` elements are listed in `containerRef`, whatever the result
+ * source. Once every active source is fully loaded, the "all results loaded" status joins the same
+ * announcement so that it cannot supersede the count.
  *
- * The count is taken from the rendered options (`[role="option"]`) in `containerRef`, observed with
- * {@link useMutationObserver} — so it is source-agnostic (works across channels/messages/users and
- * any custom result component) and reflects exactly what the user sees. Delivery goes through the
- * shared {@link useInteractionAnnouncements} registry (`search.resultCount`), which debounces the
- * value so it lands once results settle (after the screen reader's typing echo) instead of on every
- * change.
+ * The announcement goes through the debounced `search.resultCount` interaction and is made only
+ * when the count or the loaded status changes, so an in-place update of a result row is not
+ * repeated. No results are not announced while a source loads its first page or shows that it
+ * failed: the search has not found nothing. Becoming inactive cancels a pending announcement.
  *
- * `allResultsLoaded` is derived (when the announcement fires) from the active sources' latest state:
- * true only when every active source has no next page and is not loading. Carrying it in the count
- * message — rather than as a separate live-region announcement — keeps the end-of-list status from
- * competing with (and superseding) the count.
- *
- * The observer fires on every subtree mutation, but the announcement is made only when the
- * `count`/`allResultsLoaded` SIGNATURE changes — so an in-place action (e.g. muting a channel in a
- * result, which re-renders the row without changing the count) does not re-announce. It also bails
- * while inactive: gated on `active` (an in-progress search with a query) so it never fires during
- * presearch, and the pending (debounced) count is cancelled — and the signature reset — when search
- * is exited, so a stale count is not spoken after the results are gone.
+ * @param containerRef - Element that contains the result options.
+ * @param active - Whether to observe and announce, e.g. only while a search query is present.
+ * @param activeSources - Sources whose pagination state decides whether all results are loaded.
  */
 export const useAnnounceSearchResultCount = (
   containerRef: RefObject<HTMLElement | null>,
@@ -43,14 +57,17 @@ export const useAnnounceSearchResultCount = (
     () => {
       if (!active) return;
       const count = containerRef.current?.querySelectorAll(OPTION_SELECTOR).length ?? 0;
+      if (count === 0 && activeSources.some(hasNoResultsYet)) {
+        // The search has not found nothing (yet): drop a count scheduled earlier, and let the next
+        // settled state announce.
+        lastSignatureRef.current = null;
+        cancelInteraction('search.resultCount');
+        return;
+      }
       const allResultsLoaded =
-        activeSources.length > 0 &&
-        activeSources.every((source) => {
-          const { hasNext, isLoading } = source.state.getLatestValue();
-          return !hasNext && !isLoading;
-        });
+        activeSources.length > 0 && activeSources.every(hasLoadedAllResults);
 
-      // Announce only when the meaningful state changes, not on every re-render of a result row.
+      // Skip mutations that change neither value, such as a result row re-rendering in place.
       const signature = `${count}|${allResultsLoaded}`;
       if (signature === lastSignatureRef.current) return;
       lastSignatureRef.current = signature;

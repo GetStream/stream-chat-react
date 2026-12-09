@@ -1,4 +1,14 @@
 export * from './AIMarkdown';
 export * from './AIMessageComposer';
 export * from './AIStateIndicator/AIStateIndicator';
+export * from './Conversation';
+export * from './GenerativeUI';
+export * from './hooks/useHeardText';
+export * from './Message';
+export * from './MessageParts';
+export * from './Reasoning';
 export * from './StreamingMessage/StreamingMessage';
+export * from './Suggestions/AISuggestions';
+export { ThemeScopeProvider } from './themeScope';
+export * from './ToolCalls';
+export * from './VoiceVisualization';

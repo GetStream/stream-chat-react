@@ -1,15 +1,22 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { RenderResult } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
-import { ChannelHeader } from '../ChannelHeader';
+import { ChannelHeader, ChannelHeaderSubtitle } from '../ChannelHeader';
 
-// MERGE-RECONCILE (test migration): the deleted ChannelStateContext/ChatContext mock providers were
-// replaced by the real <Chat client><Channel channel> tree (which supplies the channel instance,
-// translation and component contexts). Component-slot overrides are provided via
-// <WithComponents> nested inside <Channel>.
 import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';
+import { ChannelInstanceProvider } from '../../../context';
+import { Streami18n } from '../../../i18n';
 import { WithComponents } from '../../../context/WithComponents';
 import {
   defaultWorkspaceNavigation,
@@ -28,15 +35,18 @@ import {
 } from '../../../mock-builders';
 import { axe } from '../../../../axe-helper';
 import { ChannelAvatar } from '../../Avatar';
+import { TypingIndicatorHeader } from '../../TypingIndicator';
+import { useChannelHeaderOnlineStatus } from '../hooks/useChannelHeaderOnlineStatus';
 import type {
   ChannelAPIResponse,
   ChannelResponse,
+  ChannelState,
   Channel as ChannelType,
   StreamChat,
   UserResponse,
 } from 'stream-chat';
 import type { ComponentContextValue } from '../../../context';
-import type { ChannelHeaderProps } from '../ChannelHeader';
+import type { ChannelHeaderProps, ChannelHeaderTitleProps } from '../ChannelHeader';
 import type { GenerateChannelOptions } from '../../../mock-builders/generator/channel';
 
 const AVATAR_IMG_TEST_ID = 'avatar-img';
@@ -50,53 +60,68 @@ const defaultChannelState = {
   members: [generateMember({ user: user1 }), generateMember({ user: user2 })],
 };
 
-// stream-chat v10: channel custom data is nested - `channel.data.custom.name` /
-// `channel.data.custom.image` (the display helpers read exactly those paths).
+// Channel custom data is nested: `channel.data.custom.name` and `channel.data.custom.image`, the
+// paths the display helpers read.
 const channelCustom = (custom: Record<string, unknown>) => ({ custom });
 
-const renderComponentBase = ({
-  channel,
-  client,
-  componentOverrides,
-  props,
-}: {
+type RenderOptions = {
   channel: ChannelType;
   client: StreamChat;
   componentOverrides?: Partial<ComponentContextValue>;
   props?: ChannelHeaderProps;
-}) =>
-  render(
-    <Chat client={client}>
-      <Channel channel={channel}>
-        <WithComponents overrides={componentOverrides ?? {}}>
-          <ChannelHeader {...props} />
-        </WithComponents>
-      </Channel>
-    </Chat>,
-  );
+};
+
+const headerTree = ({ channel, client, componentOverrides, props }: RenderOptions) => (
+  <Chat client={client}>
+    <Channel channel={channel}>
+      <WithComponents overrides={componentOverrides ?? {}}>
+        <ChannelHeader {...props} />
+      </WithComponents>
+    </Channel>
+  </Chat>
+);
+
+const renderComponentBase = (options: RenderOptions) => render(headerTree(options));
 
 async function renderComponent({
   channelData,
   channelType = 'messaging',
   props,
+  typing,
 }: {
   channelData?: Partial<ChannelResponse> & Record<string, unknown>;
   channelType?: string;
   props?: ChannelHeaderProps;
+  typing?: ChannelType['state']['typing'];
 } = {}) {
   client = await getTestClientWithUser(user1);
   testChannel1 = generateChannel({ ...defaultChannelState, channel: channelData });
   /* eslint-disable-next-line react-hooks/rules-of-hooks */
   useMockedApis(client, [getOrCreateChannelApi(testChannel1)]);
-  const channel = client.channelManager.ensure({
-    data: channelData,
-    id: testChannel1.channel.id,
-    type: channelType,
-  });
+  const channel = client.channel(channelType, testChannel1.channel.id, channelData);
   await channel.query();
+  if (typing) channel.state.typing = typing;
 
   return renderComponentBase({ channel, client, props });
 }
+
+// Renders the header for another channel, named `next-channel`, in the same tree, as switching
+// channels in one slot does.
+const renderNextChannel = async (
+  rerender: RenderResult['rerender'],
+  props?: ChannelHeaderProps,
+) => {
+  const nextChannelData = generateChannel({
+    ...defaultChannelState,
+    channel: channelCustom({ name: 'next-channel' }),
+  });
+  /* eslint-disable-next-line react-hooks/rules-of-hooks */
+  useMockedApis(client, [getOrCreateChannelApi(nextChannelData)]);
+  const nextChannel = client.channel('messaging', nextChannelData.channel.id);
+  await nextChannel.query();
+
+  rerender(headerTree({ channel: nextChannel, client, props }));
+};
 
 afterEach(cleanup);
 
@@ -138,6 +163,13 @@ describe('ChannelHeader', () => {
     expect(getByText('Custom Title')).toBeInTheDocument();
   });
 
+  it('keeps an empty title passed to it empty', async () => {
+    const { container } = await renderComponent({ props: { title: '' } });
+    expect(
+      container.querySelector('.str-chat__channel-header__data__title'),
+    ).toBeEmptyDOMElement();
+  });
+
   it('should render subtitle area for online status', async () => {
     const { container } = await renderComponent({
       channelData: {
@@ -147,11 +179,10 @@ describe('ChannelHeader', () => {
     });
     const results = await axe(container);
     expect(results).toHaveNoViolations();
-    // The subtitle area now shows online status or typing indicator, not channel.data.subtitle
     const subtitleEl = container.querySelector(
       '.str-chat__channel-header__data__subtitle',
     );
-    // Subtitle renders when there is member count and thus online status text
+    // The subtitle renders because a member count yields online status text.
     await waitFor(() => {
       expect(subtitleEl).toBeInTheDocument();
     });
@@ -174,6 +205,31 @@ describe('ChannelHeader', () => {
     });
   });
 
+  it('shows the active member count in the subtitle when the channel has one', async () => {
+    await renderComponent({
+      channelData: {
+        ...channelCustom({ image: 'image.jpg', name: 'test-channel-1' }),
+        active_member_count: 8,
+        member_count: 10,
+      },
+    });
+
+    expect(await screen.findByText(/^8 members/)).toBeInTheDocument();
+    expect(screen.queryByText(/^10 members/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the subtitle and shows zero when the channel has members but none are active', async () => {
+    await renderComponent({
+      channelData: {
+        ...channelCustom({ image: 'image.jpg', name: 'test-channel-1' }),
+        active_member_count: 0,
+        member_count: 10,
+      },
+    });
+
+    expect(await screen.findByText(/^0 members/)).toBeInTheDocument();
+  });
+
   it('should display correct member_count in subtitle', async () => {
     const { container } = await renderComponent({
       channelData: {
@@ -190,6 +246,116 @@ describe('ChannelHeader', () => {
     });
   });
 
+  describe('typing', () => {
+    it('shows the typing indicator while another user types in the channel', async () => {
+      await renderComponent({
+        typing: { [user2.id]: fromPartial({ type: 'typing.start', user: user2 }) },
+      });
+
+      expect(await screen.findByTestId('typing-indicator-header')).toBeInTheDocument();
+    });
+
+    it('ignores typing in a thread and by the current user', async () => {
+      await renderComponent({
+        typing: {
+          [user1.id]: fromPartial({ type: 'typing.start', user: user1 }),
+          [user2.id]: fromPartial({
+            parent_id: 'parent-message',
+            type: 'typing.start',
+            user: user2,
+          }),
+        },
+      });
+
+      expect(screen.queryByTestId('typing-indicator-header')).not.toBeInTheDocument();
+    });
+
+    // The header lingers as long as the message-list `TypingIndicator`, which hides 2s after typing
+    // stops.
+    describe('after typing stops', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('keeps the typing indicator for the hide delay, then shows the online status', async () => {
+        const { container } = await renderComponent({
+          channelData: { member_count: 5 },
+          typing: { [user2.id]: fromPartial({ type: 'typing.start', user: user2 }) },
+        });
+        expect(await screen.findByTestId('typing-indicator-header')).toBeInTheDocument();
+        const channel = client.channel('messaging', testChannel1.channel.id);
+        vi.useFakeTimers();
+
+        act(() => {
+          channel.state.typing = {};
+        });
+        act(() => {
+          vi.advanceTimersByTime(1999);
+        });
+        expect(screen.getByTestId('typing-indicator-header')).toBeInTheDocument();
+
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(screen.queryByTestId('typing-indicator-header')).not.toBeInTheDocument();
+        expect(
+          container.querySelector('.str-chat__channel-header__data__subtitle'),
+        ).toHaveTextContent('5 members · 0 online');
+      });
+
+      it('restarts the hide delay when typing stops again', async () => {
+        const typingUser2 = {
+          [user2.id]: fromPartial<ChannelType['state']['typing'][string]>({
+            type: 'typing.start',
+            user: user2,
+          }),
+        };
+        await renderComponent({ typing: typingUser2 });
+        expect(await screen.findByTestId('typing-indicator-header')).toBeInTheDocument();
+        const channel = client.channel('messaging', testChannel1.channel.id);
+        vi.useFakeTimers();
+
+        act(() => {
+          channel.state.typing = {};
+        });
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        act(() => {
+          channel.state.typing = typingUser2;
+        });
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+        act(() => {
+          channel.state.typing = {};
+        });
+        // 3s after typing first stopped, but 1.5s after it stopped again.
+        act(() => {
+          vi.advanceTimersByTime(1500);
+        });
+        expect(screen.getByTestId('typing-indicator-header')).toBeInTheDocument();
+
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+        expect(screen.queryByTestId('typing-indicator-header')).not.toBeInTheDocument();
+      });
+    });
+
+    it('does not carry typing over into the next channel', async () => {
+      const { rerender } = await renderComponent({
+        typing: { [user2.id]: fromPartial({ type: 'typing.start', user: user2 }) },
+      });
+      expect(await screen.findByTestId('typing-indicator-header')).toBeInTheDocument();
+
+      await renderNextChannel(rerender);
+
+      expect(screen.getByText('next-channel')).toBeInTheDocument();
+      expect(screen.queryByTestId('typing-indicator-header')).not.toBeInTheDocument();
+    });
+  });
+
   describe('StartContent prop', () => {
     const StartContent = () => <div data-testid='sidebar-toggle' />;
 
@@ -202,10 +368,7 @@ describe('ChannelHeader', () => {
       client = await getTestClientWithUser(user1);
       testChannel1 = generateChannel({ ...defaultChannelState });
       useMockedApis(client, [getOrCreateChannelApi(testChannel1)]);
-      const channel = client.channelManager.ensure({
-        id: testChannel1.channel.id,
-        type: 'messaging',
-      });
+      const channel = client.channel('messaging', testChannel1.channel.id);
       await channel.query();
 
       renderComponentBase({
@@ -229,10 +392,7 @@ describe('ChannelHeader', () => {
       testChannel1 = generateChannel({ ...defaultChannelState });
       /* eslint-disable-next-line react-hooks/rules-of-hooks */
       useMockedApis(client, [getOrCreateChannelApi(testChannel1)]);
-      const channel = client.channelManager.ensure({
-        id: testChannel1.channel.id,
-        type: 'messaging',
-      });
+      const channel = client.channel('messaging', testChannel1.channel.id);
       await channel.query();
 
       render(
@@ -366,8 +526,7 @@ describe('ChannelHeader', () => {
       });
       await renderComponentBase({ channel, client, props });
       await waitFor(() => {
-        // For 5 members, getGroupChannelDisplayInfo returns overflowCount,
-        // so GroupAvatar renders 2 avatars + a "+N" overflow badge
+        // With more than 4 members (5 here), `GroupAvatar` renders 2 avatars and a "+N" badge.
         const groupAvatar = screen.getByTestId('group-avatar');
         expect(groupAvatar).toBeInTheDocument();
         const avatarImages = screen.getAllByTestId(AVATAR_IMG_TEST_ID);
@@ -496,7 +655,7 @@ describe('ChannelHeader', () => {
         channelsData: [channelState],
         customUser: ownUser,
       });
-      // v10: arbitrary user attributes live under `user.custom` (an object, not a string).
+      // Arbitrary user attributes live under `user.custom`, which is an object.
       const updatedAttribute = { custom: { someAttribute: 'new-custom' } };
       await renderComponentBase({ channel, client, props });
 
@@ -539,7 +698,7 @@ describe('ChannelHeader', () => {
         channelsData: [channelState],
         customUser: ownUser,
       });
-      // v10: arbitrary user attributes live under `user.custom` (an object, not a string).
+      // Arbitrary user attributes live under `user.custom`, which is an object.
       const updatedAttribute = { custom: { someAttribute: 'new-custom' } };
       await renderComponentBase({ channel, client, props });
 
@@ -573,4 +732,252 @@ describe('ChannelHeader', () => {
       });
     });
   });
+
+  describe('Title prop', () => {
+    it('renders the display title in the default title element', async () => {
+      const { container } = await renderComponent({
+        channelData: channelCustom({ name: 'test-channel-1' }),
+      });
+
+      await waitFor(() => {
+        const titleEl = container.querySelector('.str-chat__channel-header__data__title');
+        expect(titleEl?.tagName).toBe('DIV');
+        expect(titleEl).toHaveTextContent('test-channel-1');
+      });
+    });
+
+    it('renders the Title passed to it in place of the default title', async () => {
+      const onClick = vi.fn();
+      const receivedProps: ChannelHeaderTitleProps[] = [];
+      const Title = (titleProps: ChannelHeaderTitleProps) => {
+        receivedProps.push(titleProps);
+        return (
+          <button
+            className='str-chat__channel-header__data__title'
+            onClick={onClick}
+            type='button'
+          >
+            {titleProps.displayTitle}
+          </button>
+        );
+      };
+
+      const { container } = await renderComponent({
+        channelData: { ...channelCustom({ name: 'test-channel-1' }), member_count: 5 },
+        props: { Title, title: 'Custom Title' },
+      });
+
+      const button = await screen.findByRole('button', { name: 'Custom Title' });
+      fireEvent.click(button);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(receivedProps.at(-1)).toEqual({
+        channel: expect.objectContaining({ cid: `messaging:${testChannel1.channel.id}` }),
+        displayTitle: 'Custom Title',
+      });
+      expect(
+        container.querySelectorAll('.str-chat__channel-header__data__title'),
+      ).toHaveLength(1);
+      // The subtitle stays below the replaced title.
+      expect(
+        container.querySelector('.str-chat__channel-header__data__subtitle'),
+      ).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe('Subtitle prop', () => {
+    it('does not carry typing in the Subtitle over into the next channel', async () => {
+      const Subtitle = () => <TypingIndicatorHeader />;
+      const { rerender } = await renderComponent({
+        props: { Subtitle },
+        typing: { [user2.id]: fromPartial({ type: 'typing.start', user: user2 }) },
+      });
+      expect(await screen.findByTestId('typing-indicator-header')).toBeInTheDocument();
+
+      await renderNextChannel(rerender, { Subtitle });
+
+      expect(screen.getByText('next-channel')).toBeInTheDocument();
+      expect(screen.queryByTestId('typing-indicator-header')).not.toBeInTheDocument();
+    });
+
+    it('renders the Subtitle passed to it in place of the default subtitle', async () => {
+      const Subtitle = () => <div data-testid='custom-subtitle'>Custom subtitle</div>;
+
+      const { container } = await renderComponent({
+        channelData: { ...channelCustom({ name: 'test-channel-1' }), member_count: 5 },
+        props: { Subtitle },
+      });
+
+      expect(await screen.findByTestId('custom-subtitle')).toBeInTheDocument();
+      expect(
+        container.querySelector('.str-chat__channel-header__data__subtitle'),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText('test-channel-1')).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe('ChannelHeaderSubtitle', () => {
+    // `user1` is the current user. Online means `member.user.online`, not watching the channel.
+    const renderSubtitle = async ({
+      members = [user1, user2],
+      onlineUserIds,
+      watchers = [],
+    }: {
+      members?: UserResponse[];
+      onlineUserIds: string[];
+      watchers?: UserResponse[];
+    }) => {
+      client = await getTestClientWithUser(user1);
+      testChannel1 = generateChannel({
+        channel: { member_count: members.length },
+        members: members.map((user) =>
+          generateMember({ user: { ...user, online: onlineUserIds.includes(user.id) } }),
+        ),
+      });
+      /* eslint-disable-next-line react-hooks/rules-of-hooks */
+      useMockedApis(client, [getOrCreateChannelApi(testChannel1)]);
+      const channel = client.channel('messaging', testChannel1.channel.id);
+      await channel.query();
+      channel.state.watchers = Object.fromEntries(
+        watchers.map((user) => [user.id, user]),
+      );
+      channel.state.watcher_count = watchers.length;
+
+      return render(
+        <Chat client={client}>
+          <Channel channel={channel}>
+            <ChannelHeaderSubtitle />
+          </Channel>
+        </Chat>,
+      );
+    };
+
+    it('shows Online for a direct message whose other member is online, watching or not', async () => {
+      const { container } = await renderSubtitle({ onlineUserIds: [user1.id, user2.id] });
+
+      expect(await screen.findByText('Online')).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('shows Offline for a direct message whose other member is offline', async () => {
+      const { container } = await renderSubtitle({ onlineUserIds: [user1.id] });
+
+      expect(await screen.findByText('Offline')).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('shows Online for a direct message whose other member watches it', async () => {
+      await renderSubtitle({ onlineUserIds: [user1.id], watchers: [user2] });
+
+      expect(await screen.findByText('Online')).toBeInTheDocument();
+    });
+
+    it('counts the members of a group who are online or watch it, not other watchers', async () => {
+      const [user3, user4] = [generateUser(), generateUser()];
+      const nonMembers = [generateUser(), generateUser()];
+      // 4 watchers, of whom 2 are members; online: user1 and user3, and user2 by watching.
+      await renderSubtitle({
+        members: [user1, user2, user3, user4],
+        onlineUserIds: [user1.id, user3.id],
+        watchers: [user1, user2, ...nonMembers],
+      });
+
+      expect(await screen.findByText('4 members · 3 online')).toBeInTheDocument();
+    });
+  });
+});
+
+/** `count` members, the first `onlineCount` of them online. */
+const membersWithOnline = (count: number, onlineCount: number) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => {
+      const member = generateMember({
+        user: generateUser({ online: index < onlineCount }),
+      });
+      return [member.user!.id, member];
+    }),
+  ) as ChannelState['members'];
+
+describe('useChannelHeaderOnlineStatus', () => {
+  let client: StreamChat;
+  let contextChannel: ChannelType;
+  let givenChannel: ChannelType;
+
+  beforeEach(async () => {
+    client = await getTestClientWithUser({ id: 'own-user' });
+    contextChannel = client.channel('messaging', 'context');
+    contextChannel.data = { member_count: 7 };
+    contextChannel.state.members = membersWithOnline(7, 5);
+    givenChannel = client.channel('messaging', 'given');
+    givenChannel.data = { member_count: 3 };
+    givenChannel.state.members = membersWithOnline(3, 2);
+  });
+
+  it('reads the channel in context when none is given', () => {
+    const { result } = renderHook(() => useChannelHeaderOnlineStatus(), {
+      wrapper: ({ children }: React.PropsWithChildren) => (
+        <Chat client={client}>
+          <ChannelInstanceProvider value={{ channel: contextChannel }}>
+            {children}
+          </ChannelInstanceProvider>
+        </Chat>
+      ),
+    });
+
+    expect(result.current).toBe('7 members · 5 online');
+  });
+
+  it('reads the given channel without a channel provider', () => {
+    const { result } = renderHook(
+      () => useChannelHeaderOnlineStatus({ channel: givenChannel }),
+      {
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <Chat client={client}>{children}</Chat>
+        ),
+      },
+    );
+
+    expect(result.current).toBe('3 members · 2 online');
+  });
+
+  it('reads the given channel instead of the channel in context', () => {
+    const { result } = renderHook(
+      () => useChannelHeaderOnlineStatus({ channel: givenChannel }),
+      {
+        wrapper: ({ children }: React.PropsWithChildren) => (
+          <Chat client={client}>
+            <ChannelInstanceProvider value={{ channel: contextChannel }}>
+              {children}
+            </ChannelInstanceProvider>
+          </Chat>
+        ),
+      },
+    );
+
+    expect(result.current).toBe('3 members · 2 online');
+  });
+
+  it.each(['{{ onlineCount }}', '{{ watcherCount }}'])(
+    'renders the online count through a translation that uses %s',
+    async (placeholder) => {
+      const i18nInstance = new Streami18n({
+        translationsForLanguage: {
+          'channelHeader.online.online.label': `${placeholder} connected`,
+        },
+      });
+      const { result } = renderHook(
+        () => useChannelHeaderOnlineStatus({ channel: givenChannel }),
+        {
+          wrapper: ({ children }: React.PropsWithChildren) => (
+            <Chat client={client} i18nInstance={i18nInstance}>
+              {children}
+            </Chat>
+          ),
+        },
+      );
+
+      await waitFor(() => expect(result.current).toBe('3 members · 2 connected'));
+    },
+  );
 });

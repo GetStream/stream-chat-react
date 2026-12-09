@@ -3,7 +3,6 @@ import React, { useCallback, useMemo } from 'react';
 
 import {
   useComponentContext,
-  useModalContext,
   useTranslationContext,
   useWorkspaceNavigation,
 } from '../../../../context';
@@ -19,11 +18,15 @@ import {
 } from '../../SectionNavigator';
 import { ChannelDetailSearchInput } from '../../ChannelDetailSearchInput';
 import { getUserDisplayName } from '../ChannelMembersView/ChannelMembersView.utils';
-import { ChannelDetailListLoadingIndicator } from '../../ChannelDetailListLoadingIndicator';
-import { PinnedMessagesEmptyList } from './PinnedMessagesEmptyList';
+import {
+  ChannelDetailListLoadErrorUI,
+  ChannelDetailListLoadingNextPageUI,
+} from '../../ListStates';
+import { useChannelDetailEmptyPlaceholder } from '../../hooks/useChannelDetailEmptyPlaceholder';
+import { useChannelDetailFirstPageLoadRetry } from '../../hooks/useChannelDetailFirstPageLoadRetry';
+import { PinnedMessagesEmpty } from './ListStates';
 import { usePinnedMessagesSearch } from './usePinnedMessagesSearch';
 import { useChannelDetailContext } from '../../ChannelDetailContext';
-import { ChannelDetailEmptyList } from '../../ChannelDetailEmptyList';
 import { convertTimestampToDate } from 'stream-chat';
 
 type PinnedMessage = MessageResponse | LocalMessage;
@@ -31,8 +34,8 @@ type PinnedMessage = MessageResponse | LocalMessage;
 const computeItemKey = (_: number, message: PinnedMessage) => message.id;
 
 /**
- * A wire timestamp as an ISO string, for `getDateString` and the `dateTime` attribute. `convertTimestampToDate`
- * rather than `new Date`: a nanosecond value is out of Date's range.
+ * A wire timestamp as an ISO string, for `getDateString` and the `dateTime` attribute. A
+ * nanosecond value is out of `Date`'s range, so it goes through `convertTimestampToDate`.
  */
 const normalizeTimestamp = (timestamp: PinnedMessage['created_at']) =>
   timestamp == null ? undefined : convertTimestampToDate(timestamp)?.toISOString();
@@ -142,8 +145,7 @@ export const PinnedMessagesView: React.ComponentType<PinnedMessagesViewProps> = 
 }) => {
   const { openChannel } = useWorkspaceNavigation();
   const { t } = useTranslationContext();
-  const { close } = useModalContext();
-  const { channel } = useChannelDetailContext();
+  const { channel, close } = useChannelDetailContext();
   const {
     displayedMessages,
     handleSearchChange,
@@ -151,15 +153,20 @@ export const PinnedMessagesView: React.ComponentType<PinnedMessagesViewProps> = 
     hasSearchResultsLoaded,
     pinnedMessagesSearchSource,
   } = usePinnedMessagesSearch({ searchSource });
+  const firstPageLoadRetry = useChannelDetailFirstPageLoadRetry(
+    pinnedMessagesSearchSource,
+    {
+      hasItemsToShow: displayedMessages.length > 0,
+    },
+  );
+  // A channel without pinned messages shows "No pinned messages" and queries nothing.
+  const listLoadError = hasPinnedMessages ? firstPageLoadRetry.error : undefined;
 
   const handleSelectMessage = useCallback(
     (message: PinnedMessage) => {
-      // Selection is one navigation model: open the channel in the workspace.
       openChannel(channel);
-      // MERGE-RECONCILE: the deleted ChannelActionContext.jumpToMessage was replaced by the
-      // channel's messagePaginator (PR #2909 / stream-chat message-paginator API).
       void channel.messagePaginator.jumpToMessage(message.id);
-      close();
+      close?.();
     },
     [channel, close, openChannel],
   );
@@ -171,29 +178,18 @@ export const PinnedMessagesView: React.ComponentType<PinnedMessagesViewProps> = 
     [handleSelectMessage],
   );
 
-  const EmptyPlaceholder = useMemo(
-    () =>
-      function PinnedMessagesEmptyPlaceholder() {
-        if (!hasPinnedMessages) return <PinnedMessagesEmptyList />;
-        if (hasSearchResultsLoaded)
-          return (
-            <ChannelDetailEmptyList>
-              {t(
-                'channelDetail.pinnedMessagesView.noMessagesFound.text',
-                'No messages found',
-              )}
-            </ChannelDetailEmptyList>
-          );
-        return null;
-      },
-    [hasPinnedMessages, hasSearchResultsLoaded, t],
+  // A channel without pinned messages queries nothing, so it shows as empty; one with pinned
+  // messages shows its empty state once a search has loaded.
+  const EmptyPlaceholder = useChannelDetailEmptyPlaceholder(
+    PinnedMessagesEmpty,
+    !hasPinnedMessages || hasSearchResultsLoaded,
   );
 
   const Footer = useMemo(
     () =>
       function PinnedMessagesListFooter() {
         return (
-          <ChannelDetailListLoadingIndicator searchSource={pinnedMessagesSearchSource} />
+          <ChannelDetailListLoadingNextPageUI searchSource={pinnedMessagesSearchSource} />
         );
       },
     [pinnedMessagesSearchSource],
@@ -216,15 +212,23 @@ export const PinnedMessagesView: React.ComponentType<PinnedMessagesViewProps> = 
         {hasPinnedMessages && (
           <ChannelDetailSearchInput onSearchChange={handleSearchChange} />
         )}
-        <VirtualizedList
-          className='str-chat__channel-detail__pinned-messages-view__list'
-          computeItemKey={computeItemKey}
-          data={displayedMessages}
-          EmptyPlaceholder={EmptyPlaceholder}
-          Footer={Footer}
-          itemContent={renderItem}
-          loadNext={hasPinnedMessages ? pinnedMessagesSearchSource.search : undefined}
-        />
+        {listLoadError ? (
+          <ChannelDetailListLoadErrorUI
+            error={listLoadError}
+            isRetrying={firstPageLoadRetry.isRetrying}
+            retry={firstPageLoadRetry.retry}
+          />
+        ) : (
+          <VirtualizedList
+            className='str-chat__channel-detail__pinned-messages-view__list'
+            computeItemKey={computeItemKey}
+            data={displayedMessages}
+            EmptyPlaceholder={EmptyPlaceholder}
+            Footer={Footer}
+            itemContent={renderItem}
+            loadNext={hasPinnedMessages ? pinnedMessagesSearchSource.search : undefined}
+          />
+        )}
       </Prompt.Body>
     </div>
   );

@@ -5,24 +5,33 @@ import type { PaginatorState, Thread } from 'stream-chat';
 
 import { useVirtualizedListboxKeyboardNavigation } from '../../../a11y/hooks/useVirtualizedListboxKeyboardNavigation';
 import { ThreadListItem as DefaultThreadListItem } from './ThreadListItem';
-import { ThreadListEmptyPlaceholder as DefaultThreadListEmptyPlaceholder } from './ThreadListEmptyPlaceholder';
 import { ThreadListUnseenThreadsBanner as DefaultThreadListUnseenThreadsBanner } from './ThreadListUnseenThreadsBanner';
 import { useThreadHighlighting } from './useThreadHighlighting';
-import { ThreadListLoadingIndicator as DefaultThreadListLoadingIndicator } from './ThreadListLoadingIndicator';
-import { LoadingChannels } from '../../Loading';
+import {
+  ThreadListEmptyUI,
+  ThreadListFirstPageLoadingUI,
+  ThreadListLoadErrorUI,
+  ThreadListLoadingNextPageUI,
+} from './ListStates';
+import { getFirstPageLoadError } from '../../ListStates/utils';
+import { useFirstPageLoadRetry } from '../../ListStates/hooks';
 import { NotificationList } from '../../Notifications';
+import { useAddNotificationOnError } from '../../Notifications/hooks/useAddNotificationOnError';
 import {
   useChatContext,
   useComponentContext,
   useTranslationContext,
 } from '../../../context';
 import { useStateStore } from '../../../store';
-import { ThreadListHeader } from './ThreadListHeader';
+import { ThreadListHeader as DefaultThreadListHeader } from './ThreadListHeader';
 
 const noThreads: Thread[] = [];
 
 const selector = (nextValue: PaginatorState<Thread>) => ({
+  // A failed first load leaves no threads to show; a failed reload keeps the loaded ones.
+  firstPageLoadError: getFirstPageLoadError(nextValue),
   isLoading: nextValue.isLoading,
+  lastQueryError: nextValue.lastQueryError,
   threads: nextValue.items ?? noThreads,
 });
 
@@ -63,19 +72,19 @@ export const ThreadList = ({ virtuosoProps }: ThreadListProps) => {
   const { t } = useTranslationContext();
   const {
     NotificationList: NotificationListFromContext = NotificationList,
-    ThreadListEmptyPlaceholder = DefaultThreadListEmptyPlaceholder,
+    ThreadListHeader = DefaultThreadListHeader,
     ThreadListItem = DefaultThreadListItem,
-    ThreadListLoadingIndicator = DefaultThreadListLoadingIndicator,
     ThreadListUnseenThreadsBanner = DefaultThreadListUnseenThreadsBanner,
   } = useComponentContext();
-  const { isLoading, threads } = useStateStore(client.threads.paginator.state, selector);
+  const { firstPageLoadError, isLoading, lastQueryError, threads } = useStateStore(
+    client.threads.paginator.state,
+    selector,
+  );
 
   const resetByThreadId = useThreadHighlighting(client.threads);
 
-  // Keyboard roving for the thread list (a `role="listbox"` of `role="option"` rows, no row actions
-  // → ArrowUp/Down/Home/End only). The list is virtualized, so only a window of rows exists in the
-  // DOM at a time; `useVirtualizedListboxKeyboardNavigation` indexes into the full `threads` array
-  // and drives Virtuoso's `scrollIntoView` to bring off-window rows into existence before focusing.
+  // The list is virtualized, so keyboard navigation indexes into the full `threads` array and uses
+  // Virtuoso's `scrollIntoView` to render off-window rows before focusing them.
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
 
@@ -93,21 +102,26 @@ export const ThreadList = ({ virtuosoProps }: ThreadListProps) => {
 
   useThreadList();
 
-  // Only the first load shows the placeholder; a reload keeps the loaded threads until the new ones land.
-  if (isLoading && !threads.length) {
-    return (
-      <div className='str-chat__thread-list-container'>
-        <ThreadListHeader />
-        <div className='str-chat__thread-list str-chat__thread-list--loading'>
-          <LoadingChannels />
-        </div>
-      </div>
-    );
-  }
+  useAddNotificationOnError(lastQueryError, {
+    emitter: 'ThreadList',
+    message: t('threadList.loadError.text', "Couldn't load threads"),
+    targetPanels: ['thread-list'],
+    type: 'api:thread:query:failed',
+  });
 
-  return (
-    <div className='str-chat__thread-list-container'>
-      <ThreadListHeader />
+  const firstPageLoadRetry = useFirstPageLoadRetry({
+    firstPageLoadError,
+    loadedMessage: t('threadList.loaded.text', 'Threads loaded'),
+    paginator: client.threads.paginator,
+    reload: () => client.threads.reload({ force: true }),
+  });
+
+  // Only a load without threads shows the first-page state; a reload keeps the loaded threads
+  // until new ones land.
+  const isLoadingFirstPage = isLoading && !threads.length;
+
+  const renderList = () => (
+    <>
       {/* TODO: allow re-load on stale ThreadManager state */}
       <ThreadListUnseenThreadsBanner />
       <Virtuoso
@@ -115,8 +129,8 @@ export const ThreadList = ({ virtuosoProps }: ThreadListProps) => {
         atBottomStateChange={(atBottom) => atBottom && client.threads.paginator.toTail()}
         className='str-chat__thread-list'
         components={{
-          EmptyPlaceholder: ThreadListEmptyPlaceholder,
-          Footer: ThreadListLoadingIndicator,
+          EmptyPlaceholder: ThreadListEmptyUI,
+          Footer: ThreadListLoadingNextPageUI,
         }}
         computeItemKey={computeItemKey}
         data={threads}
@@ -140,6 +154,34 @@ export const ThreadList = ({ virtuosoProps }: ThreadListProps) => {
         // itemsRendered={(items) => console.log({ items })}
         {...virtuosoProps}
       />
+    </>
+  );
+
+  // A failed first load shows the error instead of the empty placeholder, which would read as
+  // "no threads".
+  const renderFirstPageLoadError = (error: Error) => (
+    <ThreadListLoadErrorUI
+      error={error}
+      isRetrying={firstPageLoadRetry.isRetrying}
+      retry={firstPageLoadRetry.retry}
+    />
+  );
+
+  const renderFirstPageLoading = () => (
+    <div className='str-chat__thread-list str-chat__thread-list--loading'>
+      <ThreadListFirstPageLoadingUI />
+    </div>
+  );
+
+  return (
+    <div className='str-chat__thread-list-container'>
+      <ThreadListHeader />
+      {/* The error comes first: a retry loads, and keeps the error on screen while it runs. */}
+      {firstPageLoadRetry.error
+        ? renderFirstPageLoadError(firstPageLoadRetry.error)
+        : isLoadingFirstPage
+          ? renderFirstPageLoading()
+          : renderList()}
       <NotificationListFromContext panel='thread-list' />
     </div>
   );

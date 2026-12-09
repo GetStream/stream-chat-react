@@ -2,12 +2,12 @@ import type { ReactEventHandler } from 'react';
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { useMessageContext } from './MessageContext';
 import { requireContext } from './requireContext';
-import { useChannel } from './useChannel';
 import {
   isMessageBounced,
   useMessageComposerController,
   useRetryHandler,
 } from '../components';
+import { useMessagePaginator } from '../hooks/useMessagePaginator';
 import { savePreEditSnapshot } from '../components/MessageComposer/preEditSnapshot';
 import type { LocalMessage } from 'stream-chat';
 import type { PropsWithChildrenOnly } from '../types/types';
@@ -42,11 +42,11 @@ export function MessageBounceProvider({ children }: PropsWithChildrenOnly) {
     );
   }
 
-  const channel = useChannel();
+  const messagePaginator = useMessagePaginator();
 
   const handleDelete: ReactEventHandler = useCallback(() => {
-    channel.messagePaginator.removeItem({ id: message.id });
-  }, [channel, message]);
+    messagePaginator.removeItem({ id: message.id });
+  }, [message, messagePaginator]);
 
   const handleEdit: ReactEventHandler = useCallback(
     (e) => {
@@ -58,7 +58,8 @@ export function MessageBounceProvider({ children }: PropsWithChildrenOnly) {
   );
 
   const handleRetry: ReactEventHandler = useCallback(() => {
-    void doHandleRetry({ localMessage: message });
+    // A failed retry marks the message failed again; that is its report, not the rejection.
+    doHandleRetry({ localMessage: message }).catch(() => undefined);
   }, [doHandleRetry, message]);
 
   const value = useMemo(

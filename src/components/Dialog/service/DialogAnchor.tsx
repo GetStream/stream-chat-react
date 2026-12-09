@@ -4,9 +4,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FocusScope } from '@react-aria/focus';
 import { DialogPortalEntry } from './DialogPortal';
 import { useDialog, useDialogIsOpen } from '../hooks';
-import { type OffsetOpt, usePopoverPosition } from '../hooks/usePopoverPosition';
+import {
+  getItemsMinHeight,
+  type OffsetOpt,
+  usePopoverPosition,
+} from '../hooks/usePopoverPosition';
 import type { PopperLikePlacement } from '../hooks';
-import type { Placement } from '@floating-ui/react';
+import type { Boundary, Placement } from '@floating-ui/react';
 import { AriaLiveOutlet } from '../../Accessibility';
 
 export interface DialogAnchorOptions {
@@ -14,13 +18,43 @@ export interface DialogAnchorOptions {
   placement: PopperLikePlacement;
   referenceElement: HTMLElement | null;
   allowFlip?: boolean;
+  /**
+   * Keeps the dialog inside its dialog overlay (for a message list, between the channel header and
+   * the composer) without covering its reference: it opens above, below or beside it, and when no
+   * side fits, on the roomiest one, capped to the space there but never below one and a half items.
+   * Children form a shrinkable column, so a scrollable child (e.g. a context menu) scrolls. Falls
+   * back to the clipping ancestors while the overlay has no area. `DialogAnchor` defaults to true,
+   * `useDialogAnchor` to false.
+   */
+  fitAvailableSpace?: boolean;
   updateKey?: unknown;
+  /** Recomputes the position in the next frame after the dialog resizes. Defaults to false. */
   updatePositionOnContentResize?: boolean;
   offset?: OffsetOpt;
 }
 
+/** Whether the element takes up any space on screen. */
+const hasArea = (element: Element) => {
+  const { height, width } = element.getBoundingClientRect();
+  return height > 0 && width > 0;
+};
+
+/** Tries the side after the reference (right, left-to-right) when above and below don't fit. */
+const fitFlipOptions = { fallbackAxisSideDirection: 'end' } as const;
+
+/** Whether the placement opens the dialog beside its reference rather than above or below it. */
+const isSidePlacement = (placement: PopperLikePlacement) =>
+  placement.startsWith('left') || placement.startsWith('right');
+
+/** The dialog's overlay, or its clipping ancestors while the overlay has no area. */
+const getDialogOverlayBoundary = (dialogContents: HTMLElement): Boundary => {
+  const overlay = dialogContents.closest('.str-chat__dialog-overlay');
+  return overlay && hasArea(overlay) ? overlay : 'clippingAncestors';
+};
+
 export function useDialogAnchor<T extends HTMLElement>({
   allowFlip,
+  fitAvailableSpace,
   offset,
   open,
   placement,
@@ -29,7 +63,8 @@ export function useDialogAnchor<T extends HTMLElement>({
   updatePositionOnContentResize = false,
 }: DialogAnchorOptions) {
   const [popperElement, setPopperElement] = useState<T | null>(null);
-  // keeps track of the first "chosen" placement (after popperElement is set) to avoid popper "jumping" to a different placement when it updates and finds a better fit; resets when popperElement is unset (!open)
+  // The first placement chosen once `popperElement` is set, so the popover does not jump to a
+  // better-fitting placement on update. Reset when `popperElement` is unset (!open).
   const [stabilisedChosenPlacement, setStabilisedChosenPlacement] =
     useState<Placement | null>(null);
 
@@ -42,18 +77,33 @@ export function useDialogAnchor<T extends HTMLElement>({
     y,
   } = usePopoverPosition({
     allowFlip,
+    fitAvailableSpace,
+    flipOptions: fitAvailableSpace ? fitFlipOptions : undefined,
     freeze: true,
+    getBoundary: fitAvailableSpace ? getDialogOverlayBoundary : undefined,
+    getMinHeight: getItemsMinHeight,
+    measureUncappedSize: fitAvailableSpace,
     offset,
     placement: stabilisedChosenPlacement ?? placement,
   });
 
-  if (!stabilisedChosenPlacement && popperElement && placement !== chosenPlacement) {
+  // A side placement that flip only fell back to is not kept: from a side placement there is no
+  // flip, so a dialog that changed size could not move back above or below its reference.
+  const fellBackToSide =
+    fitAvailableSpace && isSidePlacement(chosenPlacement) && !isSidePlacement(placement);
+  if (
+    !stabilisedChosenPlacement &&
+    popperElement &&
+    placement !== chosenPlacement &&
+    !fellBackToSide
+  ) {
     setStabilisedChosenPlacement(chosenPlacement);
   } else if (stabilisedChosenPlacement && !popperElement) {
     setStabilisedChosenPlacement(null);
   }
 
-  // Freeze reference when dialog opens so submenus (e.g. ContextMenu level 2+) stay aligned to the original anchor
+  // The reference is frozen while open so nested popovers (e.g. submenus) stay aligned to the
+  // original anchor.
   const frozenReferenceRef = useRef<HTMLElement | null>(null);
   if (open && referenceElement && !frozenReferenceRef.current) {
     frozenReferenceRef.current = referenceElement;
@@ -73,10 +123,8 @@ export function useDialogAnchor<T extends HTMLElement>({
 
   useEffect(() => {
     if (open && popperElement && effectiveReference) {
-      // Re-run when reference becomes available (e.g. after ref is set) or when updateKey changes (e.g. submenu open)
-      // Since the popper's reference element might not be (and usually is not) visible
-      // all the time, it's safer to force popper update before showing it.
-      // update is non-null only if popperElement is non-null
+      // Re-runs when the reference becomes available or `updateKey` changes (e.g. a submenu opens).
+      // The reference is often not visible, so the position is forced to update before showing.
       update?.();
     }
   }, [open, placement, popperElement, update, updateKey, effectiveReference]);
@@ -84,11 +132,17 @@ export function useDialogAnchor<T extends HTMLElement>({
   useEffect(() => {
     if (!popperElement || !updatePositionOnContentResize) return;
 
-    const resizeObserver = new ResizeObserver(update);
+    // The update can resize the dialog, so it runs in the next frame (no "ResizeObserver loop").
+    let frame = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    });
 
     resizeObserver.observe(popperElement);
 
     return () => {
+      cancelAnimationFrame(frame);
       resizeObserver.disconnect();
     };
   }, [popperElement, update, updatePositionOnContentResize]);
@@ -110,23 +164,18 @@ export function useDialogAnchor<T extends HTMLElement>({
 
 export type DialogAnchorProps = PropsWithChildren<Partial<DialogAnchorOptions>> & {
   /**
-   * Optional per-dialog override for outside-click dismissal.
-   * If undefined, manager-level `DialogManager.closeOnClickOutside` is used.
+   * Per-dialog override for outside-click dismissal. Defaults to the manager's
+   * `closeOnClickOutside`.
    */
   closeOnClickOutside?: boolean;
   /**
-   * Whether pressing Escape closes the dialog. Symmetric with `closeOnClickOutside`; set to
-   * `false` for a dialog that should only be dismissed through its own close control (e.g. a
-   * long-lived inspector panel kept open while the user works elsewhere).
+   * Whether pressing Escape closes the dialog. Set to `false` for a dialog that only its own close
+   * control should dismiss.
    * @default true
    */
   closeOnEscape?: boolean;
   id: string;
-  /**
-   * Delay (ms) before unmounting after dialog closes.
-   * Use this to keep the dialog in DOM long enough for CSS exit animations.
-   * `0` means immediate unmount (no exit-animation window).
-   */
+  /** Delay (ms) before unmounting a closed dialog, for CSS exit animations. Defaults to 0. */
   closeTransitionMs?: number;
   dialogManagerId?: string;
   focus?: boolean;
@@ -141,6 +190,7 @@ export const DialogAnchor = ({
   closeOnEscape = true,
   closeTransitionMs = 0,
   dialogManagerId,
+  fitAvailableSpace = true,
   focus = true,
   id,
   offset,
@@ -152,23 +202,9 @@ export const DialogAnchor = ({
   updatePositionOnContentResize,
   ...restDivProps
 }: DialogAnchorProps) => {
-  /**
-   * Rendering lifecycle notes:
-   * - `open=true` renders dialog contents immediately.
-   * - `open=false` can keep contents mounted for `closeTransitionMs` to allow CSS exit
-   *   animations before unmount.
-   *
-   * State exposed to CSS:
-   * - `data-str-chat-dialog-state="open"` while actively open.
-   * - `data-str-chat-dialog-state="closing"` during delayed unmount window.
-   *
-   * Consumers like `ContextMenu` combine:
-   * - `data-str-chat-dialog-state` from this component, and
-   * - `data-str-chat-placement` (e.g. `top-start`, `right-end`)
-   * to select the correct closing keyframe in CSS (horizontal vs vertical roll direction).
-   * In practice, JS only toggles state and timing (`closeTransitionMs`); CSS owns the
-   * visual motion details (transform/easing), so animation behavior stays declarative.
-   */
+  // During the `closeTransitionMs` delay the contents stay mounted with
+  // `data-str-chat-dialog-state="closing"` (otherwise `"open"`). CSS combines it with
+  // `data-str-chat-placement` to pick the closing keyframe; JS only owns the timing.
   const dialog = useDialog({ closeOnClickOutside, dialogManagerId, id });
   const open = useDialogIsOpen(id, dialogManagerId);
   const [shouldRender, setShouldRender] = useState(open);
@@ -210,6 +246,7 @@ export const DialogAnchor = ({
     styles,
   } = useDialogAnchor<HTMLDivElement>({
     allowFlip,
+    fitAvailableSpace,
     offset,
     open: shouldRender,
     placement,
@@ -232,7 +269,6 @@ export const DialogAnchor = ({
     };
   }, [closeOnEscape, dialog, open]);
 
-  // prevent rendering the dialog contents if the dialog should not be open / shown
   if (!shouldRender) {
     return null;
   }
@@ -251,14 +287,20 @@ export const DialogAnchor = ({
 
   return (
     <DialogPortalEntry dialogId={id} dialogManagerId={dialogManagerId}>
-      <FocusScope autoFocus={focus} contain={trapFocus} restoreFocus>
+      {/* A closing dialog releases the trap, so an action that moves focus elsewhere as it closes the
+      dialog (e.g. "Edit Message" focusing the composer) keeps it there. */}
+      <FocusScope autoFocus={focus} contain={trapFocus && !isClosing} restoreFocus>
         <div
           {...anchorDivProps}
           aria-describedby={ariaDescribedBy}
           aria-label={resolvedAriaLabel}
           aria-labelledby={ariaLabelledBy}
           aria-modal={resolvedAriaModal}
-          className={clsx('str-chat__dialog-contents', className)}
+          className={clsx(
+            'str-chat__dialog-contents',
+            fitAvailableSpace && 'str-chat__dialog-contents--fit-available-space',
+            className,
+          )}
           data-str-chat-dialog-state={isClosing ? 'closing' : 'open'}
           data-str-chat-placement={chosenPlacement}
           data-testid='str-chat__dialog-contents'
@@ -268,9 +310,8 @@ export const DialogAnchor = ({
           tabIndex={typeof tabIndex !== 'undefined' ? tabIndex : 0}
         >
           {children}
-          {/* Render the live-region outlet inside the dialog subtree only when it
-              is an `aria-modal` dialog, so announcements are not suppressed by
-              assistive technologies. Non-modal popovers/menus skip it. */}
+          {/* Only an `aria-modal` dialog gets its own live-region outlet, because assistive
+              technologies can suppress live regions outside a modal. */}
           {resolvedAriaModal && <AriaLiveOutlet layer={1} />}
         </div>
       </FocusScope>
