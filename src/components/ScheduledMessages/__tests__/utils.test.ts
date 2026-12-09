@@ -21,6 +21,7 @@ import {
   getScheduleSubmitError,
   getScheduleTimeBounds,
   getScheduleTimeError,
+  isScheduledMessageEditSaved,
   isScheduledMessageRequestInFlight,
 } from '../utils';
 
@@ -200,6 +201,26 @@ describe('getScheduleSubmitError', () => {
       expect(getScheduleSubmitError({ status })).toEqual(
         new Error(`Message not scheduled: ${status}`),
       );
+    },
+  );
+});
+
+describe('isScheduledMessageEditSaved', () => {
+  it('recognises a scheduled message saved by updateScheduledMessage', () => {
+    expect(isScheduledMessageEditSaved({ status: 'scheduled' })).toBe(true);
+  });
+
+  it.each(['blocked', 'failed', 'nothing-to-send', 'sent'] as const)(
+    'does not count a %s scheduled message result',
+    (status) => {
+      expect(isScheduledMessageEditSaved({ status })).toBe(false);
+    },
+  );
+
+  it.each(['failed', 'nothing-to-send', 'sent'] as const)(
+    'does not count a %s message send or edit',
+    (submitResult) => {
+      expect(isScheduledMessageEditSaved(submitResult)).toBe(false);
     },
   );
 });

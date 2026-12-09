@@ -35,6 +35,23 @@ With our component library, you can build a variety of chat use cases, including
 - Messaging-style chat like WhatsApp or Facebook's Messenger
 - Customer support chat like Drift or Intercom
 
+## Current Version
+
+**v15** is the current major version. Read the [v15 documentation](https://getstream.io/chat/docs/sdk/react/), find the latest release on the [releases page](https://github.com/GetStream/stream-chat-react/releases), and follow the [upgrade guide](https://getstream.io/chat/docs/sdk/react/release-guides/upgrade-to-v15/) to upgrade from v14.
+
+Newer features include:
+
+- **Polls**: create polls, vote and show the results in the message list
+- **Pinned messages**: pin messages and list a channel's pinned messages
+- **Voice messages**: record, send and play back voice recordings
+- **Threads**: reply in threads and browse them in a thread list
+- **Drafts**: keep unsent messages and replies as drafts
+- **Message reminders**: get reminded about a message, or save it for later
+- **Location sharing**: share a static or a live location
+- **Delivery and read receipts**: show when a message was delivered and read
+- **Message translation**: translate messages automatically into each user's language
+- **AI components**: streaming responses, reasoning and tool call steps, and generative UI for AI assistants
+
 ## React Chat Tutorial
 
 The best way to get started is to follow the [React Chat Tutorial](https://getstream.io/chat/react-chat/tutorial/). It shows you how to use this SDK to build a fully functional chat application and includes common customizations.
@@ -115,7 +132,7 @@ The preferred method for overriding the pre-defined styles in the library is a t
 
 ## Internationalization
 
-Our library supports auto-translation for various user languages. Please read our internationalization [documentation](https://getstream.io/chat/docs/sdk/react/customization/translations/) for further details and setup guidance.
+Our library supports auto-translation for various user languages. Please read our internationalization [documentation](https://getstream.io/chat/docs/sdk/react/features/app-experience/localization/) for further details and setup guidance.
 
 ## Contributing
 
