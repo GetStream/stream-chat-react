@@ -178,10 +178,12 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
+}
 
-  &:empty {
-    display: none;
-  }
+// `:empty` stays for slots the placeholder never marks, e.g. an unbound slot beside an open one.
+.str-chat__chat-view__slot:empty,
+.str-chat__chat-view__slot--empty {
+  display: none;
 }
 
 // A panel open beside another one is divided from it. The first open slot needs no divider: it
@@ -197,4 +199,13 @@
 
 .str-chat__chat-view__slot--hidden {
   display: none;
+}
+
+// Hidden by default, so a layer without the modifier never shows on top of another.
+.str-chat__chat-view__slot-layer {
+  display: none;
+}
+
+.str-chat__chat-view__slot-layer--top {
+  display: contents;
 }
