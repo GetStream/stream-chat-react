@@ -826,7 +826,7 @@ describe('ScheduledMessageList', () => {
     });
 
     it('titles an unnamed group "Unnamed channel" and shows the people icon', async () => {
-      // The summary carries a few members; `member_count` says it is a group.
+      // The summary carries one member: `member_count` says it is a group, too few to tile.
       await renderList({
         scheduledMessages: [
           inChannel(
@@ -836,13 +836,6 @@ describe('ScheduledMessageList', () => {
                 generateMember({
                   user: generateUser({
                     id: 'nameless',
-                    image: undefined,
-                    name: undefined,
-                  }),
-                }),
-                generateMember({
-                  user: generateUser({
-                    id: 'nameless-2',
                     image: undefined,
                     name: undefined,
                   }),

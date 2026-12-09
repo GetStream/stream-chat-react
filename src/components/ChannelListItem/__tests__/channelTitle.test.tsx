@@ -21,10 +21,10 @@ import {
 // The channel list row, the channel header and channel details show a channel with the same title
 // and avatar. The avatar prefers an image, then the initials of the channel name or, in a DM, of
 // the other member's name; without either it shows the person icon for a DM and the people icon
-// for a group. Never the initials of an ID or of a placeholder title.
+// for a group. A group with 2 or more loaded members shows them as tiles instead, a member with no
+// name or image as the person icon. Never the initials of an ID or of a placeholder title.
 
-// No member has a name or an image, so a group avatar has no member tiles to show and the avatar
-// depends on the channel and DM rules alone.
+// No member has a name or an image, so every tile shows the person icon.
 const unnamedUser = (id: string) =>
   generateUser({ id, image: undefined, name: undefined }) as UserResponse;
 const ownUser = unnamedUser('own-user');
@@ -37,7 +37,7 @@ const renderChannel = async ({
   users: UserResponse[];
 }) => {
   const client: StreamChat = await getTestClientWithUser(ownUser);
-  const latestSender = users[users.length - 1];
+  const latestSender = users[users.length - 1] ?? ownUser;
   const channelResponse = generateChannel({
     channel: channelData,
     members: [ownUser, ...users].map((user) => generateMember({ user })),
@@ -81,19 +81,19 @@ const renderChannel = async ({
     container,
     places: {
       details: {
-        avatar: details.getByTestId('avatar'),
+        avatar: details.queryByTestId('group-avatar') ?? details.getByTestId('avatar'),
         title: container.querySelector(
           '.str-chat__channel-detail__channel-management-view__profile__details__title span',
         ) as HTMLElement,
       },
       header: {
-        avatar: header.getByTestId('avatar'),
+        avatar: header.queryByTestId('group-avatar') ?? header.getByTestId('avatar'),
         title: container.querySelector(
           '.str-chat__channel-header__data__title',
         ) as HTMLElement,
       },
       listRow: {
-        avatar: listRow.getByTestId('avatar'),
+        avatar: listRow.queryByTestId('group-avatar') ?? listRow.getByTestId('avatar'),
         title: container.querySelector(
           '.str-chat__channel-list-item-data__title span',
         ) as HTMLElement,
@@ -104,10 +104,25 @@ const renderChannel = async ({
 
 type Places = Awaited<ReturnType<typeof renderChannel>>['places'];
 
+type ShownAvatar = { icon?: 'user' | 'users'; image?: string; initials?: string };
+
 type ExpectedAvatar =
   | { icon: 'user' | 'users' }
   | { initials: string }
-  | { image: string };
+  | { image: string }
+  | { tiles: ShownAvatar[] };
+
+const describeAvatar = (avatar: Element): ShownAvatar => ({
+  icon: avatar.querySelector('.str-chat__icon--users')
+    ? 'users'
+    : avatar.querySelector('.str-chat__icon--user')
+      ? 'user'
+      : undefined,
+  image: avatar.querySelector('img')?.getAttribute('src') ?? undefined,
+  initials: avatar.querySelector('.str-chat__avatar-initials')?.textContent ?? undefined,
+});
+
+const noAvatar = { icon: undefined, image: undefined, initials: undefined };
 
 const expectEverywhere = (
   places: Places,
@@ -115,20 +130,17 @@ const expectEverywhere = (
 ) => {
   for (const [place, { avatar, title: titleElement }] of Object.entries(places)) {
     expect({ place, title: titleElement.textContent }).toEqual({ place, title });
-    const shown = {
-      icon: avatar.querySelector('.str-chat__icon--users')
-        ? 'users'
-        : avatar.querySelector('.str-chat__icon--user')
-          ? 'user'
-          : undefined,
-      image: avatar.querySelector('img')?.getAttribute('src') ?? undefined,
-      initials:
-        avatar.querySelector('.str-chat__avatar-initials')?.textContent ?? undefined,
-    };
-    expect({ place, ...shown }).toEqual({
-      icon: undefined,
-      image: undefined,
-      initials: undefined,
+    if ('tiles' in expected) {
+      const tiles = Array.from(avatar.querySelectorAll('[data-testid="avatar"]'));
+      expect({ place, tiles: tiles.map(describeAvatar) }).toEqual({
+        place,
+        tiles: expected.tiles.map((tile) => ({ ...noAvatar, ...tile })),
+      });
+      continue;
+    }
+    expect(avatar).toHaveAttribute('data-testid', 'avatar');
+    expect({ place, ...describeAvatar(avatar) }).toEqual({
+      ...noAvatar,
       place,
       ...expected,
     });
@@ -139,12 +151,38 @@ afterEach(cleanup);
 
 describe('channel title and avatar', () => {
   it('shows a named channel by its name and its initials', async () => {
+    // A 10-member group with only the current user loaded: no members to tile.
     const { places } = await renderChannel({
-      channelData: { custom: { name: 'Design Review' } } as Partial<ChannelResponse>,
-      users: [unnamedUser('anne'), unnamedUser('bob')],
+      channelData: {
+        custom: { name: 'Design Review' },
+        member_count: 10,
+      } as Partial<ChannelResponse>,
+      users: [],
     });
 
     expectEverywhere(places, { avatar: { initials: 'DR' }, title: 'Design Review' });
+  });
+
+  it('shows the members of a named group as tiles', async () => {
+    const { places } = await renderChannel({
+      channelData: { custom: { name: 'Design Review' } } as Partial<ChannelResponse>,
+      users: [
+        generateUser({ id: 'anne', image: undefined, name: 'Anne Smith' }),
+        unnamedUser('bob'),
+      ],
+    });
+
+    expectEverywhere(places, {
+      // Smaller tiles show only the first initial.
+      avatar: {
+        tiles: [
+          { icon: 'user' },
+          { initials: expect.stringMatching(/^AS?$/) },
+          { icon: 'user' },
+        ],
+      },
+      title: 'Design Review',
+    });
   });
 
   it("shows a DM by the other member's name and initials", async () => {
@@ -180,15 +218,31 @@ describe('channel title and avatar', () => {
       users: [unnamedUser('bob')],
     });
 
+    expectEverywhere(places, {
+      avatar: { tiles: [{ icon: 'user' }, { icon: 'user' }] },
+      title: 'Unnamed channel',
+    });
+  });
+
+  it('shows the people icon for a group with fewer than 2 members loaded', async () => {
+    // A single tile would read as a DM with that member.
+    const { places } = await renderChannel({
+      channelData: { member_count: 10 },
+      users: [],
+    });
+
     expectEverywhere(places, { avatar: { icon: 'users' }, title: 'Unnamed channel' });
   });
 
-  it('shows the people icon and "Unnamed channel" for a group without a name', async () => {
+  it('shows members with no name or image as person icon tiles', async () => {
     const { container, places } = await renderChannel({
       users: [unnamedUser('bob'), unnamedUser('SmithAnne')],
     });
 
-    expectEverywhere(places, { avatar: { icon: 'users' }, title: 'Unnamed channel' });
+    expectEverywhere(places, {
+      avatar: { tiles: [{ icon: 'user' }, { icon: 'user' }, { icon: 'user' }] },
+      title: 'Unnamed channel',
+    });
     // Not the latest sender's ID, and no untranslated placeholder.
     expect(container.querySelector('[title="SmithAnne"]')).toBeNull();
     expect(container).not.toHaveTextContent('N/A');

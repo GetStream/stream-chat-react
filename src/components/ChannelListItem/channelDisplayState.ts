@@ -137,7 +137,9 @@ export const deriveChannelDisplayImage = (
 
 /**
  * The loaded members shown for a group channel (3+ members by `member_count`); undefined for a DM
- * or an empty channel.
+ * or an empty channel. Every loaded member gets a tile, the current user too; one with no name and
+ * no image shows the person icon. With fewer than 2 loaded, `members` is empty: a single tile would
+ * read as a DM with that member, so the avatar shows the channel name's initials or the people icon.
  */
 export const deriveGroupChannelDisplayInfo = (
   state: ChannelDisplayState,
@@ -147,9 +149,7 @@ export const deriveGroupChannelDisplayInfo = (
 
   const displayMembers: GroupChannelDisplayInfoMember[] = [];
   for (const member of Object.values(state.members)) {
-    const { user } = member;
-    if (!user?.name && !user?.image) continue;
-    displayMembers.push(extractDisplayInfo(member));
+    if (member.user) displayMembers.push(extractDisplayInfo(member));
   }
-  return { members: displayMembers };
+  return { members: displayMembers.length < 2 ? [] : displayMembers };
 };
