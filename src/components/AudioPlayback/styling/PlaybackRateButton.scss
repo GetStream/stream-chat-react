@@ -23,7 +23,6 @@
   &:not(:disabled):focus-visible {
     // focused
     @include utils.focusable;
-    outline-offset: 0;
   }
 
   &:not(:disabled):active {
