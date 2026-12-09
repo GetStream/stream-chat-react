@@ -195,6 +195,24 @@
   border-inline-start: 0;
 }
 
+// What a slot shows: its base while no layer covers it, or its top layer. A covered base keeps its
+// top-level elements mounted with an inline `display: none` (`useHideCoveredSlotBase`), and a
+// covered layer lacks the `--top` modifier.
+@function slot-shows($content) {
+  @return ':has(> #{$content}:not([style*="display: none"]), > .str-chat__chat-view__slot-layer--top > #{$content})';
+}
+$slot-showing-channel: '.str-chat__chat-view__slot:not(.str-chat__chat-view__slot--hidden)#{slot-shows(".str-chat__channel")}';
+$shows-thread: slot-shows('.str-chat__thread-container');
+
+// A slot showing a thread after a slot showing a channel takes `--str-chat__thread-width` when set
+// (see `Thread.scss`). The slot is the row's flex item, so it carries the width, not the thread.
+// Unset, the minimum falls back to the slot's own `min-width: 0`. `:where` keeps the specificity of
+// `.str-chat__chat-view__slot`, so an app's own slot rules still win.
+:where(#{$slot-showing-channel}) ~ .str-chat__chat-view__slot:where(#{$shows-thread}) {
+  min-width: var(--str-chat__thread-width, 0);
+  max-width: var(--str-chat__thread-width, none);
+}
+
 .str-chat__chat-view__slot--hidden {
   display: none;
 }

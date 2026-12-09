@@ -1,17 +1,18 @@
 @use './css-normalize/minimal';
+@use 'utils';
 
 .str-chat {
   --str-chat__focus-outline-color: var(--str-chat__border-utility-focused);
   --str-chat__focus-outline: 2px solid var(--str-chat__focus-outline-color);
-  --str-chat__focus-outline-offset: 2px;
+  // The focus ring sits right on the control's edge, with no gap, as in the Chat SDK design.
+  --str-chat__focus-outline-offset: 0;
 
   font: var(--str-chat__font-body-default);
   letter-spacing: var(--typography-letter-spacing-default);
   color: var(--str-chat__text-primary);
 
   *:not(:disabled):focus-visible {
-    outline: var(--str-chat__focus-outline);
-    outline-offset: var(--str-chat__focus-outline-offset, 2px);
+    @include utils.themable-focus-ring;
   }
 
   // hide spin buttons form input of type number
