@@ -7,6 +7,7 @@ export const SCHEDULED_MESSAGE_NOTIFICATION_TYPE = {
   sendNowSucceeded: 'api:scheduled-message:send-now:success',
   sentNow: 'api:scheduled-message:create:sent-now',
   stillSending: 'validation:scheduled-message:still-sending',
+  updateSucceeded: 'api:scheduled-message:update:success',
 } as const;
 
 export const SCHEDULED_MESSAGES_EMITTER = 'ScheduledMessages';

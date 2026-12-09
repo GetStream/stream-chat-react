@@ -57,27 +57,28 @@ import {
 import { ChatSkipNavigation } from './AccessibilityNavigation/ChatSkipNavigation.tsx';
 import { SlotGeometryProvider } from 'stream-chat-react/slot-geometry';
 import { AlsoSentInChannelIndicator } from './ChatLayout/AlsoSentInChannelIndicator.tsx';
-import { ConfiguredScheduledMessageListDialog } from './ChatLayout/ConfiguredChannelDetail.tsx';
+import { ConfiguredScheduledMessageListDialog } from './ChannelDetail/ConfiguredChannelDetail.tsx';
 import {
   CalendarDateInput,
   ConfirmScheduledMessageDelete,
   TimeComboboxInput,
 } from './ScheduledMessages';
 import { useAdditiveWorkspaceNavigation } from './ChatLayout/useAdditiveWorkspaceNavigation.ts';
-import { ChannelsPanels, ThreadsPanels } from './ChatLayout/Panels.tsx';
-import { SidebarProvider } from './ChatLayout/SidebarContext.tsx';
+import { chatViewSlotRenderers } from './ChatLayout/Panels';
+import { ChannelsView, ThreadsView } from './ChatLayout/Views';
+import { SidebarProvider } from './Sidebar/SidebarContext.tsx';
 import {
   ChatViewSelectorWidthSync,
   PanelLayoutStyleSync,
   SidebarLayoutSync,
-} from './ChatLayout/Resize.tsx';
+} from './ChatLayout/Resize';
 import {
+  getFocusTargetsFromUrl,
   getInitialChannelIdFromUrl,
   getInitialChatViewFromUrl,
   getInitialThreadIdFromUrl,
   WorkspaceUrlSync,
-} from './ChatLayout/WorkspaceUrlSync.tsx';
-import { getFocusTargetsFromUrl } from './ChatLayout/focusUrlParam.ts';
+} from './ChatLayout/UrlSync';
 import { LoadingScreen } from './LoadingScreen/LoadingScreen.tsx';
 import {
   resolveSingleChannel,
@@ -116,6 +117,7 @@ import {
   uploadToCdn,
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
+import { DEV_TOKEN_PATH } from './UserSwitcher';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
@@ -211,9 +213,14 @@ const useUser = () => {
       ? 'public-shared-chat-redesign'
       : 'shared-chat-redesign';
 
-  const tokenProvider = useCallback(() => {
-    if (token && userId === parseUserIdFromToken(token)) {
-      return Promise.resolve(token);
+  const tokenProvider = useCallback(async () => {
+    if (token && userId === parseUserIdFromToken(token)) return token;
+    // The dev server signs tokens for any app key when it has the secret; pronto knows only its own.
+    if (import.meta.env.DEV) {
+      const response = await fetch(
+        `${DEV_TOKEN_PATH}?user_id=${encodeURIComponent(userId)}`,
+      );
+      if (response.ok) return ((await response.json()) as { token: string }).token;
     }
     const url = new URL('https://pronto.getstream.io/api/auth/create-token');
     url.searchParams.set('environment', environment);
@@ -642,14 +649,14 @@ const App = () => {
   const chatViews = useMemo(
     () => ({
       channels: (
-        <ChannelsPanels
+        <ChannelsView
           iconOnly={chatView.iconOnly}
           initialChannelId={initialChannelId ?? undefined}
           itemSet={chatViewSelectorItemSet}
         />
       ),
       threads: (
-        <ThreadsPanels iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
+        <ThreadsView iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
       ),
     }),
     [chatView.iconOnly, initialChannelId],
@@ -753,6 +760,7 @@ const App = () => {
                   deriveWorkspaceNavigation={deriveWorkspaceNavigation}
                   dialogManagerId={globalDialogManager}
                   layouts={chatViewLayouts}
+                  slotRenderers={chatViewSlotRenderers}
                   views={chatViews}
                 >
                   <WorkspaceUrlSync />

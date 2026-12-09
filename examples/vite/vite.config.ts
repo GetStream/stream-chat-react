@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import babel from 'vite-plugin-babel';
 import react from '@vitejs/plugin-react';
+import { devTokenPlugin } from './devTokenPlugin';
 import { mockCdnPlugin } from './mockCdnPlugin';
 
 const require = createRequire(import.meta.url);
@@ -42,7 +43,7 @@ export default defineConfig(({ mode }) => {
   const rootDir = process.cwd();
   const streamChatReactRoot = getPackageRoot('stream-chat-react', rootDir);
 
-  // Load shared .env file
+  // Load shared .env file, for this config and the dev server only: none of it reaches the bundle.
   const env = loadEnv(mode, rootDir, '');
   /**
    * Resolved through any symlinks, which is not cosmetic.
@@ -91,6 +92,7 @@ export default defineConfig(({ mode }) => {
           ]
         : []),
       mockCdnPlugin({ storageDir: resolve(rootDir, '.mock-cdn') }),
+      devTokenPlugin({ apiKey: env.VITE_STREAM_API_KEY, secret: env.STREAM_SECRET }),
       react(),
       babel({
         babelConfig: {
@@ -99,7 +101,10 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     define: {
-      'process.env': env, // need `process.env` access
+      // Dependencies read `process.env` only behind a `typeof process` check, which a browser fails,
+      // and Vite replaces `process.env.NODE_ENV` itself. An empty object keeps an unguarded read from
+      // throwing without inlining the build machine's environment, secrets included, into the bundle.
+      'process.env': '{}',
     },
     optimizeDeps: {
       // Keep local `stream-chat` out of Vite's prebundle so the browser loads the

@@ -343,6 +343,7 @@ export type TranslationCatalog = {
   'common.unblock.ariaLabel': 'Unblock';
   'common.unmute.title': 'Unmute';
   'common.unmuted.label': '{{ user }} has been unmuted';
+  'common.unnamedChannel.text': 'Unnamed channel';
   'common.unpin.title': 'Unpin';
   'common.unsupportedAttachment.text': 'Unsupported attachment';
   'common.userBlocked.text': 'User blocked';
@@ -688,6 +689,7 @@ export type TranslationCatalog = {
   'scheduledMessages.scheduleMessage': 'Schedule message';
   'scheduledMessages.scheduledForTime': 'Scheduled for {{ time }}';
   'scheduledMessages.scheduledMessageActions': 'Scheduled message actions';
+  'scheduledMessages.scheduledMessageSaved': 'Scheduled message saved';
   'scheduledMessages.scheduledMessageSent': 'Scheduled message sent';
   'scheduledMessages.scheduledMessages': 'Scheduled messages';
   'scheduledMessages.scheduledReplies': 'Scheduled replies';

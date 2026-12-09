@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useMessageListScrollManager } from './useMessageListScrollManager';
+import { useStayAtBottomOnShrink } from './useStayAtBottomOnShrink';
 import type { LocalMessage } from 'stream-chat';
 
 const getOffsetFromDocument = (element: HTMLElement) => {
@@ -327,6 +328,17 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
     scrollToBottom,
     showNewMessages: () => setHasNewMessages(true),
     suppressAutoscroll,
+  });
+
+  const isStayAtBottomPaused = useCallback(
+    () => isRestoringOlderAnchorRef.current || !!focusedMessageId,
+    [focusedMessageId],
+  );
+
+  useStayAtBottomOnShrink({
+    isPaused: isStayAtBottomPaused,
+    listElement,
+    scrolledUpThreshold,
   });
 
   // Declared after the autoscroll layout effects and the scroll manager's, so all of them see the
