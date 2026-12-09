@@ -15,6 +15,7 @@ import {
   ThreadHeader,
   useCreateChatClient,
   useMessageContext,
+  useTranslationContext,
   WithComponents,
 } from 'stream-chat-react';
 import {
@@ -56,6 +57,7 @@ const CustomChannelListItem = ({
 }: ChannelListItemUIProps) => {
   // Selection is one navigation model: open the channel into a layout slot.
   const { open } = useChatViewNavigation();
+  const { t } = useTranslationContext();
 
   return (
     <button
@@ -89,7 +91,10 @@ const CustomChannelListItem = ({
       {/* `minWidth: 0` lets the text column shrink below its content, so a long title or preview
           is cut off with an ellipsis instead of squeezing the avatar out of the row. */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={ellipsis}>{displayTitle}</div>
+        {/* Undefined for a channel without a name: show the SDK's own "Unnamed channel" copy. */}
+        <div style={ellipsis}>
+          {displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel')}
+        </div>
         {previewedMessage ? (
           <div style={{ ...ellipsis, fontSize: '14px', opacity: 0.75 }}>
             <SummarizedMessagePreview latestMessage={previewedMessage} />

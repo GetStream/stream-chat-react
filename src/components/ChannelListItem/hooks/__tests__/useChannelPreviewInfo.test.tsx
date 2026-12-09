@@ -457,6 +457,34 @@ describe('useChannelPreviewInfo', () => {
       expect(result.current.avatarName).toBe('Anne Smith');
     });
 
+    it('treats two members neither of whom is the current user as a group', async () => {
+      // A moderator viewing a DM between Alice and Bob.
+      const { channel, client } = await getClientAndChannel({
+        channel: { member_count: 2 },
+        members: [
+          generateMember({
+            user: generateUser({ id: 'alice', image: 'alice.jpg', name: 'Alice' }),
+          }),
+          generateMember({
+            user: generateUser({ id: 'bob', image: undefined, name: 'Bob' }),
+          }),
+        ],
+      });
+
+      const { result } = renderHook(() => useChannelPreviewInfo({ channel }), {
+        wrapper: createWrapper(client),
+      });
+
+      expect(result.current.isGroupChannel).toBe(true);
+      expect(result.current.displayTitle).toBe('Alice, Bob');
+      // Neither member's own name or image stands for the channel.
+      expect(result.current.avatarName).toBeUndefined();
+      expect(result.current.displayImage).toBeUndefined();
+      expect(
+        result.current.groupChannelDisplayInfo.members.map(({ userName }) => userName),
+      ).toEqual(['Alice', 'Bob']);
+    });
+
     it('uses overrideImage over channel display image', async () => {
       const { channel, client } = await getClientAndChannel({
         channel: { custom: { image: 'https://channel.jpg' } },

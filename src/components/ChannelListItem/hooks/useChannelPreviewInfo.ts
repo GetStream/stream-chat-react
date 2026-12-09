@@ -44,7 +44,8 @@ export type ChannelPreviewInfoParams = {
  * - `avatarName`: `overrideTitle`, else the channel's `name`, else in a DM (two members by
  *   `member_count`) the other member's name. Never an ID or a placeholder title.
  * - `isGroupChannel`: whether the channel has more than two members, by its `member_count` when the
- *   server reported one, so a group queried with a member limit is not mistaken for a DM.
+ *   server reported one, so a group queried with a member limit is not mistaken for a DM. Also true
+ *   for two members neither of whom is the current user.
  */
 export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
   const { channel, fallbackDisplayState, overrideImage, overrideTitle } = props;
@@ -66,7 +67,8 @@ export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
       (displayState ? deriveChannelAvatarName(displayState, currentUserId) : undefined),
     [currentUserId, displayState, overrideTitle],
   );
-  const isGroupChannel = !!displayState && isGroupChannelState(displayState);
+  const isGroupChannel =
+    !!displayState && isGroupChannelState(displayState, currentUserId);
 
   const displayImage = useMemo(
     () =>
@@ -75,8 +77,10 @@ export const useChannelPreviewInfo = (props: ChannelPreviewInfoParams) => {
     [currentUserId, displayState, overrideImage],
   );
   const groupChannelDisplayInfo = useMemo(
-    () => (displayState && deriveGroupChannelDisplayInfo(displayState)) ?? emptyGroupInfo,
-    [displayState],
+    () =>
+      (displayState && deriveGroupChannelDisplayInfo(displayState, currentUserId)) ??
+      emptyGroupInfo,
+    [currentUserId, displayState],
   );
 
   return useMemo(

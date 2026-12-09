@@ -51,9 +51,17 @@ export const resolveChannelDisplayState = (
 const getMemberCount = ({ memberCount, members }: ChannelDisplayState) =>
   Math.max(memberCount ?? 0, Object.keys(members).length);
 
-/** Whether the channel has more than two members, counted by its `member_count` when known. */
-export const isGroupChannelState = (state: ChannelDisplayState) =>
-  getMemberCount(state) > 2;
+const getOtherMembers = ({ members }: ChannelDisplayState, currentUserId?: string) =>
+  Object.values(members).filter((m) => m.user?.id !== currentUserId);
+
+/**
+ * Whether the channel is a group: more than two members, counted by its `member_count` when known,
+ * or, given `currentUserId`, two loaded members neither of whom is the current user (a moderator
+ * viewing someone else's DM), which the title already names after both.
+ */
+export const isGroupChannelState = (state: ChannelDisplayState, currentUserId?: string) =>
+  getMemberCount(state) > 2 ||
+  (currentUserId !== undefined && getOtherMembers(state, currentUserId).length >= 2);
 
 /**
  * Members are counted by the channel's `member_count` when known (see `getMemberCount`).
@@ -71,9 +79,7 @@ export const deriveChannelDisplayName = (
   const name = state.data?.custom?.name;
   if (name && typeof name === 'string') return name;
 
-  const otherMembers = Object.values(state.members).filter(
-    (m) => m.user?.id !== currentUserId,
-  );
+  const otherMembers = getOtherMembers(state, currentUserId);
 
   if (getMemberCount(state) === 2 && otherMembers.length === 1) {
     return otherMembers[0].user?.name || directMessageLabel;
@@ -101,14 +107,15 @@ export const deriveChannelAvatarName = (
   if (name && typeof name === 'string') return name;
 
   // A DM: two members by `member_count` (or loaded, without one), one of them the current user.
-  const otherMembers = Object.values(state.members).filter(
-    (m) => m.user?.id !== currentUserId,
-  );
+  const otherMembers = getOtherMembers(state, currentUserId);
   if (getMemberCount(state) !== 2 || otherMembers.length !== 1) return undefined;
   return otherMembers[0].user?.name || undefined;
 };
 
-/** data.custom.image, or for a DM (2 members by `member_count`) the other member's user.image. */
+/**
+ * data.custom.image, or for a DM (2 members by `member_count`, one of them the current user) the
+ * other member's user.image.
+ */
 export const deriveChannelDisplayImage = (
   state: ChannelDisplayState,
   currentUserId?: string,
@@ -116,9 +123,13 @@ export const deriveChannelDisplayImage = (
   const image = state.data?.custom?.image;
   if (image && typeof image === 'string') return image;
 
-  if (getMemberCount(state) === 2) {
-    const other = Object.values(state.members).find((m) => m.user?.id !== currentUserId);
-    const otherImage = other?.user?.image;
+  // Without `currentUserId` (the exported `getChannelDisplayImage`), the first member stands in.
+  const otherMembers = getOtherMembers(state, currentUserId);
+  if (
+    getMemberCount(state) === 2 &&
+    (currentUserId === undefined || otherMembers.length === 1)
+  ) {
+    const otherImage = otherMembers[0]?.user?.image;
     if (otherImage && typeof otherImage === 'string') return otherImage;
   }
   return undefined;
@@ -130,8 +141,9 @@ export const deriveChannelDisplayImage = (
  */
 export const deriveGroupChannelDisplayInfo = (
   state: ChannelDisplayState,
+  currentUserId?: string,
 ): GroupChannelDisplayInfo | undefined => {
-  if (!isGroupChannelState(state)) return;
+  if (!isGroupChannelState(state, currentUserId)) return;
 
   const displayMembers: GroupChannelDisplayInfoMember[] = [];
   for (const member of Object.values(state.members)) {

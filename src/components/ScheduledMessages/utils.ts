@@ -45,13 +45,18 @@ export const getChannelDisplayStateFromSummary = (
 ): ChannelDisplayState | undefined => {
   if (!channelSummary) return undefined;
 
-  const { image, members, name } = channelSummary;
+  const { image, member_count, members, name } = channelSummary;
 
   const membersByUserId = Object.fromEntries(
     members.map((member) => [member.user_id, member]),
   );
 
-  return { data: { custom: { image, name } }, members: membersByUserId };
+  // The summary carries at most 4 members: `member_count` tells a group from a DM.
+  return {
+    data: { custom: { image, name } },
+    memberCount: member_count,
+    members: membersByUserId,
+  };
 };
 
 export const getScheduleDialogId = ({
