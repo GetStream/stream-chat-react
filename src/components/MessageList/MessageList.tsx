@@ -7,6 +7,7 @@ import {
   useScrollLocationLogic,
   useUnreadMessagesNotification,
 } from './hooks/MessageList';
+import { useHasVerticalOverflow } from './hooks/useHasVerticalOverflow';
 import { useMarkRead } from './hooks/useMarkRead';
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import { UnreadMessagesNotification as DefaultUnreadMessagesNotification } from './UnreadMessagesNotification';
@@ -20,6 +21,7 @@ import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
 import { MessageListContextProvider } from '../../context/MessageListContext';
 import { MessageTranslationViewProvider } from '../../context/MessageTranslationViewContext';
+import { useTranslationContext } from '../../context/TranslationContext';
 import { EmptyStateIndicator as DefaultEmptyStateIndicator } from '../EmptyStateIndicator';
 import type { InfiniteScrollProps } from '../InfiniteScrollPaginator/InfiniteScroll';
 import { InfiniteScroll } from '../InfiniteScrollPaginator/InfiniteScroll';
@@ -402,6 +404,10 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   }, [messageSetBounds, messageSetSignature]);
 
   const id = useStableId();
+  const { t } = useTranslationContext('MessageList');
+  // A tab stop only while there is something to scroll with the keyboard. Otherwise still focusable
+  // by click or script, so focus stays on the list when its content shrinks to fit it.
+  const listIsScrollable = useHasVerticalOverflow(listElement);
 
   const showEmptyStateIndicator = elements.length === 0 && !threadList;
   const dialogManagerId = threadList
@@ -430,10 +436,12 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
               processedMessages={enrichedMessages}
             />
             <div
+              aria-label={threadList ? t('aria/Thread replies') : t('aria/Messages')}
               className={clsx(messageListClass, customClasses?.threadList)}
               onScroll={onScroll}
               ref={setListElement}
-              tabIndex={0}
+              role='region'
+              tabIndex={listIsScrollable ? 0 : -1}
             >
               {showEmptyStateIndicator ? (
                 <EmptyStateIndicator listType={threadList ? 'thread' : 'message'} />

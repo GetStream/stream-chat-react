@@ -29,6 +29,7 @@ import {
 import type { ChannelStateContextValue } from '../../../context';
 import { EmptyStateIndicator as EmptyStateIndicatorMock } from '../../EmptyStateIndicator';
 import { mockedApiResponse } from '../../../mock-builders/api/utils';
+import { ResizeObserverMock } from '../../../mock-builders/browser';
 import { nanoid } from 'nanoid';
 import type { Channel as ChannelType, Event, StreamChat } from 'stream-chat';
 import type { ComponentContextValue } from '../../../context';
@@ -254,6 +255,94 @@ describe('MessageList', () => {
 
     await waitFor(() => {
       expect(EmptyStateIndicatorMock).toHaveBeenCalledTimes(0);
+    });
+  });
+
+  describe('list container', () => {
+    const listHeights = { client: 300, scroll: 300 };
+
+    beforeEach(() => {
+      listHeights.client = 300;
+      listHeights.scroll = 300;
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+        () => listHeights.client,
+      );
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+        () => listHeights.scroll,
+      );
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('is a region named after the channel messages', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveClass(
+        'str-chat__message-list',
+      );
+    });
+
+    it('is a region named after the thread replies in a thread', async () => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [reply1, reply2], threadList: true },
+      });
+
+      expect(
+        await screen.findByRole('region', { name: 'Thread replies' }),
+      ).toBeInTheDocument();
+    });
+
+    it('is no tab stop while it holds the empty state that fits it', async () => {
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [] },
+      });
+
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveAttribute('tabindex', '-1');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('is no tab stop while its messages fit it', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+    });
+
+    it('is a tab stop while its messages overflow it, to scroll with the keyboard', async () => {
+      listHeights.scroll = 900;
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveAttribute(
+        'tabindex',
+        '0',
+      );
+    });
+
+    it('becomes a tab stop once arriving messages overflow it', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveAttribute('tabindex', '-1');
+
+      listHeights.scroll = 900;
+      const newMessage = generateMessage({ user: user2 });
+      act(() =>
+        dispatchMessageNewEvent(chatClient, newMessage, mockedChannelData.channel),
+      );
+
+      await waitFor(() => {
+        expect(list).toHaveAttribute('tabindex', '0');
+      });
     });
   });
 
