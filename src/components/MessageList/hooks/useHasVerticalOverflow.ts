@@ -44,21 +44,18 @@ export const useHasVerticalOverflow = (element: HTMLElement | null) => {
 
     // Added or removed elements (e.g. messages, or the messages replacing an empty state) change
     // the content's height, and a replaced element has to be observed anew.
-    const mutationObserver =
-      typeof MutationObserver === 'undefined'
-        ? undefined
-        : new MutationObserver(() => {
-            observeElementAndContent();
-            measure();
-          });
+    const mutationObserver = new MutationObserver(() => {
+      observeElementAndContent();
+      measure();
+    });
 
     observeElementAndContent();
-    mutationObserver?.observe(element, { childList: true, subtree: true });
+    mutationObserver.observe(element, { childList: true, subtree: true });
     measure();
 
     return () => {
       resizeObserver.disconnect();
-      mutationObserver?.disconnect();
+      mutationObserver.disconnect();
     };
   }, [element]);
 
