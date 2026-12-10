@@ -128,6 +128,21 @@ const getRowChannelName = () =>
     .getByTestId('scheduled-message-item')
     .querySelector('.str-chat__scheduled-message-item__channel-name')?.textContent;
 
+const getRowAvatar = () => {
+  const avatar = screen
+    .getByTestId('scheduled-message-item')
+    .querySelector('.str-chat__avatar, .str-chat__avatar-group');
+  return {
+    icon: avatar?.querySelector('.str-chat__icon--users')
+      ? 'users'
+      : avatar?.querySelector('.str-chat__icon--user')
+        ? 'user'
+        : undefined,
+    initials:
+      avatar?.querySelector('.str-chat__avatar-initials')?.textContent ?? undefined,
+  };
+};
+
 const getRowImageSources = () =>
   Array.from(
     screen.getByTestId('scheduled-message-item').querySelectorAll('img'),
@@ -783,6 +798,56 @@ describe('ScheduledMessageList', () => {
       expect(getRowImageSources()).toEqual(
         expect.arrayContaining(['ana.png', 'marko.png']),
       );
+    });
+
+    it('shows a direct message whose other member has no name with the person icon', async () => {
+      await renderList({
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              members: [
+                generateMember({
+                  user: generateUser({
+                    id: 'nameless',
+                    image: undefined,
+                    name: undefined,
+                  }),
+                }),
+                generateMember({ user: currentUser }),
+              ],
+            }),
+          ),
+        ],
+      });
+
+      // Not the initials of the "Direct message" placeholder.
+      expect(getRowChannelName()).toBe('Direct message');
+      expect(getRowAvatar()).toEqual({ icon: 'user', initials: undefined });
+    });
+
+    it('titles an unnamed group "Unnamed channel" and shows the people icon', async () => {
+      // The summary carries one member: `member_count` says it is a group, too few to tile.
+      await renderList({
+        scheduledMessages: [
+          inChannel(
+            generateScheduledMessageChannel({
+              member_count: 10,
+              members: [
+                generateMember({
+                  user: generateUser({
+                    id: 'nameless',
+                    image: undefined,
+                    name: undefined,
+                  }),
+                }),
+              ],
+            }),
+          ),
+        ],
+      });
+
+      expect(getRowChannelName()).toBe('Unnamed channel');
+      expect(getRowAvatar()).toEqual({ icon: 'users', initials: undefined });
     });
 
     it("draws a loaded channel from its own state, not the server's summary", async () => {

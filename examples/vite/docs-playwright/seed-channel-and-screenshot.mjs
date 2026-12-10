@@ -10,24 +10,15 @@ import { chromium } from '@playwright/test';
 import path from 'path';
 import fs from 'fs';
 import zlib from 'zlib';
-import { fileURLToPath } from 'url';
 
 import {
   variants as themingVariants,
   baselineVariants,
   rtlVariant,
 } from './theming-variants.mjs';
+import { DOCS_ASSETS_DIR } from './docsAssetsDir.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Target the docs-content tree used by the published React SDK docs.
-// Path anchor: `../../../../docs` resolves from
-//   stream-chat-sdks/stream-chat-react/examples/vite/docs-playwright/
-// to
-//   stream-chat-sdks/docs/
-// i.e. the sibling `docs` repo / submodule on the host workspace.
-const ASSETS_DIR =
-  process.env.ASSETS_DIR ||
-  path.resolve(__dirname, '../../../../docs/data/docs/chat-sdk/react/v14-latest/_assets');
+const ASSETS_DIR = DOCS_ASSETS_DIR;
 const TMP_DIR = '/tmp/stream-chat-seed-images';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5175';
 // Dedicated channel + users for the theming doc captures, kept separate from

@@ -407,6 +407,7 @@ export const itTranslations = {
   'common.unblock.ariaLabel': 'Sblocca',
   'common.unmute.title': 'Riattiva',
   'common.unmuted.label': '{{ user }} è stato riattivato',
+  'common.unnamedChannel.text': 'Canale senza nome',
   'common.unpin.title': 'Rimuovi dai fissati',
   'common.unsupportedAttachment.text': 'Allegato non supportato',
   'common.userBlocked.text': 'Utente bloccato',
@@ -701,6 +702,7 @@ export const itTranslations = {
   'notification.messageJumpToLatestFailed':
     'Impossibile passare al messaggio più recente',
   'notification.messageSendFailed': 'Invio del messaggio non riuscito',
+  'notification.messageTranscribeFailed': 'Trascrizione non riuscita',
   'notification.messageUpdateFailed': 'Modifica del messaggio non riuscita',
   'notification.pollCreateFailed': 'Impossibile creare il sondaggio',
   'notification.pollCreateFailedWithReason':
@@ -902,6 +904,7 @@ export const itTranslations = {
   'scheduledMessages.scheduleMessage': 'Programma messaggio',
   'scheduledMessages.scheduledForTime': 'Programmato per {{ time }}',
   'scheduledMessages.scheduledMessageActions': 'Azioni del messaggio programmato',
+  'scheduledMessages.scheduledMessageSaved': 'Messaggio programmato salvato',
   'scheduledMessages.scheduledMessageSent': 'Messaggio programmato inviato',
   'scheduledMessages.scheduledMessages': 'Messaggi programmati',
   'scheduledMessages.scheduledReplies': 'Risposte programmate',

@@ -57,27 +57,28 @@ import {
 import { ChatSkipNavigation } from './AccessibilityNavigation/ChatSkipNavigation.tsx';
 import { SlotGeometryProvider } from 'stream-chat-react/slot-geometry';
 import { AlsoSentInChannelIndicator } from './ChatLayout/AlsoSentInChannelIndicator.tsx';
-import { ConfiguredScheduledMessageListDialog } from './ChatLayout/ConfiguredChannelDetail.tsx';
+import { ConfiguredScheduledMessageListDialog } from './ChannelDetail/ConfiguredChannelDetail.tsx';
 import {
   CalendarDateInput,
   ConfirmScheduledMessageDelete,
   TimeComboboxInput,
 } from './ScheduledMessages';
 import { useAdditiveWorkspaceNavigation } from './ChatLayout/useAdditiveWorkspaceNavigation.ts';
-import { ChannelsPanels, ThreadsPanels } from './ChatLayout/Panels.tsx';
-import { SidebarProvider } from './ChatLayout/SidebarContext.tsx';
+import { chatViewSlotRenderers } from './ChatLayout/Panels';
+import { ChannelsView, ThreadsView } from './ChatLayout/Views';
+import { SidebarProvider } from './Sidebar/SidebarContext.tsx';
 import {
   ChatViewSelectorWidthSync,
   PanelLayoutStyleSync,
   SidebarLayoutSync,
-} from './ChatLayout/Resize.tsx';
+} from './ChatLayout/Resize';
 import {
+  getFocusTargetsFromUrl,
   getInitialChannelIdFromUrl,
   getInitialChatViewFromUrl,
   getInitialThreadIdFromUrl,
   WorkspaceUrlSync,
-} from './ChatLayout/WorkspaceUrlSync.tsx';
-import { getFocusTargetsFromUrl } from './ChatLayout/focusUrlParam.ts';
+} from './ChatLayout/UrlSync';
 import { LoadingScreen } from './LoadingScreen/LoadingScreen.tsx';
 import {
   resolveSingleChannel,
@@ -116,26 +117,13 @@ import {
   uploadToCdn,
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
+import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
 } from './DocumentTitleManager';
 
-const PUBLIC_VITE_EXAMPLE_API_KEY = 'xzwhhgtazy6h';
-
 init({ data });
-
-const parseUserIdFromToken = (token: string): string | undefined => {
-  try {
-    const [, payload] = token.split('.');
-
-    if (!payload) return undefined;
-
-    return JSON.parse(atob(payload))?.user_id;
-  } catch {
-    return undefined;
-  }
-};
 
 const apiKey =
   new URLSearchParams(window.location.search).get('api_key') ||
@@ -206,22 +194,11 @@ const useUser = () => {
     localStorage.setItem('user_id', userId);
   }, [userId]);
 
-  const environment =
-    apiKey === PUBLIC_VITE_EXAMPLE_API_KEY
-      ? 'public-shared-chat-redesign'
-      : 'shared-chat-redesign';
-
+  // An expired URL token is replaced, or every reconnect would fail with it.
   const tokenProvider = useCallback(() => {
-    if (token && userId === parseUserIdFromToken(token)) {
-      return Promise.resolve(token);
-    }
-    const url = new URL('https://pronto.getstream.io/api/auth/create-token');
-    url.searchParams.set('environment', environment);
-    url.searchParams.set('user_id', userId);
-    return fetch(url.toString())
-      .then((response) => response.json())
-      .then((data) => data.token as string);
-  }, [environment, userId]);
+    if (token && isUsableUserToken(token, userId)) return Promise.resolve(token);
+    return fetchUserToken({ apiKey, userId });
+  }, [userId]);
 
   return { tokenProvider, userId, userImage, userName };
 };
@@ -642,14 +619,14 @@ const App = () => {
   const chatViews = useMemo(
     () => ({
       channels: (
-        <ChannelsPanels
+        <ChannelsView
           iconOnly={chatView.iconOnly}
           initialChannelId={initialChannelId ?? undefined}
           itemSet={chatViewSelectorItemSet}
         />
       ),
       threads: (
-        <ThreadsPanels iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
+        <ThreadsView iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
       ),
     }),
     [chatView.iconOnly, initialChannelId],
@@ -753,6 +730,7 @@ const App = () => {
                   deriveWorkspaceNavigation={deriveWorkspaceNavigation}
                   dialogManagerId={globalDialogManager}
                   layouts={chatViewLayouts}
+                  slotRenderers={chatViewSlotRenderers}
                   views={chatViews}
                 >
                   <WorkspaceUrlSync />

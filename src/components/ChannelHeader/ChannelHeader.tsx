@@ -6,20 +6,35 @@ import { TypingIndicatorHeader } from '../TypingIndicator/TypingIndicatorHeader'
 import { useDisplayedTypingUsers } from '../TypingIndicator/hooks/useDisplayedTypingUsers';
 import { useChannelHeaderOnlineStatus } from './hooks/useChannelHeaderOnlineStatus';
 import { useChannelPreviewInfo } from '../ChannelListItem/hooks/useChannelPreviewInfo';
-import { useChannel } from '../../context';
+import {
+  useChannel,
+  useComponentContextIcons,
+  useTranslationContext,
+} from '../../context';
 import { WorkspaceNavigationBackButton, WorkspaceNavigationCloseButton } from '../Button';
 
 export type ChannelHeaderTitleProps = {
   /** The channel the header belongs to. */
   channel: Channel;
-  /** The title to show: the `title` passed to `ChannelHeader`, else the channel display name. */
+  /**
+   * The title to show: the `title` passed to `ChannelHeader`, else the channel display name.
+   * Undefined for a channel without a name.
+   */
   displayTitle?: string;
 };
 
-/** Default title of `ChannelHeader`: the display title in a `div`. */
-export const ChannelHeaderTitle = ({ displayTitle }: ChannelHeaderTitleProps) => (
-  <div className='str-chat__channel-header__data__title'>{displayTitle}</div>
-);
+/**
+ * Default title of `ChannelHeader`: the display title in a `div`, or the translated "Unnamed
+ * channel" for a channel without a name.
+ */
+export const ChannelHeaderTitle = ({ displayTitle }: ChannelHeaderTitleProps) => {
+  const { t } = useTranslationContext();
+  return (
+    <div className='str-chat__channel-header__data__title'>
+      {displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel')}
+    </div>
+  );
+};
 
 /**
  * Default subtitle of `ChannelHeader`, for the channel in context. Shows the typing indicator while
@@ -89,7 +104,14 @@ export const ChannelHeader = (props: ChannelHeaderProps) => {
   } = props;
 
   const channel = useChannel();
-  const { displayImage, displayTitle, groupChannelDisplayInfo } = useChannelPreviewInfo({
+  const { IconUsers } = useComponentContextIcons();
+  const {
+    avatarName,
+    displayImage,
+    displayTitle,
+    groupChannelDisplayInfo,
+    isGroupChannel,
+  } = useChannelPreviewInfo({
     channel,
     overrideImage,
     overrideTitle,
@@ -108,9 +130,10 @@ export const ChannelHeader = (props: ChannelHeaderProps) => {
         <Avatar
           className='str-chat__avatar--channel-header'
           displayMembers={groupChannelDisplayInfo?.members}
+          FallbackIcon={isGroupChannel ? IconUsers : undefined}
           imageUrl={displayImage}
           size='lg'
-          userName={displayTitle}
+          userName={avatarName}
         />
         <EndContent />
       </div>

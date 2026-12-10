@@ -417,6 +417,7 @@ export const deTranslations = {
   'common.unblock.ariaLabel': 'Blockierung aufheben',
   'common.unmute.title': 'Stummschaltung aufheben',
   'common.unmuted.label': 'Die Stummschaltung von {{ user }} wurde aufgehoben',
+  'common.unnamedChannel.text': 'Unbenannter Kanal',
   'common.unpin.title': 'Loslösen',
   'common.unsupportedAttachment.text': 'Nicht unterstützter Anhang',
   'common.userBlocked.text': 'Benutzer blockiert',
@@ -701,6 +702,7 @@ export const deTranslations = {
   'notification.messageJumpToLatestFailed':
     'Sprung zur neuesten Nachricht fehlgeschlagen',
   'notification.messageSendFailed': 'Senden der Nachricht fehlgeschlagen',
+  'notification.messageTranscribeFailed': 'Transkription fehlgeschlagen',
   'notification.messageUpdateFailed': 'Bearbeiten der Nachricht fehlgeschlagen',
   'notification.locationShareFailed': 'Standort konnte nicht geteilt werden',
   'notification.pollCreateFailed': 'Umfrage konnte nicht erstellt werden',
@@ -903,6 +905,7 @@ export const deTranslations = {
   'scheduledMessages.scheduleMessage': 'Nachricht planen',
   'scheduledMessages.scheduledForTime': 'Geplant für {{ time }}',
   'scheduledMessages.scheduledMessageActions': 'Aktionen für geplante Nachricht',
+  'scheduledMessages.scheduledMessageSaved': 'Geplante Nachricht gespeichert',
   'scheduledMessages.scheduledMessageSent': 'Geplante Nachricht gesendet',
   'scheduledMessages.scheduledMessages': 'Geplante Nachrichten',
   'scheduledMessages.scheduledReplies': 'Geplante Antworten',
