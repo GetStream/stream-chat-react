@@ -705,6 +705,7 @@ export const deTranslations = {
   'notification.messageJumpToLatestFailed':
     'Sprung zur neuesten Nachricht fehlgeschlagen',
   'notification.messageSendFailed': 'Senden der Nachricht fehlgeschlagen',
+  'notification.messageTranscribeFailed': 'Transkription fehlgeschlagen',
   'notification.messageUpdateFailed': 'Bearbeiten der Nachricht fehlgeschlagen',
   'notification.locationShareFailed': 'Standort konnte nicht geteilt werden',
   'notification.pollCreateFailed': 'Umfrage konnte nicht erstellt werden',
