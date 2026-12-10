@@ -1,3 +1,27 @@
+## [15.2.0](https://github.com/GetStream/stream-chat-react/compare/v15.1.0...v15.2.0) (2026-12-10)
+
+### Bug Fixes
+
+* **deps:** bump @stream-io/state-store to 1.4.0 ([#3493](https://github.com/GetStream/stream-chat-react/issues/3493)) ([a84931e](https://github.com/GetStream/stream-chat-react/commit/a84931e31a61452edec764870491a538707dd330))
+* **DisposedChannelRelease:** release a thread slot once its channel is disposed ([#3486](https://github.com/GetStream/stream-chat-react/issues/3486)) ([93e0ebe](https://github.com/GetStream/stream-chat-react/commit/93e0ebeea7fa2b1cbdd7391adf8f5f46cb62bfe5))
+* **examples:** build the vite example against stream-chat@10.6.0 ([#3513](https://github.com/GetStream/stream-chat-react/issues/3513)) ([1800f54](https://github.com/GetStream/stream-chat-react/commit/1800f54942650e042d517592c61a0c89b15d9bf0))
+* **examples:** put a verified token in the URL when switching users in the vite example ([#3508](https://github.com/GetStream/stream-chat-react/issues/3508)) ([8f0a660](https://github.com/GetStream/stream-chat-react/commit/8f0a66091032d7e5e34f13f5948e61dbf4530276)), closes [#3469](https://github.com/GetStream/stream-chat-react/issues/3469)
+* **MessageActions:** delete bounced thread replies and respect the replies setting ([#3488](https://github.com/GetStream/stream-chat-react/issues/3488)) ([03687da](https://github.com/GetStream/stream-chat-react/commit/03687da98402cbf08300bd807c9e57d1718c7fd0))
+* **MessageList:** keep the list at the bottom when it gets shorter ([#3490](https://github.com/GetStream/stream-chat-react/issues/3490)) ([cbc5603](https://github.com/GetStream/stream-chat-react/commit/cbc56033d056dda4e4772eb19914446b28356970))
+* **MessageList:** suspend pruning while the list is scrolled up ([#3480](https://github.com/GetStream/stream-chat-react/issues/3480)) ([039e9a8](https://github.com/GetStream/stream-chat-react/commit/039e9a8a53a84569bbad85b399af2b3c5d174a30))
+* show an unnamed channel with the same title and avatar in every channel view ([#3473](https://github.com/GetStream/stream-chat-react/issues/3473)) ([217a53b](https://github.com/GetStream/stream-chat-react/commit/217a53bff21eeaacb1eac61e60f1c82ccc15e09d))
+
+### Features
+
+* align buttons, focus rings and thread width with the Chat SDK design ([#3510](https://github.com/GetStream/stream-chat-react/issues/3510)) ([c91c5e8](https://github.com/GetStream/stream-chat-react/commit/c91c5e8cf7b3cd774c4f3ecc851217edf3fa5075)), closes [#3509](https://github.com/GetStream/stream-chat-react/issues/3509) [#3509](https://github.com/GetStream/stream-chat-react/issues/3509) [#3509](https://github.com/GetStream/stream-chat-react/issues/3509) [#3469](https://github.com/GetStream/stream-chat-react/issues/3469)
+* **ScheduledMessages:** add scheduled messages ([#3489](https://github.com/GetStream/stream-chat-react/issues/3489)) ([1c4cd70](https://github.com/GetStream/stream-chat-react/commit/1c4cd70b6851ae51c7f43d234ba07c04172123b6)), closes [#3426](https://github.com/GetStream/stream-chat-react/issues/3426) [#3426](https://github.com/GetStream/stream-chat-react/issues/3426) [#3426](https://github.com/GetStream/stream-chat-react/issues/3426) [#3383](https://github.com/GetStream/stream-chat-react/issues/3383)
+* **ScheduledMessages:** confirm a saved scheduled message edit with a snackbar ([#3498](https://github.com/GetStream/stream-chat-react/issues/3498)) ([e34a4f7](https://github.com/GetStream/stream-chat-react/commit/e34a4f7b3578897fe439ef4337bf05fc74e15030))
+* **SlotLayout:** make WorkspaceLayout composable and keep a slot's base mounted under layers ([#3469](https://github.com/GetStream/stream-chat-react/issues/3469)) ([8a82a7a](https://github.com/GetStream/stream-chat-react/commit/8a82a7a76b5b3b89ec7a0225e6e9084ea2ed5198)), closes [#3474](https://github.com/GetStream/stream-chat-react/issues/3474) [#3474](https://github.com/GetStream/stream-chat-react/issues/3474) [#3474](https://github.com/GetStream/stream-chat-react/issues/3474)
+
+### Chores
+
+* **deps:** upgrade to stream-chat@10.6.0 ([#3512](https://github.com/GetStream/stream-chat-react/issues/3512)) ([704ec9a](https://github.com/GetStream/stream-chat-react/commit/704ec9a2b7826c2088f6c60c5085ac8eac6421d4))
+
 ## [15.1.0](https://github.com/GetStream/stream-chat-react/compare/v15.0.2...v15.1.0) (2026-12-02)
 
 ### Bug Fixes
