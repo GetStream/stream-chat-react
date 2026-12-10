@@ -54,7 +54,8 @@ const App = () => {
   if (!channel) return <div>Loading tutorial channel...</div>;
 
   // No `<ChatView/>` and no thread slot: the channel renders on its own, so a thread has nowhere
-  // to open. The "Thread Reply" message action only logs a console warning here.
+  // to open. The "Thread Reply" message action does nothing here; the SDK logs a console warning
+  // the first time.
   return (
     <Chat client={chatClient} theme='str-chat__theme-dark'>
       <Channel channel={channel}>
