@@ -537,6 +537,7 @@ export type TranslationCatalog = {
   'notification.messageJumpFailed': 'Failed to jump to the message';
   'notification.messageJumpToLatestFailed': 'Failed to jump to the latest message';
   'notification.messageSendFailed': 'Send message request failed';
+  'notification.messageTranscribeFailed': 'Transcription failed';
   'notification.messageUpdateFailed': 'Edit message request failed';
   'notification.pollCreateFailed': 'Failed to create the poll';
   'notification.pollCreateFailedWithReason': 'Failed to create the poll due to {{reason}}';
