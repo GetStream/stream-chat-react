@@ -587,6 +587,7 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={IconFlag}
           onClick={async (event) => {
+            closeMenu();
             try {
               await handleFlag(event);
               addNotification({
@@ -616,7 +617,6 @@ const DefaultMessageActionComponents = {
                 type: 'api:message:flag:failed',
               });
             }
-            closeMenu();
           }}
         >
           {t('messageActions.flag.text', 'Flag')}

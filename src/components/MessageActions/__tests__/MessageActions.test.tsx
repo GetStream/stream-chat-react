@@ -388,6 +388,26 @@ describe('<MessageActions />', () => {
       expect(handleFlag).toHaveBeenCalledTimes(1);
     });
 
+    it('should close the menu before flagging so a second click cannot flag twice', async () => {
+      const handleFlag = vi.fn(() => new Promise<void>(() => {}));
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'flag-message': true },
+        },
+        customMessageContext: { handleFlag, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Flag'));
+      });
+
+      expect(screen.queryByText('Flag')).not.toBeInTheDocument();
+      expect(handleFlag).toHaveBeenCalledTimes(1);
+    });
+
     it('should render and call handleMute when Mute button is clicked', async () => {
       const handleMute = vi.fn();
       const otherUser = generateUser();
