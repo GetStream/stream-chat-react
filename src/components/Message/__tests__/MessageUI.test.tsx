@@ -870,7 +870,7 @@ describe('<MessageSimple />', () => {
     );
 
     it.each([['top'], ['middle']] as const)(
-      'stays in the metadata of a %s group message, which grouping hides together with the delivery status',
+      'shares the metadata with the delivery status on a %s group message',
       async (groupStyle) => {
         const { container } = await renderWithMarkStub(groupStyle);
 

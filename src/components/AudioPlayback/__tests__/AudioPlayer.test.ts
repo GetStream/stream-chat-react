@@ -742,17 +742,22 @@ describe('AudioPlayer', () => {
       expect(consoleError).toHaveBeenCalledWith('[AUDIO PLAYER]', playbackStartError);
     });
 
-    it('logs a plugin that throws a value that is not an Error', async () => {
+    it('logs a value that is not an Error as the cause and still reports the start to the other plugins', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const thrownValue = Object.create(null);
       const throwing = makePlaybackStartPlugin('ThrowingPlugin', () => {
-        throw undefined;
+        throw thrownValue;
       });
-      const player = makePlayer({ plugins: [throwing.plugin] });
+      const handling = makePlaybackStartPlugin('HandlingPlugin');
+      const player = makePlayer({ plugins: [throwing.plugin, handling.plugin] });
 
       await player.play();
       progressTo(player, 0.25);
 
-      expect(consoleError).toHaveBeenCalledWith('[AUDIO PLAYER]', new Error('undefined'));
+      const [, loggedError] = consoleError.mock.calls[0];
+      expect(loggedError).toBeInstanceOf(Error);
+      expect((loggedError as Error).cause).toBe(thrownValue);
+      expect(handling.onPlaybackStarted).toHaveBeenCalledTimes(1);
     });
   });
 });

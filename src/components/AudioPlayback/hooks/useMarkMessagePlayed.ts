@@ -5,8 +5,8 @@ import { useStableCallback } from '../../../utils/useStableCallback';
 
 export type UseMarkMessagePlayedParams = {
   /**
-   * Whether playback of `messageId` has advanced, past any download and buffering. A player that
-   * moves to another message resets it until that message's playback advances.
+   * Whether playback of `messageId` has advanced, past any download and buffering. Set it back to
+   * `false` when the player moves to another message, or that message is marked at once.
    */
   hasStartedPlayback: boolean;
   /** The ID of the played message. */

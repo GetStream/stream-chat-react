@@ -64,6 +64,8 @@ export type AudioPlayerOptions = AudioPlayerDescriptor & {
 
 const DEFAULT_PLAYBACK_RATES = [1.0, 1.5, 2.0];
 
+const PLAYBACK_START_HOOK_FAILED_MESSAGE = 'Playback start hook failed';
+
 const isSeekable = (audioElement: HTMLAudioElement) =>
   !(audioElement.duration === Infinity || isNaN(audioElement.duration));
 
@@ -630,7 +632,10 @@ export class AudioPlayer {
       return onPlaybackStarted({ player: this });
     } catch (error) {
       defaultRegisterAudioPlayerError({
-        error: error instanceof Error ? error : new Error(String(error)),
+        error:
+          error instanceof Error
+            ? error
+            : new Error(PLAYBACK_START_HOOK_FAILED_MESSAGE, { cause: error }),
       });
       return true;
     }
