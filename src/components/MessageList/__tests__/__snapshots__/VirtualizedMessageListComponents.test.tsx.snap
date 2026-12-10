@@ -43,7 +43,6 @@ exports[`VirtualizedMessageComponents > EmptyPlaceholder > should render for mai
     </svg>
     <p
       class="str-chat__empty-channel-text"
-      role="listitem"
     >
       Send a message to start the conversation
     </p>
