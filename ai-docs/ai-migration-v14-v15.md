@@ -1011,7 +1011,7 @@ export const App = ({ client, userId }: { client: StreamChat; userId: string }) 
 
 ## 5. Providing a channel to `<Channel>`
 
-`Channel` takes exactly one prop, `channel`. It activates the channel on mount, releases it on unmount, seeds the paginator's unread snapshot and re-queries on `user.deleted`. Everything else it did in v14 moved to the code that chooses the channel.
+`Channel` takes exactly one prop, `channel`. It activates the channel on mount, releases it on unmount, seeds the paginator's unread snapshot and re-queries on `user.deleted`. When the last `Channel` of a channel unmounts, its message list returns to the newest messages, so a layout that unmounts `Channel` while a thread is open should keep it mounted (hidden) to keep the reader's place. Everything else it did in v14 moved to the code that chooses the channel.
 
 ### `Channel` requires `channel` and renders no placeholder, loading or error state
 
