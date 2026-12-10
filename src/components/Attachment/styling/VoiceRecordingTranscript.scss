@@ -25,6 +25,7 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
   #{$transcript}__text {
     margin: 0;
     font: var(--str-chat__font-caption-default);
+    hyphens: manual;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
@@ -49,7 +50,7 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     align-self: flex-start;
     cursor: pointer;
     color: var(--str-chat__accent-primary);
-    font: var(--str-chat__font-caption-emphasis);
+    font: var(--str-chat__font-caption-default);
 
     &:focus-visible {
       @include utils.focusable;
