@@ -1,3 +1,5 @@
+@use '../../../styling/utils';
+
 // Skip links are usually rendered before the app's layout, outside `.str-chat`, where the theme
 // tokens are not set, so each token has a fallback.
 .str-chat__skip-navigation-link {
@@ -17,10 +19,6 @@
 
 .str-chat__skip-navigation-link:focus,
 .str-chat__skip-navigation-link:focus-visible {
-  outline: var(
-    --str-chat__focus-outline,
-    2px solid var(--str-chat__border-utility-focused, #005fff)
-  );
-  outline-offset: var(--str-chat__focus-outline-offset, 0);
+  @include utils.themable-focus-ring($fallback-color: #005fff);
   transform: translateY(0);
 }
