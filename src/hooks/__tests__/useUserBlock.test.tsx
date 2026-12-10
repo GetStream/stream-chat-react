@@ -5,19 +5,36 @@ import type { StreamChat } from 'stream-chat';
 
 import { Chat } from '../../components/Chat';
 import { getTestClientWithUser } from '../../mock-builders';
-import { isBlockableUser, useUserBlock } from '../useUserBlock';
+import {
+  isBlockableUser,
+  type UserBlockNotificationTypes,
+  useUserBlock,
+} from '../useUserBlock';
 
 const ownUserId = 'own-user';
 const otherUserId = 'other-user';
 const emitter = 'UseUserBlockTest';
 
-const renderUseUserBlock = (client: StreamChat, userId?: string) => {
+const customNotificationTypes: UserBlockNotificationTypes = {
+  blockFailed: 'custom:block:failed',
+  blockSucceeded: 'custom:block:success',
+  unblockFailed: 'custom:unblock:failed',
+  unblockSucceeded: 'custom:unblock:success',
+};
+
+const renderUseUserBlock = (
+  client: StreamChat,
+  userId?: string,
+  notificationTypes?: UserBlockNotificationTypes,
+) => {
   const context = { source: 'test' };
   const wrapper = ({ children }: React.PropsWithChildren) => (
     <Chat client={client}>{children}</Chat>
   );
 
-  return renderHook(() => useUserBlock(userId, emitter, context), { wrapper });
+  return renderHook(() => useUserBlock(userId, emitter, context, notificationTypes), {
+    wrapper,
+  });
 };
 
 describe('isBlockableUser', () => {
@@ -138,6 +155,24 @@ describe('useUserBlock', () => {
         }),
       }),
     );
+  });
+
+  it('publishes the notification types it is given', async () => {
+    vi.spyOn(client, 'blockUser').mockResolvedValueOnce(fromPartial({}));
+    vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
+    const addSpy = vi.spyOn(client.notifications, 'add');
+    const { result } = renderUseUserBlock(client, otherUserId, customNotificationTypes);
+
+    await act(() => result.current.toggleBlock());
+    act(() => {
+      client.blockedUsers.partialNext({ userIds: [otherUserId] });
+    });
+    await act(() => result.current.toggleBlock());
+
+    const publishedTypes = addSpy.mock.calls.map(
+      ([notification]) => notification.options?.type,
+    );
+    expect(publishedTypes).toEqual(['custom:block:success', 'custom:unblock:failed']);
   });
 
   it('does nothing without a user', async () => {

@@ -5,6 +5,20 @@ import { useNotificationApi } from '../components/Notifications';
 import { useStateStore } from '../store';
 import { useStableCallback } from '../utils';
 
+export type UserBlockNotificationTypes = {
+  blockFailed: string;
+  blockSucceeded: string;
+  unblockFailed: string;
+  unblockSucceeded: string;
+};
+
+const USER_BLOCK_NOTIFICATION_TYPES: UserBlockNotificationTypes = {
+  blockFailed: 'api:user:block:failed',
+  blockSucceeded: 'api:user:block:success',
+  unblockFailed: 'api:user:unblock:failed',
+  unblockSucceeded: 'api:user:unblock:success',
+};
+
 const blockedUsersSelector = ({ userIds }: BlockedUsersState) => ({
   blockedUserIds: userIds,
 });
@@ -19,6 +33,7 @@ export const useUserBlock = (
   userId: string | undefined,
   emitter: string,
   context: Record<string, unknown>,
+  notificationTypes: UserBlockNotificationTypes = USER_BLOCK_NOTIFICATION_TYPES,
 ) => {
   const { client } = useChatContext();
   const { addNotification } = useNotificationApi();
@@ -39,7 +54,7 @@ export const useUserBlock = (
           emitter,
           message: t('common.userUnblocked.text', 'User unblocked'),
           severity: 'success',
-          type: 'api:user:unblock:success',
+          type: notificationTypes.unblockSucceeded,
         });
       } else {
         await client.blockUser(userId);
@@ -48,7 +63,7 @@ export const useUserBlock = (
           emitter,
           message: t('common.userBlocked.text', 'User blocked'),
           severity: 'success',
-          type: 'api:user:block:success',
+          type: notificationTypes.blockSucceeded,
         });
       }
     } catch (error) {
@@ -60,7 +75,7 @@ export const useUserBlock = (
           ? t('common.errorUnblockingUser.text', 'Error unblocking user')
           : t('common.errorBlockingUser.text', 'Error blocking user'),
         severity: 'error',
-        type: isBlocked ? 'api:user:unblock:failed' : 'api:user:block:failed',
+        type: isBlocked ? notificationTypes.unblockFailed : notificationTypes.blockFailed,
       });
     }
   });

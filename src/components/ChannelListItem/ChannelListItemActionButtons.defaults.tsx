@@ -23,8 +23,19 @@ import {
   useDialogOnNearestManager,
 } from '../Dialog';
 import { useNotificationApi } from '../Notifications';
-import { isBlockableUser, useUserBlock } from '../../hooks/useUserBlock';
+import {
+  isBlockableUser,
+  type UserBlockNotificationTypes,
+  useUserBlock,
+} from '../../hooks/useUserBlock';
 import { ChannelListItemActionButtons } from './ChannelListItemActionButtons';
+
+const BLOCK_USER_NOTIFICATION_TYPES: UserBlockNotificationTypes = {
+  blockFailed: 'api:user:ban:failed',
+  blockSucceeded: 'api:user:ban:success',
+  unblockFailed: 'api:user:ban:failed',
+  unblockSucceeded: 'api:user:unban:success',
+};
 
 type ChannelActionBehavior = {
   /** Toggle state of the action; omitted for one-shot actions such as leave. */
@@ -210,6 +221,7 @@ const useBlockUserAction = (): ChannelActionBehavior => {
     otherMemberId,
     ChannelListItemActionButtons.name,
     { channel },
+    BLOCK_USER_NOTIFICATION_TYPES,
   );
 
   return {
