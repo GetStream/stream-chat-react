@@ -1,18 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Attachment } from 'stream-chat';
-
-import type { TranscriptDisplay } from './constants';
-
-export type VoiceRecordingTranscriptHeaderProps = {
-  /** Id of the element holding the transcript text, which the toggle controls. */
-  contentId: string;
-  /** Whether the transcript is long enough to collapse, which turns the header into a toggle. */
-  isCollapsible: boolean;
-  /** Whether the collapsible transcript is expanded. */
-  isExpanded: boolean;
-  /** Expands or collapses the transcript. */
-  onToggle: () => void;
-};
+import type { Attachment, VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 
 export type VoiceRecordingTranscriptLanguageProps = {
   /** Codes of the languages detected in the recording, e.g. `['en', 'es']`. */
@@ -20,8 +7,10 @@ export type VoiceRecordingTranscriptLanguageProps = {
 };
 
 export type VoiceRecordingTranscriptStatusProps = {
-  /** Whether the transcription failed or found no speech. */
-  display: typeof TranscriptDisplay.Failed | typeof TranscriptDisplay.NoSpeech;
+  /** Whether the transcription failed (`unavailable`) or found no speech (`noSpeech`). */
+  status:
+    | typeof VOICE_TRANSCRIPT_STATUS.Unavailable
+    | typeof VOICE_TRANSCRIPT_STATUS.NoSpeech;
 };
 
 export type FullTranscriptViewerProps = {
@@ -37,19 +26,14 @@ export type VoiceRecordingTranscriptProps = {
   /** The voice recording attachment whose `voice_transcript` is shown. */
   attachment: Attachment;
   /**
-   * Past this many characters the transcript collapses to 3 lines behind a toggle in its header.
-   * Defaults to 120.
+   * Past this many characters the transcript is cut at the last whole word, ends with "…" and
+   * offers the full text in a modal. Defaults to 800.
    */
-  collapsedCharacterLimit?: number;
-  /**
-   * Past this many characters the expanded transcript stops at 12 lines and offers the full text
-   * in a modal. Defaults to 480.
-   */
-  expandedCharacterLimit?: number;
+  characterLimit?: number;
   /** Custom UI for the full transcript shown in the modal. Defaults to `FullTranscriptViewer`. */
   FullTranscript?: ComponentType<FullTranscriptViewerProps>;
-  /** Custom UI for the title and expand toggle. Defaults to `VoiceRecordingTranscriptHeader`. */
-  Header?: ComponentType<VoiceRecordingTranscriptHeaderProps>;
+  /** Custom UI for the sparkle icon and title. Defaults to `VoiceRecordingTranscriptHeader`. */
+  Header?: ComponentType;
   /** Custom UI for the detected languages. Defaults to `VoiceRecordingTranscriptLanguage`. */
   Language?: ComponentType<VoiceRecordingTranscriptLanguageProps>;
   /**

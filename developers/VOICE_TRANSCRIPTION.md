@@ -4,15 +4,15 @@ Developer notes on how voice note transcripts work in `stream-chat-js` (the LLC)
 
 ## 1. Status
 
-| Part                                                                | State                                                  |
-| ------------------------------------------------------------------- | ------------------------------------------------------ |
-| Backend                                                             | Available; Stream enables it per app.                  |
-| LLC types (`voice_transcript`, `voice_transcription`)               | Released in `stream-chat` 10.3.0.                      |
-| LLC on-demand API (`transcribeMessage`, `transcribe-voice-message`) | On `stream-chat-js` `master`, not released.            |
-| React: show the transcript text                                     | Implemented on `feat/voice-note-transcript` (phase 1). |
-| React: collapse, full transcript modal, language line               | Implemented on `feat/voice-note-transcript` (phase 2). |
-| React: unavailable and no-speech states, language opt-in            | Implemented on `feat/voice-note-transcript` (phase 2). |
-| React: pending ("Transcribing…"), on-demand Transcribe              | Planned (phases 3 to 5).                               |
+| Part                                                                                                                                  | State                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Backend                                                                                                                               | Available; Stream enables it per app.                                |
+| LLC types (`voice_transcript`, `voice_transcription`)                                                                                 | Released; `stream-chat` 10.6.0 also types `voice_transcript.status`. |
+| LLC on-demand API and status (`transcribeMessage`, `transcribe-voice-message`, `getVoiceTranscriptStatus`, `VOICE_TRANSCRIPT_STATUS`) | Released in `stream-chat` 10.6.0.                                    |
+| React: show the transcript text                                                                                                       | Implemented (phase 1).                                               |
+| React: 800-character cut, full transcript modal, language line                                                                        | Implemented (phase 2).                                               |
+| React: unavailable and no-speech states, language opt-in                                                                              | Implemented (phase 2).                                               |
+| React: pending ("Transcribing…"), on-demand Transcribe                                                                                | Planned (phases 3 to 5).                                             |
 
 ## 2. Sources
 
@@ -70,20 +70,18 @@ Clients cannot write `voice_transcript`; the server ignores it. An edit that kee
 
 All sections are drawn with the mobile components. On the web, the "sheet" is a modal.
 
-| Section            | Spec                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Transcript         | Under the player, inside the same bubble. Header: sparkle icon, **Transcript**, chevron on the right. With a transcript the player's bottom padding is 2 instead of 8. Collapsed clamps the text to 3 lines; tapping the header expands it in place. The chevron is hidden for short transcripts (decided by character count, see below). It shows automatically once it arrives. |
-| States             | Pending: muted, shimmering "Transcribing…" while `status` is `pending`. Failed: muted "Transcript unavailable", final, no retry. No speech: muted "No speech detected" for a final transcript without text, no retry. No transcript (e.g. older messages): no block.                                                                                                              |
-| Caption            | Player and transcript share the tinted container; the caption stays below it. The transcript text is smaller than the caption.                                                                                                                                                                                                                                                    |
-| Long transcript    | Expanded stops at 12 lines; longer transcripts (by character count) show a "View full transcript" link that opens the full text in a sheet (a modal on the web).                                                                                                                                                                                                                  |
-| Language           | Off by default (`showLanguage`). When on, lists every detected language ("Transcribed in English, Spanish, German") below the text, above "View full transcript".                                                                                                                                                                                                                 |
-| Request transcript | Without a transcript, "✦ Transcribe" requests one; while the request runs it shows "Transcribing…".                                                                                                                                                                                                                                                                               |
+| Section            | Spec                                                                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transcript         | Under the player, inside the same bubble. Header: sparkle icon and **Transcript**, not interactive. With a transcript the player's bottom padding is 2 instead of 8. It shows automatically once it arrives.                                                         |
+| States             | Pending: muted, shimmering "Transcribing…" while `status` is `pending`. Failed: muted "Transcript unavailable", final, no retry. No speech: muted "No speech detected" for a final transcript without text, no retry. No transcript (e.g. older messages): no block. |
+| Caption            | Player and transcript share the tinted container; the caption stays below it. The transcript text is smaller than the caption.                                                                                                                                       |
+| Long transcript    | Past 800 characters the text is cut at the last whole word and ends with "…". A "View full transcript" button, shown only when the text was cut, opens the full text in a sheet (a modal on the web).                                                                |
+| Language           | Off by default (`showLanguage`). When on, lists every detected language ("Transcribed in English, Spanish, German") below the text, above "View full transcript".                                                                                                    |
+| Request transcript | Without a transcript, "✦ Transcribe" requests one; while the request runs it shows "Transcribing…".                                                                                                                                                                  |
 
 ### Character count instead of line count
 
-Line counts are known only after the text renders, so the chevron and "View full transcript" would appear a frame late on every platform. Both are decided by the transcript's character count instead; CSS still does the visual clamping. React defaults: `COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT = 120`, `EXPANDED_TRANSCRIPT_CHARACTER_LIMIT = 480`, overridable through the `collapsedCharacterLimit` and `expandedCharacterLimit` props.
-
-A short transcript is never clamped, so text cannot be cut off without a control to reveal it.
+Line counts are known only after the text renders, so a button decided by lines would appear a frame late on every platform. The design therefore cuts the transcript by character count: past `TRANSCRIPT_CHARACTER_LIMIT` (800, overridable through the `characterLimit` prop) the text is cut at the last whole word, ends with "…" and offers "View full transcript". There is no collapse or chevron; the design replaced them with the cut in December 2026 ([design thread](https://getstream.slack.com/archives/C0A3JU6C6G3/p1796895444878259)).
 
 ## 5. Architecture
 
@@ -113,14 +111,14 @@ The paginators already re-emit the updated message, so the attachment re-renders
 
 ### 5.2 Ownership
 
-| Concern                        | LLC                                                       | React                                 |
-| ------------------------------ | --------------------------------------------------------- | ------------------------------------- |
-| Transcript data and its types  | Generated `Attachment.voice_transcript`                   | Reads it from the attachment          |
-| Can the user request one       | `channel.state.ownCapabilities`                           | Reads it with a selector              |
-| On-demand request and its wait | `transcribeMessage` + a request store per channel         | Calls the store, renders its state    |
-| What to show                   | Pure `getVoiceTranscriptStatus()`                         | Maps the status to a view             |
-| Errors of a request            | `client.notifications.addError` with a typed notification | Translator for that notification type |
-| Layout, clamping, modal, a11y  |                                                           | All of it                             |
+| Concern                                    | LLC                                                       | React                                 |
+| ------------------------------------------ | --------------------------------------------------------- | ------------------------------------- |
+| Transcript data and its types              | Generated `Attachment.voice_transcript`                   | Reads it from the attachment          |
+| Can the user request one                   | `channel.state.ownCapabilities`                           | Reads it with a selector              |
+| On-demand request and its wait             | `transcribeMessage` + a request store per channel         | Calls the store, renders its state    |
+| What to show                               | Pure `getVoiceTranscriptStatus()`                         | Maps the status to a view             |
+| Errors of a request                        | `client.notifications.addError` with a typed notification | Translator for that notification type |
+| Layout, the 800-character cut, modal, a11y |                                                           | All of it                             |
 
 Keeping the on-demand request state in the LLC lets it survive virtualized rows remounting, and React Native gets the same behaviour.
 
@@ -157,19 +155,18 @@ Target layout once phases 3 to 5 land:
 ```
 src/components/Attachment/VoiceRecordingTranscript/
 ├── VoiceRecordingTranscript.tsx            # text, header, language line, full transcript modal (phase 2)
-├── VoiceRecordingTranscriptHeader.tsx      # sparkle, title, chevron toggle (phase 2)
+├── VoiceRecordingTranscriptHeader.tsx      # sparkle and title (phase 2)
 ├── VoiceRecordingTranscriptLanguage.tsx    # "Transcribed in English" (phase 2)
 ├── FullTranscriptViewer.tsx                # Modal slot + Dialog Viewer (phase 2)
 ├── TranscriptPending.tsx                   # "Transcribing…" with shimmer (phase 3)
 ├── VoiceRecordingTranscriptStatus.tsx      # "Transcript unavailable", "No speech detected" (phase 2)
 ├── TranscribeButton.tsx                    # (phase 4)
 ├── hooks/
-│   ├── useTranscriptDisclosure.ts          # clamped, expanded, capped and modal state from the character limits (phase 2)
 │   ├── useVoiceTranscriptStatus.ts         # voice_transcript + ownCapabilities + request store → status (phase 3)
 │   └── useTranscribeVoiceMessage.ts        # (phase 4)
-├── utils.ts                                # getTranscriptDisplay (text | failed | noSpeech | none), getTranscriptOverflow
-│                                           # (character limits), getTranscriptLanguagesLabel ("English, Spanish, German")
-├── constants.ts                            # character limits, root class name, TranscriptDisplay, TranscriptStatus
+├── utils.ts                                # truncateTranscript (800-character cut at a whole word),
+│                                           # getTranscriptLanguagesLabel ("English, Spanish, German")
+├── constants.ts                            # character limit, ellipsis, root class name
 ├── types.ts                                # component props, all public
 ├── __tests__/
 └── index.ts
@@ -181,10 +178,11 @@ Integration points:
 
 - `VoiceRecordingPlayer` (`src/components/Attachment/VoiceRecording.tsx`) renders the slot under `VoiceRecordingPlayerUI`, inside the attachment container, which gives the tinted background from the design. Quoted messages do not render it.
 - `ComponentContext.VoiceRecordingTranscript?: ComponentType<VoiceRecordingTranscriptProps>`; `NullComponent` hides it.
-- Icons: `IconSparkles` is in `icons.tsx` as a placeholder drawing until the final export replaces its path. There is no `IconChevronUp`; the chevron is `IconChevronDown` rotated by CSS.
+- States: `getVoiceTranscriptStatus()` from `stream-chat` decides what a recording shows (`transcribed`, `unavailable`, `noSpeech`, `pending`, `none`); React renders the text, the status line, or nothing.
+- Icons: `IconSparkles` in `icons.tsx` is the line `sparkle` icon from `design-system-tokens` ([#87](https://github.com/GetStream/design-system-tokens/pull/87)).
 - Styles: muted text uses `--str-chat__text-secondary`, links and the button `--str-chat__accent-primary`, the shimmer stops under `prefers-reduced-motion`. The player's bottom padding drops to `--str-chat__spacing-xxxs` through `:has(+ transcript)`, so the player needs no prop.
-- i18n (`attachment.voiceRecording.transcript.*`): `title`, `pending.text`, `unavailable.text`, `transcribe.label`, `viewFull.label`, `language.text` ("Transcribed in {{ languages }}"), `noSpeech.text`, `expand.ariaLabel`, `collapse.ariaLabel`. Plus a translator for the failed-request notification in `src/i18n/TranslationBuilder/notifications/`.
-- Accessibility: the header is a `<button aria-expanded aria-controls>` when the transcript is collapsible, plain text otherwise; it is at least 24px tall (WCAG 2.5.8) and 44px on coarse pointers (touch); the transcript follows the player in reading order. The play button does not get `aria-describedby`: a screen reader would read the whole transcript every time the button is focused. A transcript the user requested is announced through the aria-live announcer (phase 4).
+- i18n (`attachment.voiceRecording.transcript.*`): `title`, `pending.text`, `unavailable.text`, `transcribe.label`, `viewFull.label`, `language.text` ("Transcribed in {{ languages }}"), `noSpeech.text`. Plus a translator for the failed-request notification in `src/i18n/TranslationBuilder/notifications/`.
+- Accessibility: the header is plain text; "View full transcript" is a button that opens the modal; the transcript follows the player in reading order. The play button does not get `aria-describedby`: a screen reader would read the whole transcript every time the button is focused. A transcript the user requested is announced through the aria-live announcer (phase 4).
 
 Not in the design, so unchanged: quoted messages, the channel list preview, the composer.
 
@@ -202,33 +200,33 @@ Not in the design, so unchanged: quoted messages, the channel list preview, the 
 
 ## 6b. Phase 2, implemented
 
-| File                                                              | Change                                                                                                                                                                                                                    |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/Attachment/VoiceRecordingTranscript/`             | The phase 1 file became a folder: header toggle, 3-line clamp, 12-line cap, "View full transcript" modal, language line.                                                                                                  |
-| `src/components/Icons/icons.tsx`                                  | `IconSparkles` (placeholder path).                                                                                                                                                                                        |
-| `src/components/Attachment/styling/VoiceRecordingTranscript.scss` | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                                                                                                                         |
-| `src/i18n/keys.ts`, `catalog.fixture.json`                        | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                                                                                                              |
-| `__tests__/` (component and `utils.test.ts`)                      | Collapse, expand, cap, modal open and close, language line, custom limits, whitespace-only text, every `status`, axe collapsed and expanded.                                                                              |
-| `VoiceRecordingTranscriptStatus.tsx`, `getTranscriptDisplay`      | "Transcript unavailable" for an `error` or `status: 'failed'`; "No speech detected" only for a final transcript without text (`status: 'completed'`, or no status). A `pending` transcript renders nothing until phase 3. |
-| `getTranscriptLanguagesLabel`, `showLanguage` prop                | The language line is opt-in and lists every detected language.                                                                                                                                                            |
+| File                                                                             | Change                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/Attachment/VoiceRecordingTranscript/`                            | The phase 1 file became a folder: header, the 800-character cut, "View full transcript" modal, language line.                                                                                                             |
+| `src/components/Icons/icons.tsx`                                                 | `IconSparkles`, the design system's line sparkle.                                                                                                                                                                         |
+| `src/components/Attachment/styling/VoiceRecordingTranscript.scss`                | Transcript and viewer styles, moved out of `VoiceRecording.scss`.                                                                                                                                                         |
+| `src/i18n/keys.ts`, `catalog.fixture.json`                                       | `attachment.voiceRecording.transcript.language.text`, `attachment.voiceRecording.transcript.viewFull.label`.                                                                                                              |
+| `__tests__/` (component and `utils.test.ts`)                                     | The cut at a whole word, the modal opening, closing and keeping its text, language line, custom limit, whitespace-only text, every `status`, axe.                                                                         |
+| `VoiceRecordingTranscriptStatus.tsx`, `getVoiceTranscriptStatus` (`stream-chat`) | "Transcript unavailable" for an `error` or `status: 'failed'`; "No speech detected" only for a final transcript without text (`status: 'completed'`, or no status). A `pending` transcript renders nothing until phase 3. |
+| `getTranscriptLanguagesLabel`, `showLanguage` prop                               | The language line is opt-in and lists every detected language.                                                                                                                                                            |
 
-Behaviour: with `showLanguage`, the language line lists every detected language named in the user's language. The root carries `--clamped` (collapsed), `--expanded` and `--capped` (expanded past the limit) modifiers. The default styles hide the language line while clamped and turn the header's chevron while expanded, so integrators can change either in CSS, and a custom `Header` that reuses the chevron class turns with it. The header, language line, status and full transcript are replaceable through the `Header`, `Language`, `Status` and `FullTranscript` props. Expanded state is React state, so it resets when a virtualized row remounts.
+Behaviour: with `showLanguage`, the language line lists every detected language named in the user's language. The header, language line, status and full transcript are replaceable through the `Header`, `Language`, `Status` and `FullTranscript` props. Whether the modal is open is React state, so it closes when a virtualized row remounts.
 
 Checked end to end against a live app with transcription on: pending, completed and multi-sentence transcripts arrive through `message.updated` and render without a reload.
 
-Known gaps: the sparkle path is a placeholder and the character limits are provisional.
+Known gaps: none in phase 2.
 
 ## 7. Build, dependencies and release
 
 ### Dependency chain
 
 ```
-stream-chat 10.3.0  ── voice_transcript types ──► React phase 1–3
-stream-chat next    ── transcribeMessage + phase 3/4 LLC work ──► React phase 3–4
+stream-chat 10.6.0  ── voice_transcript types, getVoiceTranscriptStatus, channel.transcribeMessage ──► React phases 1–4
+stream-chat next    ── on-demand request store, if phase 4 needs one ──► React phase 4
 ```
 
 - `master` already requires `stream-chat` `^10.6.0`, which types `voice_transcript` including its `status`, so this branch needs no bump of its own.
-- Phases 3 and 4 need an LLC release containing `transcribeMessage` and the LLC work above (a `feat` commit, so semantic-release cuts the next minor), then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
+- `stream-chat` 10.6.0 already ships `getVoiceTranscriptStatus`, `VOICE_TRANSCRIPT_STATUS` and `channel.transcribeMessage` (with a `messageTranscribeFailed` notification). Anything phase 4 still needs in the LLC, such as a request store, needs a release and then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
 
 ### Local development against an unreleased LLC
 
@@ -252,18 +250,18 @@ stream-chat next    ── transcribeMessage + phase 3/4 LLC work ──► Reac
 
 ## 8. Delivery plan
 
-| Phase | Repo        | Scope                                                                                                                                                                              | Depends on             |
-| ----- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 1     | React       | Show the transcript text under the player, slot, styles, i18n, tests. **Done.**                                                                                                    | `stream-chat` ≥ 10.3.0 |
-| 2     | React       | Design polish without LLC changes: sparkle icon, 3-line clamp with chevron, 12-line cap + "View full transcript" modal, language line, unavailable and no-speech states. **Done.** | Phase 1                |
-| 3     | LLC → React | `VoiceTranscriptError` / `VoiceTranscriptStatus`, `getVoiceTranscriptStatus`; React pending ("Transcribing…") state from `voice_transcript.status`.                                | LLC release            |
-| 4     | LLC → React | `VoiceTranscriptionRequests` store, failed-request notification; React "Transcribe" button, capability check, notification translator, arrival announcement.                       | LLC release            |
-| 5     | React       | Docs page for React, `examples/vite` toggle, cookbook recipe if wanted.                                                                                                            | Phases 1–4             |
+| Phase | Repo        | Scope                                                                                                                                                         | Depends on             |
+| ----- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 1     | React       | Show the transcript text under the player, slot, styles, i18n, tests. **Done.**                                                                               | `stream-chat` ≥ 10.3.0 |
+| 2     | React       | Design polish without LLC changes: sparkle icon, 800-character cut + "View full transcript" modal, language line, unavailable and no-speech states. **Done.** | Phase 1                |
+| 3     | LLC → React | `VoiceTranscriptError` / `VoiceTranscriptStatus`, `getVoiceTranscriptStatus`; React pending ("Transcribing…") state from `voice_transcript.status`.           | LLC release            |
+| 4     | LLC → React | `VoiceTranscriptionRequests` store, failed-request notification; React "Transcribe" button, capability check, notification translator, arrival announcement.  | LLC release            |
+| 5     | React       | Docs page for React, `examples/vite` toggle, cookbook recipe if wanted.                                                                                       | Phases 1–4             |
 
 Each phase ships tests in the matching `__tests__/` folder: pure utils with unit tests, hooks, components with an axe check, and a test that `message.updated` turns pending into transcribed.
 
 ## 9. Risks
 
-- Virtualized lists remount rows; any pending or expanded state kept in React state resets. On-demand request state lives in the LLC; expanded state may reset, which is acceptable.
-- Collapsing is decided by character count (see 4), so it does not depend on layout; a transcript of few characters but many short lines is never clamped.
+- Virtualized lists remount rows; any pending or modal state kept in React state resets. On-demand request state lives in the LLC; the modal may close, which is acceptable.
+- The cut is decided by character count (see 4), so it does not depend on layout; a transcript of few characters but many short lines is shown whole.
 - Bumping `stream-chat` pulls in unrelated LLC changes; land the bump with the branch that already handles them.

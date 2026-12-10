@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AttachmentTranscriptResponse } from 'stream-chat';
+import { VOICE_TRANSCRIPT_SERVER_STATUS, VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from '../../../../../axe-helper';
 import {
@@ -12,11 +13,9 @@ import {
   mockChatContext,
 } from '../../../../mock-builders';
 import type { NotificationListProps } from '../../../Notifications';
-import { TranscriptDisplay, TranscriptStatus } from '../constants';
 import { VoiceRecordingTranscript } from '../VoiceRecordingTranscript';
 import type {
   FullTranscriptViewerProps,
-  VoiceRecordingTranscriptHeaderProps,
   VoiceRecordingTranscriptLanguageProps,
   VoiceRecordingTranscriptProps,
   VoiceRecordingTranscriptStatusProps,
@@ -24,39 +23,38 @@ import type {
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
 const SHORT_TEXT = 'Running ten minutes late, start without me.';
-const MEDIUM_TEXT = 'm'.repeat(200);
-const LONG_TEXT = 'l'.repeat(600);
-const ROOT_CLASS_NAME = 'str-chat__message-attachment__voice-recording-transcript';
-const CLAMPED_CLASS_NAME = `${ROOT_CLASS_NAME}--clamped`;
-const CAPPED_CLASS_NAME = `${ROOT_CLASS_NAME}--capped`;
-const EXPANDED_CLASS_NAME = `${ROOT_CLASS_NAME}--expanded`;
+const LONG_TEXT = 'word '.repeat(200).trim();
+const LONG_TEXT_SHOWN = `${'word '.repeat(160).trim()}…`;
 
 const NoopNotificationList: React.ComponentType<NotificationListProps> = () => null;
+
+const tree = (
+  voiceTranscript?: AttachmentTranscriptResponse,
+  props: Partial<VoiceRecordingTranscriptProps> = {},
+) => (
+  <ChatProvider value={mockChatContext()}>
+    <ComponentProvider value={{ NotificationList: NoopNotificationList }}>
+      <ModalDialogManagerProvider>
+        <VoiceRecordingTranscript
+          attachment={generateVoiceRecordingAttachment(
+            voiceTranscript ? { voice_transcript: voiceTranscript } : {},
+          )}
+          {...props}
+        />
+      </ModalDialogManagerProvider>
+    </ComponentProvider>
+  </ChatProvider>
+);
 
 const renderTranscript = (
   voiceTranscript?: AttachmentTranscriptResponse,
   props: Partial<VoiceRecordingTranscriptProps> = {},
-) =>
-  render(
-    <ChatProvider value={mockChatContext()}>
-      <ComponentProvider value={{ NotificationList: NoopNotificationList }}>
-        <ModalDialogManagerProvider>
-          <VoiceRecordingTranscript
-            attachment={generateVoiceRecordingAttachment(
-              voiceTranscript ? { voice_transcript: voiceTranscript } : {},
-            )}
-            {...props}
-          />
-        </ModalDialogManagerProvider>
-      </ComponentProvider>
-    </ChatProvider>,
-  );
+) => render(tree(voiceTranscript, props));
 
-const getRoot = () => screen.getByTestId(TRANSCRIPT_TEST_ID);
-const getToggle = () => screen.getByRole('button', { name: 'Transcript' });
-const getText = (text: string) => screen.getByText(text);
 const queryViewFull = () =>
   screen.queryByRole('button', { name: 'View full transcript' });
+const openFullTranscript = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
 
 describe('VoiceRecordingTranscript', () => {
   it('renders the title and the transcript text', () => {
@@ -64,7 +62,7 @@ describe('VoiceRecordingTranscript', () => {
 
     expect(screen.getByTestId(TRANSCRIPT_TEST_ID)).toBeInTheDocument();
     expect(screen.getByText('Transcript')).toBeInTheDocument();
-    expect(getText(SHORT_TEXT)).toBeInTheDocument();
+    expect(screen.getByText(SHORT_TEXT)).toBeInTheDocument();
   });
 
   it('renders nothing before the recording is transcribed', () => {
@@ -74,7 +72,7 @@ describe('VoiceRecordingTranscript', () => {
   });
 
   it('renders nothing while the transcript is pending', () => {
-    renderTranscript({ status: TranscriptStatus.Pending });
+    renderTranscript({ status: VOICE_TRANSCRIPT_SERVER_STATUS.Pending });
 
     expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
     expect(screen.queryByText('No speech detected')).not.toBeInTheDocument();
@@ -143,80 +141,26 @@ describe('VoiceRecordingTranscript', () => {
     });
   });
 
-  describe('short transcript', () => {
-    it('shows the full text without a toggle', () => {
+  describe('transcript within the character limit', () => {
+    it('shows the whole text without a button', () => {
       renderTranscript({ text: SHORT_TEXT });
 
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
-      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
     });
   });
 
-  describe('collapsible transcript', () => {
-    it('starts collapsed, marking the root as clamped for the styles to hide the language', () => {
-      renderTranscript(
-        { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
-        { showLanguage: true },
-      );
-
-      expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
-      expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
-      expect(getRoot()).not.toHaveClass(EXPANDED_CLASS_NAME);
-      expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
-    });
-
-    it('controls the transcript content', () => {
-      renderTranscript({ text: MEDIUM_TEXT });
-
-      const controlledId = getToggle().getAttribute('aria-controls');
-
-      expect(controlledId).toBeTruthy();
-      expect(getText(MEDIUM_TEXT).parentElement).toHaveAttribute('id', controlledId);
-    });
-
-    it('expands to the full text and the language, without the full transcript link', () => {
-      renderTranscript(
-        { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
-        { showLanguage: true },
-      );
-
-      fireEvent.click(getToggle());
-
-      expect(getToggle()).toHaveAttribute('aria-expanded', 'true');
-      expect(getRoot()).toHaveClass(EXPANDED_CLASS_NAME);
-      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
-      expect(getRoot()).not.toHaveClass(CAPPED_CLASS_NAME);
-      expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
-      expect(queryViewFull()).not.toBeInTheDocument();
-    });
-
-    it('collapses again', () => {
-      renderTranscript({ text: MEDIUM_TEXT });
-
-      fireEvent.click(getToggle());
-      fireEvent.click(getToggle());
-
-      expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
-      expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
-      expect(getRoot()).not.toHaveClass(EXPANDED_CLASS_NAME);
-    });
-
-    it('takes custom character limits', () => {
-      renderTranscript({ text: SHORT_TEXT }, { collapsedCharacterLimit: 10 });
-
-      expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
-    });
-  });
-
-  describe('long transcript', () => {
-    it('caps the expanded text and offers the full transcript', () => {
+  describe('transcript past the character limit', () => {
+    it('cuts the text at the last whole word and offers the full transcript', () => {
       renderTranscript({ text: LONG_TEXT });
 
-      expect(queryViewFull()).not.toBeInTheDocument();
+      expect(screen.getByText(LONG_TEXT_SHOWN)).toBeInTheDocument();
+      expect(queryViewFull()).toBeInTheDocument();
+    });
 
-      fireEvent.click(getToggle());
+    it('takes a custom character limit', () => {
+      renderTranscript({ text: SHORT_TEXT }, { characterLimit: 10 });
 
-      expect(getRoot()).toHaveClass(CAPPED_CLASS_NAME);
+      expect(screen.getByText('Running…')).toBeInTheDocument();
       expect(queryViewFull()).toBeInTheDocument();
     });
 
@@ -226,8 +170,7 @@ describe('VoiceRecordingTranscript', () => {
         { showLanguage: true },
       );
 
-      fireEvent.click(getToggle());
-      fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
+      openFullTranscript();
 
       const dialog = screen.getByRole('dialog');
 
@@ -242,27 +185,37 @@ describe('VoiceRecordingTranscript', () => {
     it('leaves the language out of the modal unless it is turned on', () => {
       renderTranscript({ languages: [{ code: 'en' }], text: LONG_TEXT });
 
-      fireEvent.click(getToggle());
-      fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
+      openFullTranscript();
 
       expect(screen.getByRole('dialog')).not.toHaveTextContent('Transcribed in');
+    });
+
+    it('keeps the open modal until it is closed when the text changes', () => {
+      const { rerender } = renderTranscript({ text: LONG_TEXT });
+
+      openFullTranscript();
+      rerender(tree({ text: SHORT_TEXT }));
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(SHORT_TEXT);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+      rerender(tree({ text: LONG_TEXT }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 
   describe('custom parts', () => {
-    const CustomHeader = ({
-      isExpanded,
-      onToggle,
-    }: VoiceRecordingTranscriptHeaderProps) => (
-      <button onClick={onToggle} type='button'>
-        {isExpanded ? 'Hide transcript' : 'Show transcript'}
-      </button>
-    );
+    const CustomHeader = () => <p>Speech to text</p>;
     const CustomLanguage = ({ languageCodes }: VoiceRecordingTranscriptLanguageProps) => (
       <p>Spoken in {languageCodes.join(' and ')}</p>
     );
-    const CustomStatus = ({ display }: VoiceRecordingTranscriptStatusProps) => (
-      <p>{display === TranscriptDisplay.Failed ? 'Could not transcribe' : 'Silence'}</p>
+    const CustomStatus = ({ status }: VoiceRecordingTranscriptStatusProps) => (
+      <p>
+        {status === VOICE_TRANSCRIPT_STATUS.Unavailable
+          ? 'Could not transcribe'
+          : 'Silence'}
+      </p>
     );
     const CustomFullTranscript = ({
       Language,
@@ -275,13 +228,11 @@ describe('VoiceRecordingTranscript', () => {
       </div>
     );
 
-    it('renders a custom header that toggles the transcript', () => {
-      renderTranscript({ text: MEDIUM_TEXT }, { Header: CustomHeader });
+    it('renders a custom header', () => {
+      renderTranscript({ text: SHORT_TEXT }, { Header: CustomHeader });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Show transcript' }));
-
-      expect(screen.getByRole('button', { name: 'Hide transcript' })).toBeInTheDocument();
-      expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
+      expect(screen.getByText('Speech to text')).toBeInTheDocument();
+      expect(screen.queryByText('Transcript')).not.toBeInTheDocument();
     });
 
     it('renders a custom language line', () => {
@@ -317,8 +268,7 @@ describe('VoiceRecordingTranscript', () => {
         },
       );
 
-      fireEvent.click(getToggle());
-      fireEvent.click(screen.getByRole('button', { name: 'View full transcript' }));
+      openFullTranscript();
 
       const dialog = screen.getByRole('dialog');
 
@@ -327,22 +277,11 @@ describe('VoiceRecordingTranscript', () => {
     });
   });
 
-  it('has no accessibility violations when collapsed', async () => {
-    const { container } = renderTranscript(
-      { languages: [{ code: 'en' }], text: MEDIUM_TEXT },
-      { showLanguage: true },
-    );
-
-    expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('has no accessibility violations when expanded', async () => {
+  it('has no accessibility violations for a cut transcript', async () => {
     const { container } = renderTranscript(
       { languages: [{ code: 'en' }], text: LONG_TEXT },
       { showLanguage: true },
     );
-
-    fireEvent.click(getToggle());
 
     expect(await axe(container)).toHaveNoViolations();
   });

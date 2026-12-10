@@ -1,34 +1,34 @@
-import type { AttachmentTranscriptResponse } from 'stream-chat';
+import { TRANSCRIPT_TRUNCATION_SUFFIX } from './constants';
 
-import { TranscriptDisplay, TranscriptStatus } from './constants';
+const LAST_WORD_PATTERN = /\s\S*$/;
+const NON_WHITESPACE_PATTERN = /\S/;
 
-export const getTranscriptDisplay = (
-  voiceTranscript?: AttachmentTranscriptResponse,
-): TranscriptDisplay => {
-  if (!voiceTranscript) return TranscriptDisplay.None;
-
-  const { error, status = TranscriptStatus.Completed, text = '' } = voiceTranscript;
-
-  if (text.trim()) return TranscriptDisplay.Text;
-  if (error || status === TranscriptStatus.Failed) return TranscriptDisplay.Failed;
-  if (status === TranscriptStatus.Completed) return TranscriptDisplay.NoSpeech;
-
-  return TranscriptDisplay.None;
+const getLanguageName = (languageNames: Intl.DisplayNames, code: string) => {
+  try {
+    return languageNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
 };
 
-export const getTranscriptOverflow = (
-  text: string,
-  collapsedCharacterLimit: number,
-  expandedCharacterLimit: number,
-) => {
-  const { length } = text.trim();
+export const truncateTranscript = (text: string, characterLimit: number) => {
+  const trimmedText = text.trim();
 
-  const overflow = {
-    exceedsExpandedLimit: length > expandedCharacterLimit,
-    isCollapsible: length > collapsedCharacterLimit,
+  if (trimmedText.length <= characterLimit) {
+    return { isTruncated: false, text: trimmedText };
+  }
+
+  const cutText = trimmedText.slice(0, characterLimit);
+  const cutsInsideWord = NON_WHITESPACE_PATTERN.test(trimmedText[characterLimit]);
+  const lastWordStart = cutsInsideWord ? cutText.search(LAST_WORD_PATTERN) : -1;
+  const wholeWordsText = lastWordStart > 0 ? cutText.slice(0, lastWordStart) : cutText;
+
+  const truncation = {
+    isTruncated: true,
+    text: `${wholeWordsText.trimEnd()}${TRANSCRIPT_TRUNCATION_SUFFIX}`,
   };
 
-  return overflow;
+  return truncation;
 };
 
 export const getTranscriptLanguagesLabel = (
@@ -37,7 +37,7 @@ export const getTranscriptLanguagesLabel = (
 ) => {
   try {
     const languageNames = new Intl.DisplayNames([displayLanguage], { type: 'language' });
-    const names = languageCodes.map((code) => languageNames.of(code) ?? code);
+    const names = languageCodes.map((code) => getLanguageName(languageNames, code));
 
     const label = new Intl.ListFormat([displayLanguage], {
       style: 'long',

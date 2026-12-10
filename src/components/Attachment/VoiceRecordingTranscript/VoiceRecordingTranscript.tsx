@@ -1,19 +1,15 @@
-import React, { useMemo } from 'react';
-import clsx from 'clsx';
+import React, { useCallback, useMemo, useState } from 'react';
+import { getVoiceTranscriptStatus, VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 
 import { useComponentContext, useTranslationContext } from '../../../context';
 import { GlobalModal } from '../../Modal';
-import { useStableId } from '../../UtilityComponents/useStableId';
 import {
-  COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT,
-  EXPANDED_TRANSCRIPT_CHARACTER_LIMIT,
-  TranscriptDisplay,
+  TRANSCRIPT_CHARACTER_LIMIT,
   VOICE_RECORDING_TRANSCRIPT_CLASS_NAME,
 } from './constants';
 import { FullTranscriptViewer } from './FullTranscriptViewer';
-import { useTranscriptDisclosure } from './hooks';
 import type { VoiceRecordingTranscriptProps } from './types';
-import { getTranscriptDisplay } from './utils';
+import { truncateTranscript } from './utils';
 import { VoiceRecordingTranscriptHeader } from './VoiceRecordingTranscriptHeader';
 import { VoiceRecordingTranscriptLanguage } from './VoiceRecordingTranscriptLanguage';
 import { VoiceRecordingTranscriptStatus } from './VoiceRecordingTranscriptStatus';
@@ -22,8 +18,7 @@ const rootClassName = VOICE_RECORDING_TRANSCRIPT_CLASS_NAME;
 
 export const VoiceRecordingTranscript = ({
   attachment,
-  collapsedCharacterLimit = COLLAPSED_TRANSCRIPT_CHARACTER_LIMIT,
-  expandedCharacterLimit = EXPANDED_TRANSCRIPT_CHARACTER_LIMIT,
+  characterLimit = TRANSCRIPT_CHARACTER_LIMIT,
   FullTranscript = FullTranscriptViewer,
   Header = VoiceRecordingTranscriptHeader,
   Language = VoiceRecordingTranscriptLanguage,
@@ -33,70 +28,59 @@ export const VoiceRecordingTranscript = ({
   const { t } = useTranslationContext();
   const { Modal = GlobalModal } = useComponentContext();
 
-  const { languages, text = '' } = attachment.voice_transcript ?? {};
-  const {
-    closeFullTranscript,
-    exceedsExpandedLimit,
-    isCapped,
-    isClamped,
-    isCollapsible,
-    isExpanded,
-    isFullTranscriptOpen,
-    openFullTranscript,
-    toggleExpanded,
-  } = useTranscriptDisclosure(text, collapsedCharacterLimit, expandedCharacterLimit);
-  const contentId = useStableId();
+  const [isFullTranscriptOpen, setIsFullTranscriptOpen] = useState(false);
 
-  const transcriptDisplay = getTranscriptDisplay(attachment.voice_transcript);
+  const { languages, text = '' } = attachment.voice_transcript ?? {};
+  const transcriptStatus = getVoiceTranscriptStatus({ attachment });
+  const transcript = useMemo(
+    () => truncateTranscript(text, characterLimit),
+    [characterLimit, text],
+  );
   const languageCodes = useMemo(
     () => (showLanguage && languages ? languages.map(({ code }) => code) : []),
     [languages, showLanguage],
   );
 
-  if (transcriptDisplay === TranscriptDisplay.None) return null;
+  const openFullTranscript = useCallback(() => setIsFullTranscriptOpen(true), []);
+  const closeFullTranscript = useCallback(() => setIsFullTranscriptOpen(false), []);
 
-  if (transcriptDisplay !== TranscriptDisplay.Text) {
+  if (
+    transcriptStatus === VOICE_TRANSCRIPT_STATUS.Unavailable ||
+    transcriptStatus === VOICE_TRANSCRIPT_STATUS.NoSpeech
+  ) {
     return (
       <div className={rootClassName} data-testid='voice-recording-transcript'>
-        <Status display={transcriptDisplay} />
+        <Status status={transcriptStatus} />
       </div>
     );
   }
 
+  if (transcriptStatus !== VOICE_TRANSCRIPT_STATUS.Transcribed) return null;
+
   return (
-    <div
-      className={clsx(rootClassName, {
-        [`${rootClassName}--capped`]: isCapped,
-        [`${rootClassName}--clamped`]: isClamped,
-        [`${rootClassName}--expanded`]: isExpanded,
-      })}
-      data-testid='voice-recording-transcript'
-    >
-      <Header
-        contentId={contentId}
-        isCollapsible={isCollapsible}
-        isExpanded={isExpanded}
-        onToggle={toggleExpanded}
-      />
-      <div className={`${rootClassName}__content`} id={contentId}>
-        <p className={`${rootClassName}__text`}>{text}</p>
-        {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
-        {isCapped && (
-          <button
-            className={`${rootClassName}__view-full-button`}
-            onClick={openFullTranscript}
-            type='button'
-          >
-            {t(
-              'attachment.voiceRecording.transcript.viewFull.label',
-              'View full transcript',
-            )}
-          </button>
-        )}
-      </div>
-      {exceedsExpandedLimit && (
-        <Modal onClose={closeFullTranscript} open={isFullTranscriptOpen}>
-          <FullTranscript Language={Language} languageCodes={languageCodes} text={text} />
+    <div className={rootClassName} data-testid='voice-recording-transcript'>
+      <Header />
+      <p className={`${rootClassName}__text`}>{transcript.text}</p>
+      {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
+      {transcript.isTruncated && (
+        <button
+          className={`${rootClassName}__view-full-button`}
+          onClick={openFullTranscript}
+          type='button'
+        >
+          {t(
+            'attachment.voiceRecording.transcript.viewFull.label',
+            'View full transcript',
+          )}
+        </button>
+      )}
+      {isFullTranscriptOpen && (
+        <Modal onClose={closeFullTranscript} open>
+          <FullTranscript
+            Language={Language}
+            languageCodes={languageCodes}
+            text={text.trim()}
+          />
         </Modal>
       )}
     </div>

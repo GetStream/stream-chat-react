@@ -1,7 +1,6 @@
 @use '../../../styling/utils';
 
 $transcript: '.str-chat__message-attachment__voice-recording-transcript';
-$header-touch-target-min-height: 44px;
 
 #{$transcript} {
   display: flex;
@@ -14,50 +13,13 @@ $header-touch-target-min-height: 44px;
     display: flex;
     align-items: center;
     gap: var(--str-chat__spacing-xxs);
-    width: 100%;
-    color: inherit;
     font: var(--str-chat__font-caption-emphasis);
-    text-align: start;
 
-    #{$transcript}__header__icon,
-    #{$transcript}__header__chevron {
+    #{$transcript}__header__icon {
       flex-shrink: 0;
       width: var(--str-chat__size-16);
       height: var(--str-chat__size-16);
     }
-
-    #{$transcript}__header__title {
-      flex: 1;
-      min-width: 0;
-    }
-
-    #{$transcript}__header__chevron {
-      transition: transform 150ms ease-out;
-
-      @media (prefers-reduced-motion: reduce) {
-        transition: none;
-      }
-    }
-  }
-
-  #{$transcript}__header--toggle {
-    @include utils.unset-button(var(--str-chat__radius-sm));
-    min-height: var(--str-chat__size-24);
-    cursor: pointer;
-
-    @media (pointer: coarse) {
-      min-height: $header-touch-target-min-height;
-    }
-
-    &:focus-visible {
-      @include utils.focusable;
-    }
-  }
-
-  #{$transcript}__content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--str-chat__spacing-xxs);
   }
 
   #{$transcript}__text {
@@ -93,24 +55,6 @@ $header-touch-target-min-height: 44px;
       @include utils.focusable;
     }
   }
-}
-
-#{$transcript}--clamped {
-  #{$transcript}__text {
-    @include utils.ellipsis-text-clamp-lines(3);
-  }
-
-  #{$transcript}__language {
-    display: none;
-  }
-}
-
-#{$transcript}--expanded #{$transcript}__header__chevron {
-  transform: rotate(180deg);
-}
-
-#{$transcript}--capped #{$transcript}__text {
-  @include utils.ellipsis-text-clamp-lines(12);
 }
 
 #{$transcript}__language {

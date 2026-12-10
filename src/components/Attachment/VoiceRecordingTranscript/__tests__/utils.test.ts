@@ -1,88 +1,45 @@
-import { TranscriptDisplay, TranscriptStatus } from '../constants';
-import {
-  getTranscriptDisplay,
-  getTranscriptLanguagesLabel,
-  getTranscriptOverflow,
-} from '../utils';
+import { getTranscriptLanguagesLabel, truncateTranscript } from '../utils';
 
-describe('getTranscriptDisplay', () => {
-  it('shows nothing for a recording the server has not transcribed', () => {
-    expect(getTranscriptDisplay(undefined)).toBe(TranscriptDisplay.None);
-  });
-
-  it('shows the text when there is one', () => {
-    expect(getTranscriptDisplay({ text: 'Hello' })).toBe(TranscriptDisplay.Text);
-  });
-
-  it('reports a failed transcription', () => {
-    expect(getTranscriptDisplay({ error: 'too_large' })).toBe(TranscriptDisplay.Failed);
-  });
-
-  it('reports no speech for a transcript without text or error', () => {
-    expect(getTranscriptDisplay({})).toBe(TranscriptDisplay.NoSpeech);
-    expect(getTranscriptDisplay({ text: ' \n ' })).toBe(TranscriptDisplay.NoSpeech);
-  });
-
-  it('prefers the text over an error', () => {
-    expect(getTranscriptDisplay({ error: 'x', text: 'Hello' })).toBe(
-      TranscriptDisplay.Text,
-    );
-  });
-
-  it('shows nothing while the recording is still being transcribed', () => {
-    expect(getTranscriptDisplay({ status: TranscriptStatus.Pending })).toBe(
-      TranscriptDisplay.None,
-    );
-  });
-
-  it('shows the text of a completed transcript', () => {
-    expect(
-      getTranscriptDisplay({ status: TranscriptStatus.Completed, text: 'Hello' }),
-    ).toBe(TranscriptDisplay.Text);
-  });
-
-  it('reports no speech for a completed transcript without text', () => {
-    expect(getTranscriptDisplay({ status: TranscriptStatus.Completed })).toBe(
-      TranscriptDisplay.NoSpeech,
-    );
-  });
-
-  it('reports a failed status as failed, with or without an error', () => {
-    expect(getTranscriptDisplay({ status: TranscriptStatus.Failed })).toBe(
-      TranscriptDisplay.Failed,
-    );
-    expect(
-      getTranscriptDisplay({ error: 'unavailable', status: TranscriptStatus.Failed }),
-    ).toBe(TranscriptDisplay.Failed);
-  });
-});
-
-describe('getTranscriptOverflow', () => {
-  it('is neither collapsible nor over the expanded limit for text within the collapsed limit', () => {
-    expect(getTranscriptOverflow('a'.repeat(10), 10, 20)).toEqual({
-      exceedsExpandedLimit: false,
-      isCollapsible: false,
+describe('truncateTranscript', () => {
+  it('keeps text within the limit whole', () => {
+    expect(truncateTranscript('one two three', 13)).toEqual({
+      isTruncated: false,
+      text: 'one two three',
     });
   });
 
-  it('is collapsible for text past the collapsed limit', () => {
-    expect(getTranscriptOverflow('a'.repeat(11), 10, 20)).toEqual({
-      exceedsExpandedLimit: false,
-      isCollapsible: true,
+  it('cuts text past the limit at the last whole word and adds an ellipsis', () => {
+    expect(truncateTranscript('one two three', 10)).toEqual({
+      isTruncated: true,
+      text: 'one two…',
     });
   });
 
-  it('exceeds the expanded limit for text past it', () => {
-    expect(getTranscriptOverflow('a'.repeat(21), 10, 20)).toEqual({
-      exceedsExpandedLimit: true,
-      isCollapsible: true,
+  it('keeps the last word when the limit falls right after it', () => {
+    expect(truncateTranscript('one two three', 7)).toEqual({
+      isTruncated: true,
+      text: 'one two…',
+    });
+  });
+
+  it('cuts inside a word that has no space before the limit', () => {
+    expect(truncateTranscript('unbreakable', 4)).toEqual({
+      isTruncated: true,
+      text: 'unbr…',
+    });
+  });
+
+  it('drops the whitespace before the ellipsis', () => {
+    expect(truncateTranscript('one,\ntwo three', 6)).toEqual({
+      isTruncated: true,
+      text: 'one,…',
     });
   });
 
   it('ignores leading and trailing whitespace', () => {
-    expect(getTranscriptOverflow(`  ${'a'.repeat(10)}\n\n`, 10, 20)).toEqual({
-      exceedsExpandedLimit: false,
-      isCollapsible: false,
+    expect(truncateTranscript(`  ${'a'.repeat(10)}\n\n`, 10)).toEqual({
+      isTruncated: false,
+      text: 'a'.repeat(10),
     });
   });
 });
@@ -99,9 +56,9 @@ describe('getTranscriptLanguagesLabel', () => {
     );
   });
 
-  it('falls back to the codes when one of them is invalid', () => {
-    expect(getTranscriptLanguagesLabel(['en', 'not a code'], 'en')).toBe(
-      'en, not a code',
+  it('keeps the code of a language it cannot name and names the others', () => {
+    expect(getTranscriptLanguagesLabel(['en', 'es', 'en_US'], 'en')).toBe(
+      'English, Spanish, en_US',
     );
   });
 
