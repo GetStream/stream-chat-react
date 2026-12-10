@@ -212,6 +212,7 @@ describe('useScrollLocationLogic', () => {
               : 100;
           return fromPartial<DOMRect>({ bottom: top + 120, height: 120, top });
         },
+        isConnected: true,
         offsetHeight: 120,
         offsetParent: null,
         offsetTop: ANCHOR_CONTENT_TOP,
@@ -386,16 +387,53 @@ describe('useScrollLocationLogic', () => {
         expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LAYOUT_SHIFT);
       });
 
-      it('stops following once the user has scrolled the anchor out of view', async () => {
-        const scrollTopAboveAnchor = 100;
-        const listElement = createNearTopList();
-        renderOlderPageLoad({ listElement });
+      describe('once the user has scrolled the anchor out of view', () => {
+        const SCROLL_TOP_ABOVE_ANCHOR = 100;
 
-        (listElement as { scrollTop: number }).scrollTop = scrollTopAboveAnchor;
-        shiftAnchorDown(listElement);
-        await settle();
+        const addRowAboveAnchor = (listElement: FakeList) => {
+          const anchorElement = listElement.querySelector('*');
+          const rowAboveAnchor = {
+            dataset: { messageId: '24' },
+            isConnected: true,
+            offsetHeight: 120,
+            offsetParent: null,
+            offsetTop: SCROLL_TOP_ABOVE_ANCHOR,
+          };
+          Object.assign(listElement, {
+            querySelectorAll: () => [rowAboveAnchor, anchorElement],
+          });
+          return rowAboveAnchor;
+        };
 
-        expect(listElement.scrollTop).toBe(scrollTopAboveAnchor);
+        const scrollAboveAnchor = async (listElement: FakeList) => {
+          (listElement as { scrollTop: number }).scrollTop = SCROLL_TOP_ABOVE_ANCHOR;
+          await nextFrame();
+        };
+
+        it('follows a late layout shift above the row on screen', async () => {
+          const listElement = createNearTopList();
+          renderOlderPageLoad({ listElement });
+          const rowAboveAnchor = addRowAboveAnchor(listElement);
+
+          await scrollAboveAnchor(listElement);
+          rowAboveAnchor.offsetTop += LAYOUT_SHIFT;
+          shiftAnchorDown(listElement);
+          await settle();
+
+          expect(listElement.scrollTop).toBe(SCROLL_TOP_ABOVE_ANCHOR + LAYOUT_SHIFT);
+        });
+
+        it('leaves a layout shift below the row on screen alone', async () => {
+          const listElement = createNearTopList();
+          renderOlderPageLoad({ listElement });
+          addRowAboveAnchor(listElement);
+
+          await scrollAboveAnchor(listElement);
+          shiftAnchorDown(listElement);
+          await settle();
+
+          expect(listElement.scrollTop).toBe(SCROLL_TOP_ABOVE_ANCHOR);
+        });
       });
 
       it('follows a shift large enough to push the anchor out of view', async () => {
@@ -429,6 +467,28 @@ describe('useScrollLocationLogic', () => {
         await settle();
 
         expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP + NEXT_PAGE_HEIGHT);
+      });
+
+      it('compensates an older page that lands mid-restore without a reported load only once', async () => {
+        const NEXT_PAGE_HEIGHT = 300;
+        const SCROLL_TOP_NEAR_TOP = 50;
+        const listElement = createNearTopList();
+        listElement.scrollBy.mockImplementation(({ top }: { top: number }) => {
+          (listElement as { scrollTop: number }).scrollTop += top;
+        });
+        const hook = renderOlderPageLoad({ listElement });
+
+        (listElement as { scrollTop: number }).scrollTop = SCROLL_TOP_NEAR_TOP;
+        act(() => hook.result.current.onScroll(fromPartial({ target: listElement })));
+        (listElement as { scrollHeight: number }).scrollHeight = 1200;
+        shiftAnchorDown(listElement, NEXT_PAGE_HEIGHT);
+        hook.rerender({
+          loadingMore: false,
+          messages: generateMessages(25, -25).concat(generateMessages(50, 0)),
+        });
+        await settle();
+
+        expect(listElement.scrollTop).toBe(SCROLL_TOP_NEAR_TOP + NEXT_PAGE_HEIGHT);
       });
 
       it('leaves late layout shifts to a browser that anchors scrolling natively', async () => {

@@ -42,6 +42,23 @@ const anchorsScrollNatively = (element: HTMLElement) =>
   !!CSS.supports?.('overflow-anchor', 'auto') &&
   window.getComputedStyle(element).overflowAnchor !== 'none';
 
+const findTopVisibleRow = (listElement: HTMLElement) => {
+  const { clientHeight, scrollTop } = listElement;
+  const viewportBottom = scrollTop + clientHeight;
+  const rows = Array.from(listElement.querySelectorAll<HTMLElement>('[data-message-id]'));
+
+  for (const element of rows) {
+    const offset = getOffsetWithin(element, listElement);
+    const isAboveViewport = offset + element.offsetHeight <= scrollTop;
+    if (isAboveViewport) continue;
+
+    const topVisibleRow = offset < viewportBottom ? { element, offset } : undefined;
+    return topVisibleRow;
+  }
+
+  return undefined;
+};
+
 export type UseScrollLocationLogicParams = {
   /**
    * The ID of the message a jump is bringing into view (the paginator's message-focus signal).
@@ -173,11 +190,8 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
       isRestoringOlderAnchorRef.current = true;
 
       const followsLayoutShifts = !anchorsScrollNatively(listElement);
-      let lastAnchorOffset: number | undefined;
       let resumeScrolling: (() => void) | undefined;
-
-      const findAnchorElement = () =>
-        listElement.querySelector<HTMLElement>(`[data-message-id='${anchor.id}']`);
+      let trackedRow: ReturnType<typeof findTopVisibleRow>;
 
       const resumeMomentumScrolling = () => {
         resumeScrolling?.();
@@ -185,14 +199,16 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
       };
 
       const placeAnchor = () => {
-        const anchorElement = findAnchorElement();
+        const anchorElement = listElement.querySelector<HTMLElement>(
+          `[data-message-id='${anchor.id}']`,
+        );
         if (!anchorElement) return true;
 
-        lastAnchorOffset = getOffsetWithin(anchorElement, listElement);
         // The absolute target comes from layout (`offsetTop` ignores scroll), so re-applying it is
         // idempotent. A relative `scrollBy` correction oscillates on iOS WebKit, where geometry
         // read in the frame after a scroll still reflects the old position.
-        const targetScrollTop = lastAnchorOffset - anchor.offsetTop;
+        const targetScrollTop =
+          getOffsetWithin(anchorElement, listElement) - anchor.offsetTop;
 
         if (Math.abs(listElement.scrollTop - targetScrollTop) > 1) {
           resumeScrolling ??= stopMomentumScrolling(listElement);
@@ -203,41 +219,19 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         return true;
       };
 
-      const measureAnchorShift = () => {
-        if (cancelled) return 0;
+      const measureLayoutShift = () => {
+        if (!trackedRow?.element.isConnected) return 0;
 
-        const anchorElement = findAnchorElement();
-        if (!anchorElement || typeof lastAnchorOffset === 'undefined') return 0;
-
-        const anchorOffset = getOffsetWithin(anchorElement, listElement);
-        const anchorShift = anchorOffset - lastAnchorOffset;
-        lastAnchorOffset = anchorOffset;
-
-        return anchorShift;
+        const layoutShift =
+          getOffsetWithin(trackedRow.element, listElement) - trackedRow.offset;
+        return layoutShift;
       };
 
-      const wasAnchorInView = (anchorShift: number) => {
-        const anchorElement = findAnchorElement();
-        if (!anchorElement || typeof lastAnchorOffset === 'undefined') return false;
-
-        const anchorOffsetBeforeShift = lastAnchorOffset - anchorShift;
-        const { clientHeight, scrollTop } = listElement;
-
-        return (
-          anchorOffsetBeforeShift + anchorElement.offsetHeight > scrollTop &&
-          anchorOffsetBeforeShift < scrollTop + clientHeight
-        );
-      };
-
-      const followAnchorShift = (anchorShift: number) => {
+      const followLayoutShift = (layoutShift: number) => {
         if (!followsLayoutShifts) return;
-        if (!wasAnchorInView(anchorShift)) {
-          cleanup();
-          return;
-        }
 
         resumeScrolling ??= stopMomentumScrolling(listElement);
-        listElement.scrollTop += anchorShift;
+        listElement.scrollTop += layoutShift;
       };
 
       const cleanup = () => {
@@ -254,16 +248,17 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         resumeMomentumScrolling();
       };
 
-      // Keep correcting against the same anchor until the DOM stops shifting.
+      // Keep correcting against the row the user reads until the DOM stops shifting.
       const queueNextFrame = () => {
         if (cancelled || frameQueued) return;
         frameQueued = true;
         animationFrameId = window.requestAnimationFrame(() => {
           frameQueued = false;
           resumeMomentumScrolling();
-          const anchorShift = measureAnchorShift();
-          const isStable = anchorShift === 0;
-          if (!isStable) followAnchorShift(anchorShift);
+          const layoutShift = measureLayoutShift();
+          const isStable = layoutShift === 0;
+          if (!isStable) followLayoutShift(layoutShift);
+          trackedRow = findTopVisibleRow(listElement);
           stableFrameCount = isStable ? stableFrameCount + 1 : 0;
 
           if (stableFrameCount >= 2) {
@@ -276,6 +271,7 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
       };
 
       stableFrameCount = placeAnchor() ? 1 : 0;
+      trackedRow = findTopVisibleRow(listElement);
       queueNextFrame();
 
       // Late media or layout changes can move the anchor again, so a resize restarts the settle
@@ -362,6 +358,7 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
     loadMoreScrollThreshold,
     messages,
     onScrollBy: (scrollBy) => {
+      anchorRestoreCleanupRef.current?.();
       listElement?.scrollBy({ top: scrollBy });
     },
     restoreAnchor,
