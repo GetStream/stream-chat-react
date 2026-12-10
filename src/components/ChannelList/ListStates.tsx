@@ -35,9 +35,7 @@ export const ChannelListEmpty = () => {
   return (
     <div className='str-chat__channel-list-empty'>
       <IconMessageBubbles />
-      <p role='listitem'>
-        {t('emptyState.indicator.noConversationsYet.label', 'No conversations yet')}
-      </p>
+      <p>{t('emptyState.indicator.noConversationsYet.label', 'No conversations yet')}</p>
     </div>
   );
 };
