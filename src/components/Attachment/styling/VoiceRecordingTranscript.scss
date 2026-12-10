@@ -54,10 +54,6 @@ $header-touch-target-min-height: 44px;
     }
   }
 
-  #{$transcript}__header--expanded #{$transcript}__header__chevron {
-    transform: rotate(180deg);
-  }
-
   #{$transcript}__content {
     display: flex;
     flex-direction: column;
@@ -107,6 +103,10 @@ $header-touch-target-min-height: 44px;
   #{$transcript}__language {
     display: none;
   }
+}
+
+#{$transcript}--expanded #{$transcript}__header__chevron {
+  transform: rotate(180deg);
 }
 
 #{$transcript}--capped #{$transcript}__text {

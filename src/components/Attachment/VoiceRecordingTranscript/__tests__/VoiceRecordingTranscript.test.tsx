@@ -29,6 +29,7 @@ const LONG_TEXT = 'l'.repeat(600);
 const ROOT_CLASS_NAME = 'str-chat__message-attachment__voice-recording-transcript';
 const CLAMPED_CLASS_NAME = `${ROOT_CLASS_NAME}--clamped`;
 const CAPPED_CLASS_NAME = `${ROOT_CLASS_NAME}--capped`;
+const EXPANDED_CLASS_NAME = `${ROOT_CLASS_NAME}--expanded`;
 
 const NoopNotificationList: React.ComponentType<NotificationListProps> = () => null;
 
@@ -160,6 +161,7 @@ describe('VoiceRecordingTranscript', () => {
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
       expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
+      expect(getRoot()).not.toHaveClass(EXPANDED_CLASS_NAME);
       expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
     });
 
@@ -181,6 +183,7 @@ describe('VoiceRecordingTranscript', () => {
       fireEvent.click(getToggle());
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(getRoot()).toHaveClass(EXPANDED_CLASS_NAME);
       expect(getRoot()).not.toHaveClass(CLAMPED_CLASS_NAME);
       expect(getRoot()).not.toHaveClass(CAPPED_CLASS_NAME);
       expect(screen.getByText('Transcribed in English')).toBeInTheDocument();
@@ -195,6 +198,7 @@ describe('VoiceRecordingTranscript', () => {
 
       expect(getToggle()).toHaveAttribute('aria-expanded', 'false');
       expect(getRoot()).toHaveClass(CLAMPED_CLASS_NAME);
+      expect(getRoot()).not.toHaveClass(EXPANDED_CLASS_NAME);
     });
 
     it('takes custom character limits', () => {

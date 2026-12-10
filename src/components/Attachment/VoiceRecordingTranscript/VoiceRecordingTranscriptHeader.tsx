@@ -1,5 +1,4 @@
 import React from 'react';
-import clsx from 'clsx';
 
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
 import { VOICE_RECORDING_TRANSCRIPT_CLASS_NAME } from './constants';
@@ -31,9 +30,7 @@ export const VoiceRecordingTranscriptHeader = ({
     <button
       aria-controls={contentId}
       aria-expanded={isExpanded}
-      className={clsx(headerClassName, `${headerClassName}--toggle`, {
-        [`${headerClassName}--expanded`]: isExpanded,
-      })}
+      className={`${headerClassName} ${headerClassName}--toggle`}
       onClick={onToggle}
       type='button'
     >

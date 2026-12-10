@@ -68,6 +68,7 @@ export const VoiceRecordingTranscript = ({
       className={clsx(rootClassName, {
         [`${rootClassName}--capped`]: isCapped,
         [`${rootClassName}--clamped`]: isClamped,
+        [`${rootClassName}--expanded`]: isExpanded,
       })}
       data-testid='voice-recording-transcript'
     >
