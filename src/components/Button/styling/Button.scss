@@ -1,5 +1,7 @@
 @use '../../../styling/utils';
 
+$outline-border-width: 1px;
+
 .str-chat {
   .str-chat__button {
     @include utils.button-reset;
@@ -96,7 +98,7 @@
     }
 
     &.str-chat__button--outline {
-      border-width: 1px;
+      border-width: $outline-border-width;
       border-style: solid;
     }
 
@@ -186,6 +188,25 @@
 
       &.str-chat__button--circular {
         padding-inline: var(--str-chat__button-padding-x-icon-only-xs);
+      }
+    }
+
+    // Outlined buttons draw their border inside the size's box: each size takes the border out of
+    // its padding, so outlined, solid and ghost buttons of one size are equally large. `:where`
+    // keeps the specificity of the size rules, so overrides that beat them still win.
+    @each $size in lg, md, sm, xs {
+      &.str-chat__button--size-#{$size}:where(.str-chat__button--outline) {
+        padding-block: calc(
+          var(--str-chat__button-padding-y-#{$size}) - #{$outline-border-width}
+        );
+
+        // A circular button is as tall as it is wide, so its width loses the border too.
+        &.str-chat__button--circular {
+          padding-inline: calc(
+            var(--str-chat__button-padding-x-icon-only-#{$size}) -
+              #{$outline-border-width}
+          );
+        }
       }
     }
 

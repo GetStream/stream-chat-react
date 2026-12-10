@@ -11,19 +11,13 @@
 
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { DOCS_ASSETS_DIR } from './docsAssetsDir.mjs';
 
 const BASE_URL = 'http://localhost:5175';
 const CHANNEL_ID = `cookbook-msg-ui-${Date.now()}`;
 const USER_A = 'Marco';
 const USER_B = 'John';
-const OUTPUT_DIR = path.resolve(
-  __dirname,
-  '../../../docs/data/docs/chat-sdk/react/v14/_assets',
-);
+const OUTPUT_DIR = DOCS_ASSETS_DIR;
 
 const variants = ['0', '1', '2', '3a', '3b', '4', '5', '6', '7', '8'] as const;
 

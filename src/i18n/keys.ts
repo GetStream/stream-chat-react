@@ -348,6 +348,7 @@ export type TranslationCatalog = {
   'common.unblock.ariaLabel': 'Unblock';
   'common.unmute.title': 'Unmute';
   'common.unmuted.label': '{{ user }} has been unmuted';
+  'common.unnamedChannel.text': 'Unnamed channel';
   'common.unpin.title': 'Unpin';
   'common.unsupportedAttachment.text': 'Unsupported attachment';
   'common.userBlocked.text': 'User blocked';
@@ -541,6 +542,7 @@ export type TranslationCatalog = {
   'notification.messageJumpFailed': 'Failed to jump to the message';
   'notification.messageJumpToLatestFailed': 'Failed to jump to the latest message';
   'notification.messageSendFailed': 'Send message request failed';
+  'notification.messageTranscribeFailed': 'Transcription failed';
   'notification.messageUpdateFailed': 'Edit message request failed';
   'notification.pollCreateFailed': 'Failed to create the poll';
   'notification.pollCreateFailedWithReason': 'Failed to create the poll due to {{reason}}';

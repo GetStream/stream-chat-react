@@ -330,5 +330,7 @@ $ai-focus-ring-color: var(--str-chat__border-utility-focused, #005fff);
 
 @mixin ai-focus-ring {
   outline: 2px solid $ai-focus-ring-color;
-  outline-offset: 2px;
+  // On the control's edge, like the SDK's focus ring; a literal, because this stylesheet reads only
+  // theme tokens and works without index.css.
+  outline-offset: 0;
 }

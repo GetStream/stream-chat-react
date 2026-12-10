@@ -91,9 +91,8 @@ export type ChatViewNavigation = {
   hide: (slot: SlotName) => void;
   /**
    * Pushes `binding` as a layer over `slot`'s current content, which stays mounted but hidden. Use
-   * it for transient overlays, e.g. a member profile over a thread. A covered layer keeps its
-   * state, but the base content remounts on the first push and the last pop. Layers are not
-   * serialized.
+   * it for transient overlays, e.g. a member profile over a thread. The base and covered layers
+   * keep their state and scroll position until they are uncovered. Layers are not serialized.
    */
   pushLayer: (slot: SlotName, binding: ChatViewEntityBinding) => void;
   /** Pops `slot`'s top layer, revealing what is beneath. No-op when there are no layers. */

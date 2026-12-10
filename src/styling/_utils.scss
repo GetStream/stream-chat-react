@@ -64,9 +64,23 @@ $message-composer-attachment-slot-width: var(
   border-radius: $outline-radius;
 }
 
+// The focus ring an app themes through `--str-chat__focus-outline` and
+// `--str-chat__focus-outline-offset` on `.str-chat`. Those resolve against the `.str-chat` root's
+// theme, so a control that can sit under an inverse theme uses `focusable` instead.
+@mixin themable-focus-ring {
+  outline: var(
+    --str-chat__focus-outline,
+    2px solid var(--str-chat__border-utility-focused)
+  );
+  outline-offset: var(--str-chat__focus-outline-offset, 0);
+}
+
+// The SDK focus ring for controls that set their own focus styles. The colour is read on the
+// control itself, so a control under an inverse theme keeps that theme's colour; the offset is the
+// shared `--str-chat__focus-outline-offset`.
 @mixin focusable {
   outline: 2px solid var(--str-chat__border-utility-focused);
-  outline-offset: 2px;
+  outline-offset: var(--str-chat__focus-outline-offset, 0);
 }
 
 @mixin prevent-glitch-text-overflow {

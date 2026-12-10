@@ -93,7 +93,8 @@ export const ScheduledMessageItem = ({
 }: ScheduledMessageItemProps) => {
   const { t } = useTranslationContext();
   const { client } = useChatContext();
-  const { IconExclamationTriangleFill, IconLoading } = useComponentContextIcons();
+  const { IconExclamationTriangleFill, IconLoading, IconUsers } =
+    useComponentContextIcons();
   const {
     Modal = GlobalModal,
     ScheduledMessageDeleteAlert = DefaultScheduledMessageDeleteAlert,
@@ -109,7 +110,13 @@ export const ScheduledMessageItem = ({
     () => getChannelDisplayStateFromSummary(scheduledMessage.channel),
     [scheduledMessage.channel],
   );
-  const { displayImage, displayTitle, groupChannelDisplayInfo } = useChannelPreviewInfo({
+  const {
+    avatarName,
+    displayImage,
+    displayTitle,
+    groupChannelDisplayInfo,
+    isGroupChannel,
+  } = useChannelPreviewInfo({
     channel: loadedChannel,
     fallbackDisplayState: fallbackChannelDisplayState,
   });
@@ -280,16 +287,15 @@ export const ScheduledMessageItem = ({
         <ChannelAvatar
           aria-hidden='true'
           displayMembers={groupChannelDisplayInfo.members}
+          FallbackIcon={isGroupChannel ? IconUsers : undefined}
           imageUrl={displayImage}
           size='lg'
-          userName={displayTitle}
+          userName={avatarName}
         />
         <div className='str-chat__scheduled-message-item__content'>
-          {displayTitle && (
-            <span className='str-chat__scheduled-message-item__channel-name'>
-              {displayTitle}
-            </span>
-          )}
+          <span className='str-chat__scheduled-message-item__channel-name'>
+            {displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel')}
+          </span>
           <div className='str-chat__scheduled-message-item__preview'>
             {isThreadReply && (
               <span className='str-chat__scheduled-message-item__thread-reply-label'>
