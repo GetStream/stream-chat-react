@@ -259,14 +259,12 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
       else if (messageListChange === 'grew-otherwise') {
         olderPaginationState.current = IDLE_OLDER_PAGINATION;
       }
-      // The list did not grow, but the last message may have a new reaction or reply.
+      // The list did not grow, but the last message may have been updated in place (a reaction,
+      // a reply, a voice transcript) and grown.
       else {
-        const hasNewReactions =
-          lastPrevMessage?.latest_reactions?.length !==
-          lastNewMessage.latest_reactions?.length;
-        const hasNewReplies = lastPrevMessage?.reply_count !== lastNewMessage.reply_count;
+        const lastMessageWasUpdated = lastPrevMessage !== lastNewMessage;
 
-        if ((hasNewReactions || hasNewReplies) && wasAtBottom) {
+        if (lastMessageWasUpdated && wasAtBottom) {
           scrollToBottom();
         }
 
