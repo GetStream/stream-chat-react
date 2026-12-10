@@ -8,7 +8,7 @@ import type {
 } from 'stream-chat';
 
 import { useChatContext } from '../../../context';
-import { useStateStore } from '../../../store/hooks/useStateStore';
+import { useStateStore } from '../../../store';
 
 export enum MessageDeliveryStatus {
   SENT = 'sent',

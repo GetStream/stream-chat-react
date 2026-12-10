@@ -19,15 +19,17 @@ import { composeChannelListItemAccessibleLabel } from './utils.a11y';
 import { SummarizedMessagePreview as DefaultSummarizedMessagePreview } from '../SummarizedMessagePreview';
 
 const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
-  const { IconMute, IconPin } = useComponentContextIcons();
+  const { IconMute, IconPin, IconUsers } = useComponentContextIcons();
   const {
     accessibleLabelConfig,
     active,
+    avatarName,
     channel,
     className: customClassName = '',
     displayImage,
     displayTitle,
     groupChannelDisplayInfo,
+    isGroupChannel,
     messageDeliveryStatus,
     muted,
     onSelect: customOnSelectChannel,
@@ -47,6 +49,9 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   const { announceInteraction } = useInteractionAnnouncements();
 
   const channelPreviewButton = useRef<HTMLButtonElement | null>(null);
+  // The row's visible and accessible title. `displayTitle` stays undefined for a channel without a
+  // name, so the avatar below never takes the placeholder's initials.
+  const title = displayTitle || t('common.unnamedChannel.text', 'Unnamed channel');
 
   // Built here, in the overridable component, so a custom `ChannelListItemUI` can configure it via
   // `accessibleLabelConfig`.
@@ -57,7 +62,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
           active,
           channel,
           client,
-          displayTitle,
+          displayTitle: title,
           isMessageAIGenerated,
           latestMessage: previewedMessage,
           messageDeliveryStatus,
@@ -76,7 +81,6 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       active,
       channel,
       client,
-      displayTitle,
       isMessageAIGenerated,
       messageDeliveryStatus,
       muted,
@@ -84,12 +88,15 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       previewedMessage,
       t,
       tDateTimeParser,
+      title,
       unread,
       userLanguage,
     ],
   );
 
-  const avatarName = displayTitle || channel.messagePaginator.latestMessage?.user?.id;
+  // `null` means the channel has no name for the avatar; left out, `displayTitle` is used.
+  const avatarUserName =
+    avatarName === undefined ? displayTitle : (avatarName ?? undefined);
 
   const onSelectChannel = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (customOnSelectChannel) {
@@ -100,8 +107,8 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       openChannel(channel, { event: e });
       // Announced only when switching channels via the default path; a custom `onSelect` owns its
       // own feedback. Debounced so it lands after the composer's focus announcement.
-      if (!active && displayTitle) {
-        announceInteraction('channel.opened', { name: displayTitle });
+      if (!active) {
+        announceInteraction('channel.opened', { name: title });
       }
     }
     if (channelPreviewButton?.current) {
@@ -134,14 +141,15 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
         <Avatar
           aria-hidden='true'
           displayMembers={groupChannelDisplayInfo?.members}
+          FallbackIcon={isGroupChannel ? IconUsers : undefined}
           imageUrl={displayImage}
           size='xl'
-          userName={avatarName}
+          userName={avatarUserName}
         />
         <div className='str-chat__channel-list-item-data'>
           <div className='str-chat__channel-list-item-data__first-row'>
             <div className='str-chat__channel-list-item-data__title'>
-              <span>{displayTitle || 'N/A'}</span>
+              <span>{title}</span>
               {pinned && <IconPin />}
               {muted && <IconMute />}
             </div>

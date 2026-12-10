@@ -5,6 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { useScrollLocationLogic } from '../MessageList/useScrollLocationLogic';
 import { ChatProvider } from '../../../../context/ChatContext';
 import { getTestClientWithUser, mockChatContext } from '../../../../mock-builders';
+import { ResizeObserverMock } from '../../../../mock-builders/browser';
 
 import type { LocalMessage, StreamChat } from 'stream-chat';
 
@@ -458,6 +459,70 @@ describe('useScrollLocationLogic', () => {
 
         expect(listElement.style.overflowY).toBe('');
       });
+    });
+  });
+
+  describe('the list gets shorter', () => {
+    const COMPOSER_GROWTH = 72;
+
+    beforeAll(() => {
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    });
+
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    beforeEach(() => {
+      ResizeObserverMock.observers = [];
+    });
+
+    const shrinkList = (listElement: HTMLElement) => {
+      (listElement as { clientHeight: number }).clientHeight -= COMPOSER_GROWTH;
+      ResizeObserverMock.observers.forEach((observer) =>
+        observer.cb([], observer as unknown as ResizeObserver),
+      );
+    };
+
+    const getDistanceFromBottom = (listElement: HTMLElement) =>
+      listElement.scrollHeight - listElement.scrollTop - listElement.clientHeight;
+
+    it('keeps a list at the bottom in view of its last message', () => {
+      const listElement = createListElement();
+      renderScrollLogic({
+        hasMoreNewer: false,
+        listElement,
+        messages: generateMessages(25),
+      });
+
+      shrinkList(listElement);
+
+      expect(getDistanceFromBottom(listElement)).toBe(0);
+    });
+
+    it('leaves the list to the jump focusing a message', () => {
+      const listElement = createListElement();
+      const { scrollTop } = listElement;
+      renderHook(
+        () =>
+          useScrollLocationLogic({
+            focusedMessageId: '20',
+            hasMoreNewer: false,
+            listElement,
+            loadMoreScrollThreshold: 100,
+            messages: generateMessages(25),
+            scrolledUpThreshold: 200,
+          }),
+        {
+          wrapper: ({ children }: React.PropsWithChildren) => (
+            <ChatProvider value={mockChatContext({ client })}>{children}</ChatProvider>
+          ),
+        },
+      );
+
+      shrinkList(listElement);
+
+      expect(listElement.scrollTop).toBe(scrollTop);
     });
   });
 });
