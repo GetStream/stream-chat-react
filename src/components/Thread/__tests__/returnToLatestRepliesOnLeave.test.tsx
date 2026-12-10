@@ -278,6 +278,24 @@ describe('leaving a thread', () => {
     expect(focusedReplyId(thread)).toBe(JUMP_TARGET_ID);
   });
 
+  it('sends no query for a thread torn down when the chat unmounts', async () => {
+    const { channel, client, thread } = await setUpThreads();
+    const { unmount } = render(renderThread({ channel, client, thread }));
+    await jumpToOlderReply(thread);
+    const getReplies = vi.spyOn(client, 'getReplies');
+    const jumpToTheLatestMessage = vi.spyOn(
+      thread.messagePaginator,
+      'jumpToTheLatestMessage',
+    );
+
+    unmount();
+    await flushMicrotasks();
+
+    expect(thread.hasSubscriptions).toBe(false);
+    expect(jumpToTheLatestMessage).not.toHaveBeenCalled();
+    expect(getReplies).not.toHaveBeenCalled();
+  });
+
   it('leaves the channel list alone when only the thread is left', async () => {
     const { channel, client, otherThread, thread } = await setUpThreads();
     const jumpToTheLatestChannelMessage = vi.spyOn(

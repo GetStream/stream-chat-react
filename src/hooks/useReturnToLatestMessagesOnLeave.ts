@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import type { Channel, MessagePaginator } from 'stream-chat';
+import type { Channel, MessagePaginator, Thread } from 'stream-chat';
 
 type UseReturnToLatestMessagesOnLeaveParams = {
   channel: Channel;
-  messagePaginator: MessagePaginator;
+  thread?: Thread;
 };
 
 const displayCounts = new WeakMap<MessagePaginator, number>();
@@ -13,20 +13,19 @@ const changeDisplayCount = (messagePaginator: MessagePaginator, change: number) 
   displayCounts.set(messagePaginator, displayCount);
 };
 
-const isLeftEverywhere = ({
-  channel,
-  messagePaginator,
-}: UseReturnToLatestMessagesOnLeaveParams) =>
-  !displayCounts.get(messagePaginator) && !channel.pendingDisposal;
+const isTornDown = ({ channel, thread }: UseReturnToLatestMessagesOnLeaveParams) =>
+  channel.pendingDisposal || (!!thread && !thread.hasSubscriptions);
 
 const needsLatestMessagesShown = (messagePaginator: MessagePaginator) =>
   !!messagePaginator.items?.length &&
   (messagePaginator.isLoading || !messagePaginator.isActiveIntervalAtHead);
 
 const returnToLatestMessages = (params: UseReturnToLatestMessagesOnLeaveParams) => {
-  if (!isLeftEverywhere(params)) return;
+  const { channel, thread } = params;
+  const { messagePaginator } = thread ?? channel;
+  const isStillShown = !!displayCounts.get(messagePaginator);
+  if (isStillShown || isTornDown(params)) return;
 
-  const { messagePaginator } = params;
   messagePaginator.clearMessageFocusSignal();
 
   if (!needsLatestMessagesShown(messagePaginator)) return;
@@ -38,14 +37,15 @@ const returnToLatestMessages = (params: UseReturnToLatestMessagesOnLeaveParams) 
 
 export const useReturnToLatestMessagesOnLeave = ({
   channel,
-  messagePaginator,
+  thread,
 }: UseReturnToLatestMessagesOnLeaveParams) => {
   useEffect(() => {
+    const { messagePaginator } = thread ?? channel;
     changeDisplayCount(messagePaginator, 1);
 
     return () => {
       changeDisplayCount(messagePaginator, -1);
-      queueMicrotask(() => returnToLatestMessages({ channel, messagePaginator }));
+      queueMicrotask(() => returnToLatestMessages({ channel, thread }));
     };
-  }, [channel, messagePaginator]);
+  }, [channel, thread]);
 };

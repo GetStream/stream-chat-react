@@ -46,7 +46,11 @@ export const ChannelPlaceholder = ({
   );
 };
 
-/** Binds `channel` to its subtree and keeps it active while mounted, without querying it. */
+/**
+ * Binds `channel` to its subtree and keeps it active while mounted, without querying it. When the
+ * last `Channel` of a channel unmounts, its message list returns to the newest messages and drops
+ * the highlight of a jumped-to message, so the channel reopens on its newest messages.
+ */
 export const Channel = (props: PropsWithChildren<ChannelProps>) => {
   const { channel, children } = props;
 
@@ -58,10 +62,7 @@ export const Channel = (props: PropsWithChildren<ChannelProps>) => {
   // returned function ends only this mount's claim.
   useEffect(() => channel.activate(), [channel]);
 
-  useReturnToLatestMessagesOnLeave({
-    channel,
-    messagePaginator: channel.messagePaginator,
-  });
+  useReturnToLatestMessagesOnLeave({ channel });
 
   // Depends on the instance, not the `cid`: children subscribe to this channel's stores.
   const channelInstanceContextValue = useMemo(() => ({ channel }), [channel]);
