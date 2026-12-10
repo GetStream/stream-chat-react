@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type MouseEvent, useEffect } from 'react';
 import type { ChannelFilters, ClientUser, SortParamRequest } from 'stream-chat';
 import { ChannelPaginator } from 'stream-chat';
 import {
@@ -14,6 +14,7 @@ import {
   Thread,
   ThreadHeader,
   useCreateChatClient,
+  useInteractionAnnouncements,
   useMessageContext,
   useTranslationContext,
   useWorkspaceNavigation,
@@ -57,15 +58,25 @@ const CustomChannelListItem = ({
   previewedMessage,
 }: ChannelListItemUIProps) => {
   const { openChannel } = useWorkspaceNavigation();
+  const { announceInteraction } = useInteractionAnnouncements();
   const { t } = useTranslationContext();
+
+  // Undefined for a channel without a name: show the SDK's own "Unnamed channel" copy.
+  const title = displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel');
+
+  // A search result passes `onSelect`, which also loads the channel. Otherwise, passing the click
+  // event lets `deriveWorkspaceNavigation` below open the channel beside the current one on
+  // ⌘/ctrl-click, and screen readers hear which channel opened, as with the default row.
+  const handleClick = (event: MouseEvent) => {
+    if (onSelect) return onSelect(event);
+    openChannel(channel, { event });
+    if (!active) announceInteraction('channel.opened', { name: title });
+  };
 
   return (
     <button
       aria-pressed={active}
-      // A search result passes `onSelect`, which also loads the channel. Otherwise, passing the
-      // click event lets `deriveWorkspaceNavigation` below open the channel beside the current one
-      // on ⌘/ctrl-click.
-      onClick={(event) => (onSelect ? onSelect(event) : openChannel(channel, { event }))}
+      onClick={handleClick}
       style={{
         width: '100%',
         padding: '12px',
@@ -88,10 +99,7 @@ const CustomChannelListItem = ({
       {/* `minWidth: 0` lets the text column shrink below its content, so a long title or preview
           is cut off with an ellipsis instead of squeezing the avatar out of the row. */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        {/* Undefined for a channel without a name: show the SDK's own "Unnamed channel" copy. */}
-        <div style={ellipsis}>
-          {displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel')}
-        </div>
+        <div style={ellipsis}>{title}</div>
         {previewedMessage ? (
           <div style={{ ...ellipsis, fontSize: '14px', opacity: 0.75 }}>
             <SummarizedMessagePreview latestMessage={previewedMessage} />

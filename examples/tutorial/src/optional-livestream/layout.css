@@ -11,7 +11,7 @@
    steps that actually pass `theme="custom-theme"`.
    In your own app, follow the tutorial and keep these in the layer. */
 .str-chat.custom-theme {
-  /* Accent color  -  used by mentions, read receipts, attachment actions, focus states, etc. */
+  /* Accent color - used by mentions, read receipts, attachment actions, focus states, etc. */
   --str-chat__accent-primary: #0d47a1;
 
   /* Message bubble colors */
@@ -32,7 +32,7 @@
   /* Focus ring */
   --str-chat__border-utility-focused: #1e40af;
 
-  /* Radii  -  the SDK uses --radius-max / --button-radius-full for pill shapes */
+  /* Radii - the SDK uses --radius-max / --button-radius-full for pill shapes */
   --str-chat__radius-max: 8px;
   --str-chat__button-radius-full: 6px;
 }
