@@ -78,6 +78,23 @@ describe('VoiceRecordingTranscript', () => {
     expect(screen.queryByText('No speech detected')).not.toBeInTheDocument();
   });
 
+  describe('with a null transcript text', () => {
+    const withNullText = (status: string) =>
+      ({ status, text: null }) as unknown as AttachmentTranscriptResponse;
+
+    it('renders nothing while the transcript is pending', () => {
+      renderTranscript(withNullText(VOICE_TRANSCRIPT_SERVER_STATUS.Pending));
+
+      expect(screen.queryByTestId(TRANSCRIPT_TEST_ID)).not.toBeInTheDocument();
+    });
+
+    it('reports no speech for a completed transcript', () => {
+      renderTranscript(withNullText(VOICE_TRANSCRIPT_SERVER_STATUS.Completed));
+
+      expect(screen.getByText('No speech detected')).toBeInTheDocument();
+    });
+  });
+
   describe('without a transcript text', () => {
     it('reports a failed transcription', () => {
       renderTranscript({ error: 'unsupported_format' });

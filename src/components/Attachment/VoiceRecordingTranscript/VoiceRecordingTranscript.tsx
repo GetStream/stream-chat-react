@@ -30,11 +30,12 @@ export const VoiceRecordingTranscript = ({
 
   const [isFullTranscriptOpen, setIsFullTranscriptOpen] = useState(false);
 
-  const { languages, text = '' } = attachment.voice_transcript ?? {};
+  const { languages, text } = attachment.voice_transcript ?? {};
+  const transcriptText = text ?? '';
   const transcriptStatus = getVoiceTranscriptStatus({ attachment });
   const transcript = useMemo(
-    () => truncateTranscript(text, characterLimit),
-    [characterLimit, text],
+    () => truncateTranscript(transcriptText, characterLimit),
+    [characterLimit, transcriptText],
   );
   const languageCodes = useMemo(
     () => (showLanguage && languages ? languages.map(({ code }) => code) : []),
@@ -80,7 +81,7 @@ export const VoiceRecordingTranscript = ({
           <FullTranscript
             Language={Language}
             languageCodes={languageCodes}
-            text={text.trim()}
+            text={transcriptText.trim()}
           />
         </Modal>
       )}
