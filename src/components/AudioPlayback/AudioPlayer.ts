@@ -629,7 +629,9 @@ export class AudioPlayer {
     try {
       return onPlaybackStarted({ player: this });
     } catch (error) {
-      defaultRegisterAudioPlayerError({ error: error as Error });
+      defaultRegisterAudioPlayerError({
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
       return true;
     }
   }

@@ -741,5 +741,18 @@ describe('AudioPlayer', () => {
       expect(handling.onPlaybackStarted).toHaveBeenCalledTimes(1);
       expect(consoleError).toHaveBeenCalledWith('[AUDIO PLAYER]', playbackStartError);
     });
+
+    it('logs a plugin that throws a value that is not an Error', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const throwing = makePlaybackStartPlugin('ThrowingPlugin', () => {
+        throw undefined;
+      });
+      const player = makePlayer({ plugins: [throwing.plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+
+      expect(consoleError).toHaveBeenCalledWith('[AUDIO PLAYER]', new Error('undefined'));
+    });
   });
 });
