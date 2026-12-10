@@ -61,7 +61,8 @@ const CustomChannelListItem = ({
   const { announceInteraction } = useInteractionAnnouncements();
   const { t } = useTranslationContext();
 
-  // Undefined for a channel without a name: show the SDK's own "Unnamed channel" copy.
+  // Undefined when the SDK can't name the channel from its `name` or its members: show the
+  // SDK's own "Unnamed channel" copy.
   const title = displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel');
 
   // A search result passes `onSelect`, which also loads the channel. Otherwise, passing the click
@@ -93,7 +94,8 @@ const CustomChannelListItem = ({
       <ChannelAvatar
         imageUrl={displayImage ?? channel.data?.custom?.image}
         size='xl'
-        // Undefined for a channel without a name, so the avatar shows its person icon.
+        // Null without a channel `name` or, in a DM, the other member's name: the avatar then
+        // shows its person icon.
         userName={avatarName ?? undefined}
       />
       {/* `minWidth: 0` lets the text column shrink below its content, so a long title or preview
