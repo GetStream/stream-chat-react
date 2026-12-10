@@ -348,6 +348,150 @@ describe('MessageList', () => {
     });
   });
 
+  describe('the scroll container as a tab stop', () => {
+    const listHeights = { client: 300, scroll: 300 };
+
+    beforeEach(() => {
+      listHeights.client = 300;
+      listHeights.scroll = 300;
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+        () => listHeights.client,
+      );
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+        () => listHeights.scroll,
+      );
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+      // jsdom does not scroll; the list scrolls itself as messages arrive.
+      Object.defineProperty(HTMLElement.prototype, 'scrollBy', {
+        configurable: true,
+        value: vi.fn(),
+      });
+      Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+        configurable: true,
+        value: vi.fn(),
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      // @ts-expect-error jsdom has no scrollBy on elements; the mock above added it.
+      delete HTMLElement.prototype.scrollBy;
+      // @ts-expect-error jsdom has no scrollTo on elements; the mock above added it.
+      delete HTMLElement.prototype.scrollTo;
+    });
+
+    it('is the paginator, a region named after the channel messages', async () => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [message1] },
+      });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveClass(
+        'str-chat__message-list-scroll',
+      );
+    });
+
+    it('is a region named after the thread replies in a thread', async () => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [reply1, reply2] },
+        thread: makeThreadStub(channel, message1),
+      });
+
+      expect(
+        await screen.findByRole('region', { name: 'Thread replies' }),
+      ).toBeInTheDocument();
+    });
+
+    it('is the wrapper while it holds the empty state, and no tab stop while that fits', async () => {
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [] },
+      });
+
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveClass('str-chat__message-list');
+      expect(list).toHaveAttribute('tabindex', '-1');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('is no tab stop while its messages fit it', async () => {
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [message1] },
+      });
+
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveAttribute('tabindex', '-1');
+      // The wrapper around the paginator never scrolls, so it is never a tab stop.
+      expect(container.querySelector('.str-chat__message-list')).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+    });
+
+    it('is a tab stop while its messages overflow it, to scroll with the keyboard', async () => {
+      listHeights.scroll = 900;
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [message1] },
+      });
+
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveAttribute('tabindex', '0');
+      expect(container.querySelector('.str-chat__message-list')).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+    });
+
+    it('keeps focus on the wrapper when the first message replaces the empty state', async () => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [] },
+      });
+      const wrapper = await screen.findByRole('region', { name: 'Messages' });
+      act(() => wrapper.focus());
+      expect(wrapper).toHaveFocus();
+
+      const firstMessage = generateMessage({ cid: channel.cid, user: user2 });
+      act(() =>
+        dispatchMessageNewEvent(chatClient, firstMessage, mockedChannelData.channel),
+      );
+
+      await screen.findByText(firstMessage.text);
+      expect(wrapper).toHaveAttribute('tabindex', '-1');
+      expect(wrapper).toHaveFocus();
+    });
+
+    it('becomes a tab stop once arriving messages overflow it', async () => {
+      renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [message1] },
+      });
+      const list = await screen.findByRole('region', { name: 'Messages' });
+      expect(list).toHaveAttribute('tabindex', '-1');
+
+      listHeights.scroll = 900;
+      // The paginator keeps messages of the channel's cid, as real WebSocket messages carry it.
+      const newMessage = generateMessage({ cid: channel.cid, user: user2 });
+      act(() =>
+        dispatchMessageNewEvent(chatClient, newMessage, mockedChannelData.channel),
+      );
+
+      await waitFor(() => {
+        expect(list).toHaveAttribute('tabindex', '0');
+      });
+    });
+  });
+
   describe('older-page loading indicator', () => {
     // Scrolls the list to its top (jsdom has no layout, so `offsetParent` is stubbed) and holds
     // `toTail` open, so the list stays in the "loading an older page" state.

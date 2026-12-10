@@ -13,6 +13,7 @@ import {
   MESSAGE_VIEWED_THRESHOLDS,
 } from './messageFocus';
 import { getMessageSourceKey } from './messageSourceKey';
+import { useHasVerticalOverflow } from './hooks/useHasVerticalOverflow';
 import { useMarkRead } from './hooks/useMarkRead';
 import { usePruningSuspension } from './hooks/usePruningSuspension';
 
@@ -29,6 +30,7 @@ import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
 import { MessageListContextProvider } from '../../context/MessageListContext';
 import { MessageTranslationViewProvider } from '../../context/MessageTranslationViewContext';
+import { useTranslationContext } from '../../context/TranslationContext';
 import { MessageListEmptyUI, MessageListLoadingNextPageUI } from './ListStates';
 import { TypingIndicator as DefaultTypingIndicator } from '../TypingIndicator';
 import { MessageListMainPanel as DefaultMessageListMainPanel } from './MessageListMainPanel';
@@ -323,11 +325,24 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   }, [messageFocusSignal, listElement, messagePaginator]);
 
   const id = useStableId();
+  const { t } = useTranslationContext();
 
   // A channel's list shows its empty state while it renders no messages; hidden ones
   // (`hideDeletedMessages`) count as none. A thread's list always shows its parent message, so it is
   // never an empty view.
   const showEmptyListIndicator = !isThreadList && elements.length === 0;
+
+  // The scroll container is a named region, and a tab stop only while there is something to scroll
+  // with the keyboard. Otherwise it is still focusable by click or script, so focus stays on it when
+  // its content shrinks to fit it.
+  const listIsScrollable = useHasVerticalOverflow(listElement);
+  const scrollContainerProps = {
+    'aria-label': isThreadList
+      ? t('messageList.threadReplies.ariaLabel', 'Thread replies')
+      : t('messageList.messages.ariaLabel', 'Messages'),
+    role: 'region',
+    tabIndex: listIsScrollable ? 0 : -1,
+  };
 
   const dialogManagerId = isThreadList
     ? `message-list-dialog-manager-thread-${id}`
@@ -370,7 +385,9 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
             // empty state, otherwise the paginator below. Scrolling the wrapper to the bottom
             // would move the paginator out of view.
             ref={showEmptyListIndicator ? setListElement : undefined}
-            tabIndex={0}
+            // Around the paginator the wrapper does not scroll, but stays focusable so that focus
+            // given to it while it held the empty state survives the first message.
+            {...(showEmptyListIndicator ? scrollContainerProps : { tabIndex: -1 })}
           >
             {showEmptyListIndicator ? (
               <MessageListEmptyUI />
@@ -384,6 +401,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
                 }
                 loadNextOnScrollToTop={canPaginateReplies ? loadOlderMessages : undefined}
                 onScroll={onScroll}
+                {...scrollContainerProps}
                 {...restInternalInfiniteScrollProps}
                 ref={setPaginatorElement}
                 threshold={loadMoreScrollThreshold}
