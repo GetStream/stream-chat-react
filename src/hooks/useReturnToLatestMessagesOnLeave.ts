@@ -19,11 +19,9 @@ const isLeftEverywhere = ({
 }: UseReturnToLatestMessagesOnLeaveParams) =>
   !displayCounts.get(messagePaginator) && !channel.pendingDisposal;
 
-const needsLatestMessagesShown = (messagePaginator: MessagePaginator) => {
-  if (!messagePaginator.items?.length) return false;
-  if (messagePaginator.isLoading) return messagePaginator.isActiveIntervalAtHead;
-  return !messagePaginator.isActiveIntervalAtHead;
-};
+const needsLatestMessagesShown = (messagePaginator: MessagePaginator) =>
+  !!messagePaginator.items?.length &&
+  (messagePaginator.isLoading || !messagePaginator.isActiveIntervalAtHead);
 
 const returnToLatestMessages = (params: UseReturnToLatestMessagesOnLeaveParams) => {
   if (!isLeftEverywhere(params)) return;

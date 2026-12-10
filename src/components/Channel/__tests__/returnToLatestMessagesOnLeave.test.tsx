@@ -10,6 +10,8 @@ import { generateMessage, initClientWithChannels } from '../../../mock-builders'
 const OLDER_PAGE_START = new Date('2020-01-01T00:00:00.000Z').getTime();
 const NEWEST_MESSAGE_ID = 'newest-9';
 const JUMP_TARGET_ID = 'older-2';
+const OLDEST_PAGE_START = new Date('2019-01-01T00:00:00.000Z').getTime();
+const LATE_JUMP_TARGET_ID = 'oldest-2';
 
 const newestMessages = Array.from({ length: 10 }, (_, index) =>
   generateMessage({ id: `newest-${index}` }),
@@ -19,6 +21,13 @@ const olderMessages = Array.from({ length: 5 }, (_, index) =>
   generateMessage({
     created_at: new Date(OLDER_PAGE_START + index * 1000).toISOString(),
     id: `older-${index}`,
+  }),
+);
+
+const oldestMessages = Array.from({ length: 5 }, (_, index) =>
+  generateMessage({
+    created_at: new Date(OLDEST_PAGE_START + index * 1000).toISOString(),
+    id: `oldest-${index}`,
   }),
 );
 
@@ -41,6 +50,28 @@ const showOlderPage = (channel: ChannelType) => {
 const jumpToOlderMessage = async (channel: ChannelType) => {
   showOlderPage(channel);
   await channel.messagePaginator.jumpToMessage(JUMP_TARGET_ID);
+};
+
+const holdJumpResponse = (
+  channel: ChannelType,
+  messages: ReturnType<typeof generateMessage>[],
+) => {
+  let respondToJump: () => void = () => undefined;
+  vi.spyOn(channel, 'requestChannelState').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        respondToJump = () =>
+          resolve({
+            channel: channel.data,
+            duration: '0',
+            members: [],
+            messages: messages.map((message) => ({ ...message, cid: channel.cid })),
+            pinned_messages: [],
+          } as unknown as Awaited<ReturnType<ChannelType['requestChannelState']>>);
+      }),
+  );
+
+  return () => respondToJump();
 };
 
 const shownMessageIds = (channel: ChannelType) =>
@@ -157,23 +188,7 @@ describe('leaving a channel', () => {
       channels: [channelA, channelB],
       client,
     } = await setUpChannels();
-    let respondToJump: () => void = () => undefined;
-    vi.spyOn(channelA, 'requestChannelState').mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          respondToJump = () =>
-            resolve({
-              channel: channelA.data,
-              duration: '0',
-              members: [],
-              messages: olderMessages.map((message) => ({
-                ...message,
-                cid: channelA.cid,
-              })),
-              pinned_messages: [],
-            } as unknown as Awaited<ReturnType<ChannelType['requestChannelState']>>);
-        }),
-    );
+    const respondToJump = holdJumpResponse(channelA, olderMessages);
     const { rerender } = render(renderChannel(client, channelA));
     const jump = channelA.messagePaginator.jumpToMessage(JUMP_TARGET_ID);
     expect(channelA.messagePaginator.isLoading).toBe(true);
@@ -185,6 +200,60 @@ describe('leaving a channel', () => {
     await expect(jump).resolves.toBe(false);
     expect(channelA.messagePaginator.isActiveIntervalAtHead).toBe(true);
     expect(focusedMessageId(channelA)).toBeUndefined();
+  });
+
+  it('drops a jump from an older page still in flight when the channel is left', async () => {
+    const {
+      channels: [channelA, channelB],
+      client,
+    } = await setUpChannels();
+    const { container, rerender } = render(renderChannel(client, channelA));
+    await jumpToOlderMessage(channelA);
+    const respondToJump = holdJumpResponse(channelA, oldestMessages);
+    const jumpToTheLatestMessage = vi.spyOn(
+      channelA.messagePaginator,
+      'jumpToTheLatestMessage',
+    );
+    const lateJump = channelA.messagePaginator.jumpToMessage(LATE_JUMP_TARGET_ID);
+    expect(channelA.messagePaginator.isLoading).toBe(true);
+
+    rerender(renderChannel(client, channelB));
+    await flushMicrotasks();
+    respondToJump();
+    await expect(lateJump).resolves.toBe(false);
+    rerender(renderChannel(client, channelA));
+
+    expect(jumpToTheLatestMessage).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(
+        container.querySelector(`[data-message-id="${NEWEST_MESSAGE_ID}"]`),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      container.querySelector(`[data-message-id="${LATE_JUMP_TARGET_ID}"]`),
+    ).not.toBeInTheDocument();
+    expect(focusedMessageId(channelA)).toBeUndefined();
+  });
+
+  it('leaves a channel pending disposal on the jumped-to page', async () => {
+    const {
+      channels: [channelA, channelB],
+      client,
+    } = await setUpChannels();
+    const { rerender } = render(renderChannel(client, channelA));
+    await jumpToOlderMessage(channelA);
+    vi.spyOn(channelA, 'pendingDisposal', 'get').mockReturnValue(true);
+    const jumpToTheLatestMessage = vi.spyOn(
+      channelA.messagePaginator,
+      'jumpToTheLatestMessage',
+    );
+
+    rerender(renderChannel(client, channelB));
+    await flushMicrotasks();
+
+    expect(jumpToTheLatestMessage).not.toHaveBeenCalled();
+    expect(channelA.messagePaginator.isActiveIntervalAtHead).toBe(false);
+    expect(focusedMessageId(channelA)).toBe(JUMP_TARGET_ID);
   });
 
   it('keeps the jumped-to page while another Channel still shows the channel', async () => {

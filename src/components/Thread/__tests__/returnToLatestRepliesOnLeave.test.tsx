@@ -16,6 +16,8 @@ import { generateMessage, initClientWithChannels } from '../../../mock-builders'
 const OLDER_PAGE_START = new Date('2020-01-01T00:00:00.000Z').getTime();
 const NEWEST_REPLY_ID = 'newest-reply-9';
 const JUMP_TARGET_ID = 'older-reply-2';
+const OLDEST_PAGE_START = new Date('2019-01-01T00:00:00.000Z').getTime();
+const LATE_JUMP_TARGET_ID = 'oldest-reply-2';
 
 const parentMessage = generateMessage({ id: 'parent', reply_count: 15 });
 
@@ -30,6 +32,13 @@ const olderReplies = Array.from({ length: 5 }, (_, index) =>
   generateMessage({
     created_at: new Date(OLDER_PAGE_START + index * 1000).toISOString(),
     id: `older-reply-${index}`,
+  }),
+);
+
+const oldestReplies = Array.from({ length: 5 }, (_, index) =>
+  generateMessage({
+    created_at: new Date(OLDEST_PAGE_START + index * 1000).toISOString(),
+    id: `oldest-reply-${index}`,
   }),
 );
 
@@ -75,6 +84,26 @@ const showOlderPage = (thread: StreamThread) => {
 const jumpToOlderReply = async (thread: StreamThread) => {
   showOlderPage(thread);
   await thread.messagePaginator.jumpToMessage(JUMP_TARGET_ID);
+};
+
+const holdJumpResponse = (
+  client: StreamChat,
+  channel: StreamChannel,
+  replies: ReturnType<typeof generateMessage>[],
+) => {
+  let respondToJump: () => void = () => undefined;
+  vi.spyOn(client, 'getReplies').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        respondToJump = () =>
+          resolve({
+            duration: '0',
+            messages: replies.map((reply) => toReply(reply, channel.cid)),
+          } as unknown as Awaited<ReturnType<StreamChat['getReplies']>>);
+      }),
+  );
+
+  return () => respondToJump();
 };
 
 const shownReplyIds = (thread: StreamThread) =>
@@ -171,17 +200,7 @@ describe('leaving a thread', () => {
 
   it('drops a jump still in flight when the thread is left', async () => {
     const { channel, client, otherThread, thread } = await setUpThreads();
-    let respondToJump: () => void = () => undefined;
-    vi.spyOn(client, 'getReplies').mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          respondToJump = () =>
-            resolve({
-              duration: '0',
-              messages: olderReplies.map((reply) => toReply(reply, channel.cid)),
-            } as unknown as Awaited<ReturnType<StreamChat['getReplies']>>);
-        }),
-    );
+    const respondToJump = holdJumpResponse(client, channel, olderReplies);
     const { rerender } = render(renderThread({ channel, client, thread }));
     const jump = thread.messagePaginator.jumpToMessage(JUMP_TARGET_ID);
     expect(thread.messagePaginator.isLoading).toBe(true);
@@ -192,6 +211,36 @@ describe('leaving a thread', () => {
 
     await expect(jump).resolves.toBe(false);
     expect(thread.messagePaginator.isActiveIntervalAtHead).toBe(true);
+    expect(focusedReplyId(thread)).toBeUndefined();
+  });
+
+  it('drops a jump from older replies still in flight when the thread is left', async () => {
+    const { channel, client, otherThread, thread } = await setUpThreads();
+    const { container, rerender } = render(renderThread({ channel, client, thread }));
+    await jumpToOlderReply(thread);
+    const respondToJump = holdJumpResponse(client, channel, oldestReplies);
+    const jumpToTheLatestMessage = vi.spyOn(
+      thread.messagePaginator,
+      'jumpToTheLatestMessage',
+    );
+    const lateJump = thread.messagePaginator.jumpToMessage(LATE_JUMP_TARGET_ID);
+    expect(thread.messagePaginator.isLoading).toBe(true);
+
+    rerender(renderThread({ channel, client, thread: otherThread }));
+    await flushMicrotasks();
+    respondToJump();
+    await expect(lateJump).resolves.toBe(false);
+    rerender(renderThread({ channel, client, thread }));
+
+    expect(jumpToTheLatestMessage).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(
+        container.querySelector(`[data-message-id="${NEWEST_REPLY_ID}"]`),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      container.querySelector(`[data-message-id="${LATE_JUMP_TARGET_ID}"]`),
+    ).not.toBeInTheDocument();
     expect(focusedReplyId(thread)).toBeUndefined();
   });
 
