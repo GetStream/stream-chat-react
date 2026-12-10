@@ -105,6 +105,8 @@ const App = () => {
     client.config.setSetupFunction('messageComposer', ({ composer }) => {
       composer.textComposer.middlewareExecutor.insert({
         middleware: [
+          // The cast is needed because the SDK types this middleware for emoji suggestions only,
+          // while the composer takes middleware for any suggestion.
           createTextComposerEmojiMiddleware(SearchIndex) as TextComposerMiddleware,
         ],
         position: { before: 'stream-io/text-composer/mentions-middleware' },
