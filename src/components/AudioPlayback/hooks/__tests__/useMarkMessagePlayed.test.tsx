@@ -55,6 +55,18 @@ describe('useMarkMessagePlayed', () => {
     expect(markMessagePlayed).toHaveBeenCalledTimes(1);
   });
 
+  it('marks a new message once its ID arrives while playback has started', () => {
+    const { channel, markMessagePlayed } = makeChannel();
+    const { rerender } = renderWithChannel(
+      { hasStartedPlayback: true, messageId: 'message-1' },
+      channel,
+    );
+
+    rerender({ hasStartedPlayback: true, messageId: 'message-2' });
+
+    expect(markMessagePlayed.mock.calls).toEqual([['message-1'], ['message-2']]);
+  });
+
   it('sends nothing without a message ID', () => {
     const { channel, markMessagePlayed } = makeChannel();
 
@@ -63,7 +75,7 @@ describe('useMarkMessagePlayed', () => {
     expect(markMessagePlayed).not.toHaveBeenCalled();
   });
 
-  it('sends nothing outside a channel', () => {
+  it('does not throw outside a channel', () => {
     expect(() =>
       renderWithChannel({ hasStartedPlayback: true, messageId: 'message-1' }),
     ).not.toThrow();

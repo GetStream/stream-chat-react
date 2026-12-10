@@ -29,5 +29,5 @@ export const useMarkMessagePlayed = ({
 
   useEffect(() => {
     if (hasStartedPlayback) markPlayed();
-  }, [hasStartedPlayback, markPlayed]);
+  }, [hasStartedPlayback, markPlayed, messageId]);
 };

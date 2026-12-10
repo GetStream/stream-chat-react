@@ -17,27 +17,17 @@ export type MessageMarkProps = {
 
 const markTypesSelector = ({ markTypes }: ChannelConfig) => ({ markTypes });
 
-/**
- * The played state of the current user's message, once another user played its audio: "Played" in
- * a direct message, "Played by" and the count (capped at 99+) in any other channel. Renders nothing
- * until someone played it, or when the channel type has no `played` mark.
- */
-export const MessageMark = ({ onClick }: MessageMarkProps) => {
+const PlayedMark = ({
+  onClick,
+  playedCount,
+}: MessageMarkProps & { playedCount: number }) => {
   const { t } = useTranslationContext();
-  const { isMyMessage, message } = useMessageContext();
   const channel = useChannel();
 
   const { markTypes } = useStateStore(channel.configState, markTypesSelector);
   const isDmChannel = useIsDmChannel({ channel });
 
-  const playedCount = getPlayedCount(message);
-  const showsMark =
-    isMyMessage() &&
-    !isMessageDeleted(message) &&
-    markTypes.includes(PLAYED_MARK_TYPE) &&
-    playedCount > 0;
-
-  if (!showsMark) return null;
+  if (!markTypes.includes(PLAYED_MARK_TYPE)) return null;
 
   const label = isDmChannel
     ? t('message.mark.played.text', 'Played')
@@ -63,4 +53,21 @@ export const MessageMark = ({ onClick }: MessageMarkProps) => {
       </span>
     </span>
   );
+};
+
+/**
+ * The played state of the current user's message, once another user played its audio: "Played" in
+ * a direct message, "Played by" and the count (capped at 99+) in any other channel. Renders nothing
+ * until someone played it, or when the channel type has no `played` mark.
+ */
+export const MessageMark = ({ onClick }: MessageMarkProps) => {
+  const { isMyMessage, message } = useMessageContext();
+
+  const playedCount = getPlayedCount(message);
+  const isOwnPlayedMessage =
+    isMyMessage() && !isMessageDeleted(message) && playedCount > 0;
+
+  if (!isOwnPlayedMessage) return null;
+
+  return <PlayedMark onClick={onClick} playedCount={playedCount} />;
 };

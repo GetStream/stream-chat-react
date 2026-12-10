@@ -50,7 +50,6 @@ import { extractDisplayInfo as defaultExtractDisplayInfo } from '../Avatar/utils
 type MessageUIWithContextProps = MessageContextValue;
 
 const MessageUIWithContext = ({
-  groupStyles,
   highlighted,
   isMessageAIGenerated,
   isMyMessage,
@@ -117,7 +116,6 @@ const MessageUIWithContext = ({
   const isEdited = isMessageEdited(message) && !isAIGenerated;
 
   const showReplyCountButton = !threadInstance && !!message.reply_count;
-  const isEarlierInGroup = groupStyles?.[0] === 'top' || groupStyles?.[0] === 'middle';
 
   const rootClassName = clsx(
     'str-chat__message',
@@ -227,7 +225,7 @@ const MessageUIWithContext = ({
           )}
         </div>
         <div className='str-chat__message-metadata'>
-          {!isEarlierInGroup && <MessageMark />}
+          <MessageMark />
           <MessageStatus />
           {!isMyMessage() && !!message.user && memberCount > 2 && (
             <span className='str-chat__message-metadata__name'>
@@ -237,11 +235,6 @@ const MessageUIWithContext = ({
           <MessageTimestamp customClass='str-chat__message-metadata__timestamp' />
           {!isDeleted && isEdited && <MessageEditedIndicator />}
         </div>
-        {isEarlierInGroup && (
-          <div className='str-chat__message-mark-row'>
-            <MessageMark />
-          </div>
-        )}
       </div>
     </>
   );

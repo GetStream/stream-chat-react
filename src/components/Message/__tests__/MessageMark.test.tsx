@@ -140,6 +140,22 @@ describe('MessageMark', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('does not subscribe to the channel for a message that cannot show a mark', async () => {
+    const { channel, client } = await setupChannel();
+    const configSubscription = vi.spyOn(channel.configState, 'subscribeWithSelector');
+    const stateSubscription = vi.spyOn(channel.state, 'subscribeWithSelector');
+
+    renderMark({
+      channel,
+      client,
+      isMyMessage: false,
+      message: withPlayedCount(generateMessage({ user: otherUsers[0] }), 2),
+    });
+
+    expect(configSubscription).not.toHaveBeenCalled();
+    expect(stateSubscription).not.toHaveBeenCalled();
+  });
+
   it('renders nothing on a deleted message', async () => {
     const { channel, client } = await setupChannel();
 
