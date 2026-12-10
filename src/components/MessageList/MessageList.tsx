@@ -30,7 +30,6 @@ import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
 import { MessageListContextProvider } from '../../context/MessageListContext';
 import { MessageTranslationViewProvider } from '../../context/MessageTranslationViewContext';
-import { useTranslationContext } from '../../context/TranslationContext';
 import { MessageListEmptyUI, MessageListLoadingNextPageUI } from './ListStates';
 import { TypingIndicator as DefaultTypingIndicator } from '../TypingIndicator';
 import { MessageListMainPanel as DefaultMessageListMainPanel } from './MessageListMainPanel';
@@ -41,6 +40,7 @@ import { defaultRenderMessages } from './renderMessages';
 import { useStableId } from '../UtilityComponents/useStableId';
 import { useThreadContext } from '../Threads';
 import { useThreadHead } from './hooks/useThreadHead';
+import { useMessageListAriaLabel } from './hooks/useMessageListAriaLabel';
 
 import type {
   MessageFocusSignalState,
@@ -325,7 +325,6 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   }, [messageFocusSignal, listElement, messagePaginator]);
 
   const id = useStableId();
-  const { t } = useTranslationContext();
 
   // A channel's list shows its empty state while it renders no messages; hidden ones
   // (`hideDeletedMessages`) count as none. A thread's list always shows its parent message, so it is
@@ -336,10 +335,9 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   // with the keyboard. Otherwise it is still focusable by click or script, so focus stays on it when
   // its content shrinks to fit it.
   const listIsScrollable = useHasVerticalOverflow(listElement);
+  const ariaLabel = useMessageListAriaLabel();
   const scrollContainerProps = {
-    'aria-label': isThreadList
-      ? t('messageList.threadReplies.ariaLabel', 'Thread replies')
-      : t('messageList.messages.ariaLabel', 'Messages'),
+    'aria-label': ariaLabel,
     role: 'region',
     tabIndex: listIsScrollable ? 0 : -1,
   };

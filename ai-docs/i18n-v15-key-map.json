@@ -1,6 +1,6 @@
 {
   "$comment": "Migration table: natural-language translation key (v14) -> namespaced key (v15). Hand-reviewed; nothing regenerates it. Integrators who passed translationsForLanguage/registerTranslation dictionaries keyed on the old strings should use this to rename their keys. Where one v14 key became several v15 keys, `key` is the first and `also` lists the rest: copy the translation to each. Where the interpolation values changed, `values` lists the v14 and the v15 names: rewrite the translation around the v15 ones. See ai-docs/i18n-v15-migration.md.",
-  "count": 663,
+  "count": 666,
   "keys": {
     "aria/Active": {
       "key": "a11y.accessibleLabel.active.ariaLabel",
@@ -2100,6 +2100,10 @@
       "key": "messageList.messages.ariaLabel",
       "prose": true
     },
+    "aria/Messages in {{ channelName }}": {
+      "key": "messageList.channelMessages.ariaLabel",
+      "prose": true
+    },
     "New Messages!": {
       "key": "messageList.newMessageNotification.newMessages.label",
       "prose": true
@@ -2110,6 +2114,14 @@
     },
     "aria/Thread replies": {
       "key": "messageList.threadReplies.ariaLabel",
+      "prose": true
+    },
+    "aria/Replies to {{ userName }} in {{ channelName }}": {
+      "key": "messageList.threadRepliesInChannel.ariaLabel",
+      "prose": true
+    },
+    "aria/Replies to {{ userName }}": {
+      "key": "messageList.threadRepliesToUser.ariaLabel",
       "prose": true
     },
     "aria/Mark messages as read": {
