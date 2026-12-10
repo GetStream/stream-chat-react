@@ -14,6 +14,7 @@ import {
 } from './messageFocus';
 import { getMessageSourceKey } from './messageSourceKey';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import {
@@ -44,7 +45,6 @@ import type {
   MessagePaginatorState,
   PaginationDirection,
   TimestampNS,
-  UnreadSnapshotState,
 } from 'stream-chat';
 import type { ListEdge } from '../ListStates';
 import type { GetGroupStyles, ProcessMessagesParams } from './utils';
@@ -75,7 +75,6 @@ const messagePaginatorStateSelector = (state: MessagePaginatorState) => ({
   messages: state.items ?? [],
 });
 
-const unreadStateSnapshotSelector = (state: UnreadSnapshotState) => state;
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   messageFocusSignal: state.signal,
 });
@@ -145,7 +144,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [paginatorRef],
   );
 
-  const { customClasses } = useChatContext();
+  const { client, customClasses } = useChatContext();
 
   const {
     MessageListWrapper = 'ul',
@@ -171,10 +170,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [messagePaginator],
   );
 
-  const channelUnreadUiState = useStateStore(
-    messagePaginator.unreadStateSnapshot,
-    unreadStateSnapshotSelector,
-  );
+  const channelUnreadUiState = useStateStore(messagePaginator.unreadStateSnapshot);
   const { messageFocusSignal } = useStateStore(
     messagePaginator.messageFocusSignal,
     messageFocusSignalSelector,
@@ -211,10 +207,12 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     messageListIsThread: isThreadList,
   });
 
+  usePruningSuspension({ isMessageListScrolledToBottom });
+
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
     threadList: isThreadList,
   });
 
@@ -233,7 +231,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
 
   const lastOwnMessage = useLastOwnMessage({
     messages,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
   });
 
   const elements = useMessageListElements({

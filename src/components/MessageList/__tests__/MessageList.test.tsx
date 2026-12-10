@@ -259,6 +259,28 @@ describe('MessageList', () => {
     // expect(results).toHaveNoViolations();
   });
 
+  it('renders after the current user is removed from its channel', async () => {
+    const list = () => (
+      <Chat client={chatClient}>
+        <Channel channel={channel}>
+          <MessageList />
+        </Channel>
+      </Chat>
+    );
+    const { findByTestId, rerender } = render(list());
+    expect(await findByTestId('reverse-infinite-scroll')).toBeInTheDocument();
+
+    act(() => {
+      chatClient.dispatchEvent({
+        cid: channel.cid,
+        type: 'notification.removed_from_channel',
+      } as never);
+    });
+
+    expect(channel.pendingDisposal).toBe(true);
+    expect(() => rerender(list())).not.toThrow();
+  });
+
   describe('the scroll container', () => {
     let scrolledElements: string[];
     let originalScrollTo: HTMLElement['scrollTo'] | undefined;
@@ -2920,5 +2942,37 @@ describe('MessageList NewMessageNotification', () => {
     expect(
       await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
     ).toBeInTheDocument();
+  });
+
+  describe('pruning', () => {
+    const scrollBackToBottom = () => {
+      const listElement = screen.getByTestId('reverse-infinite-scroll');
+      fireEvent.scroll(listElement, { target: { scrollTop: 750 } });
+    };
+
+    it('suspends pruning while scrolled up', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(true);
+    });
+
+    it('resumes pruning once scrolled back to the bottom', async () => {
+      const setPruningSuspended = vi.spyOn(
+        channel.messagePaginator,
+        'setPruningSuspended',
+      );
+      await renderList({ hasMoreNewer: false });
+
+      act(() => scrollUp());
+      act(() => scrollBackToBottom());
+
+      expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
+    });
   });
 });

@@ -1,10 +1,26 @@
 version: 2
 updates:
-  - package-ecosystem: 'npm'
-    directory: '/'
+  # Version updates are off for npm packages: only security updates are proposed.
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: 'daily'
-    allow:
-      - dependency-name: 'stream-chat'
-    labels:
-      - stream-dependencies
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 4
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+      include: scope
