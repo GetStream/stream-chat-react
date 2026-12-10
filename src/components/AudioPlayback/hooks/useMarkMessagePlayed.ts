@@ -4,7 +4,10 @@ import { useContextChannel } from '../../../context/useContextChannel';
 import { useStableCallback } from '../../../utils/useStableCallback';
 
 export type UseMarkMessagePlayedParams = {
-  /** Whether playback has advanced, past any download and buffering. */
+  /**
+   * Whether playback of `messageId` has advanced, past any download and buffering. A player that
+   * moves to another message resets it until that message's playback advances.
+   */
   hasStartedPlayback: boolean;
   /** The ID of the played message. */
   messageId?: string;
