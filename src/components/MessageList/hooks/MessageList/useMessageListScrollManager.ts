@@ -295,6 +295,7 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
     getLatestAnchor: (() => { id: string; offsetTop: number } | null) | null = null,
   ) => {
     scrollTop.current = scrollTopValue;
+    measures.current = scrollContainerMeasures();
 
     if (
       loadingMore &&

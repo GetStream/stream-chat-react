@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
@@ -127,7 +127,7 @@ describe('useMessageListScrollManager', () => {
         scrollToBottom,
       });
 
-      updateScrollTop(300);
+      useEffect(() => updateScrollTop(300));
 
       return <div />;
     };
@@ -494,7 +494,7 @@ describe('useMessageListScrollManager', () => {
           scrollToBottom,
         });
 
-        updateScrollTop(scrollTop);
+        useEffect(() => updateScrollTop(scrollTop));
 
         return <div />;
       };
@@ -547,6 +547,41 @@ describe('useMessageListScrollManager', () => {
         nextScrollHeight: 400,
         scrollTop: 300,
       });
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves the list alone when content grew after the last render and the user scrolled up', () => {
+      const scrollToBottom = vi.fn();
+      const measures = { offsetHeight: 500, scrollHeight: 1000, scrollTop: 500 };
+      let onScroll: (scrollTop: number) => void = () => {};
+      const Comp = (props: { messages: LocalMessage[] }) => {
+        onScroll = useMessageListScrollManager({
+          ...defaultInputs,
+          messages: props.messages,
+          scrollContainerMeasures: () => ({ ...measures }),
+          scrollToBottom,
+        });
+
+        return <div />;
+      };
+
+      const messages = generateWindow(1, 20);
+      const { rerender } = render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={messages} />
+        </ChatProvider>,
+      );
+
+      measures.scrollHeight = 1400;
+      measures.scrollTop = 750;
+      onScroll(measures.scrollTop);
+
+      rerender(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={transcribedMessageAt(5)(messages)} />
+        </ChatProvider>,
+      );
 
       expect(scrollToBottom).not.toHaveBeenCalled();
     });
