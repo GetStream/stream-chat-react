@@ -45,6 +45,8 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
       t('notification.messageJumpToLatestFailed', 'Failed to jump to the latest message'),
     [CORE_NOTIFICATION_TYPE.messageSendFailed]: ({ t }) =>
       t('notification.messageSendFailed', 'Send message request failed'),
+    [CORE_NOTIFICATION_TYPE.messageTranscribeFailed]: ({ t }) =>
+      t('notification.messageTranscribeFailed', 'Transcription failed'),
     [CORE_NOTIFICATION_TYPE.messageUpdateFailed]: ({ t }) =>
       t('notification.messageUpdateFailed', 'Edit message request failed'),
     [CORE_NOTIFICATION_TYPE.pollCastVoteLimit]: ({ t }) =>

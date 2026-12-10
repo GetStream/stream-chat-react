@@ -3273,7 +3273,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stream-io/state-store@npm:^1.2.0, @stream-io/state-store@npm:^1.3.1, @stream-io/state-store@npm:^1.4.0":
+"@stream-io/state-store@npm:^1.2.0, @stream-io/state-store@npm:^1.4.0":
   version: 1.4.0
   resolution: "@stream-io/state-store@npm:1.4.0"
   peerDependencies:
@@ -3303,7 +3303,7 @@ __metadata:
     react: "npm:^19.2.6"
     react-dom: "npm:^19.2.6"
     sass: "npm:^1.100.0"
-    stream-chat: "npm:^10.5.0"
+    stream-chat: "npm:^10.6.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
   languageName: unknown
@@ -3347,7 +3347,7 @@ __metadata:
     react: "npm:^19.2.6"
     react-dom: "npm:^19.2.6"
     react-leaflet: "npm:^5.0.0"
-    stream-chat: "npm:^10.5.0"
+    stream-chat: "npm:^10.6.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.1.3"
@@ -3365,7 +3365,7 @@ __metadata:
     emoji-mart: "npm:^5.6.0"
     react: "npm:^19.2.6"
     react-dom: "npm:^19.2.6"
-    stream-chat: "npm:^10.5.0"
+    stream-chat: "npm:^10.6.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.1.3"
@@ -3397,7 +3397,7 @@ __metadata:
     react-dom: "npm:^19.2.6"
     react-stately: "npm:3.46.0"
     sass: "npm:^1.100.0"
-    stream-chat: "npm:^10.5.0"
+    stream-chat: "npm:^10.6.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.1.3"
@@ -12193,7 +12193,7 @@ __metadata:
     remark-parse: "npm:^11.0.0"
     sass: "npm:^1.100.0"
     semantic-release: "npm:^25.0.3"
-    stream-chat: "npm:^10.5.0"
+    stream-chat: "npm:^10.6.0"
     typescript: "npm:^6.0.3"
     typescript-eslint: "npm:^8.59.4"
     unified: "npm:^11.0.5"
@@ -12216,7 +12216,7 @@ __metadata:
     modern-normalize: ^3.0.1
     react: ^19.0.0 || ^18.0.0 || ^17.0.0
     react-dom: ^19.0.0 || ^18.0.0 || ^17.0.0
-    stream-chat: ^10.5.0
+    stream-chat: ^10.6.0
   dependenciesMeta:
     "@parcel/watcher":
       built: true
@@ -12246,12 +12246,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"stream-chat@npm:^10.5.0":
-  version: 10.5.0
-  resolution: "stream-chat@npm:10.5.0"
+"stream-chat@npm:^10.6.0":
+  version: 10.6.0
+  resolution: "stream-chat@npm:10.6.0"
   dependencies:
     "@stream-io/logger": "npm:^2.1.0"
-    "@stream-io/state-store": "npm:^1.3.1"
+    "@stream-io/state-store": "npm:^1.4.0"
     axios: "npm:^1.19.0"
     linkifyjs: "npm:^4.3.3"
   dependenciesMeta:
@@ -12259,7 +12259,7 @@ __metadata:
       built: true
     husky:
       built: true
-  checksum: 10c0/a7f48f1bf9b98a26c5b03ff7757d72e835581c191fd40ad5d858bfe2912b76bb194d761846487091e190a19a93987d7cbc43595c44f0743c1be531a8ec3032c6
+  checksum: 10c0/9956555ee8bc7f4e297d74697c62f402e1ee1e0c15b97bd0a2709f8dad4d1bc0d8dfd9372b4a94e9bd1b5f8ab7496f3293b6de1e646856c02a23676f9ed4979d
   languageName: node
   linkType: hard
 
