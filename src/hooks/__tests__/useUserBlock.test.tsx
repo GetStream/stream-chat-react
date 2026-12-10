@@ -9,6 +9,7 @@ import {
   isBlockableUser,
   type UserBlockNotificationTypes,
   useUserBlock,
+  type UseUserBlockParams,
 } from '../useUserBlock';
 
 const ownUserId = 'own-user';
@@ -24,15 +25,14 @@ const customNotificationTypes: UserBlockNotificationTypes = {
 
 const renderUseUserBlock = (
   client: StreamChat,
-  userId?: string,
-  notificationTypes?: UserBlockNotificationTypes,
+  params: Partial<UseUserBlockParams> = {},
 ) => {
   const context = { source: 'test' };
   const wrapper = ({ children }: React.PropsWithChildren) => (
     <Chat client={client}>{children}</Chat>
   );
 
-  return renderHook(() => useUserBlock(userId, emitter, context, notificationTypes), {
+  return renderHook(() => useUserBlock({ context, emitter, ...params }), {
     wrapper,
   });
 };
@@ -63,7 +63,7 @@ describe('useUserBlock', () => {
   });
 
   it('reads the blocked state from client.blockedUsers and follows its updates', () => {
-    const { result } = renderUseUserBlock(client, otherUserId);
+    const { result } = renderUseUserBlock(client, { userId: otherUserId });
 
     expect(result.current.isBlocked).toBe(false);
 
@@ -77,7 +77,7 @@ describe('useUserBlock', () => {
   it('blocks an unblocked user and publishes a success notification', async () => {
     const blockUserSpy = vi.spyOn(client, 'blockUser').mockResolvedValue(fromPartial({}));
     const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, otherUserId);
+    const { result } = renderUseUserBlock(client, { userId: otherUserId });
 
     await act(() => result.current.toggleBlock());
 
@@ -100,7 +100,7 @@ describe('useUserBlock', () => {
       .spyOn(client, 'unblockUser')
       .mockResolvedValue(fromPartial({}));
     const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, otherUserId);
+    const { result } = renderUseUserBlock(client, { userId: otherUserId });
 
     await act(() => result.current.toggleBlock());
 
@@ -120,7 +120,7 @@ describe('useUserBlock', () => {
     const error = new Error('block failed');
     vi.spyOn(client, 'blockUser').mockRejectedValueOnce(error);
     const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, otherUserId);
+    const { result } = renderUseUserBlock(client, { userId: otherUserId });
 
     await act(() => result.current.toggleBlock());
 
@@ -141,7 +141,7 @@ describe('useUserBlock', () => {
     const error = new Error('unblock failed');
     vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(error);
     const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, otherUserId);
+    const { result } = renderUseUserBlock(client, { userId: otherUserId });
 
     await act(() => result.current.toggleBlock());
 
@@ -161,7 +161,10 @@ describe('useUserBlock', () => {
     vi.spyOn(client, 'blockUser').mockResolvedValueOnce(fromPartial({}));
     vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
     const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, otherUserId, customNotificationTypes);
+    const { result } = renderUseUserBlock(client, {
+      notificationTypes: customNotificationTypes,
+      userId: otherUserId,
+    });
 
     await act(() => result.current.toggleBlock());
     act(() => {
@@ -173,6 +176,30 @@ describe('useUserBlock', () => {
       ([notification]) => notification.options?.type,
     );
     expect(publishedTypes).toEqual(['custom:block:success', 'custom:unblock:failed']);
+  });
+
+  it('publishes the error messages it is given', async () => {
+    vi.spyOn(client, 'blockUser').mockRejectedValueOnce(new Error('block failed'));
+    vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
+    const addSpy = vi.spyOn(client.notifications, 'add');
+    const { result } = renderUseUserBlock(client, {
+      errorMessages: {
+        blockFailed: 'Custom block error',
+        unblockFailed: 'Custom unblock error',
+      },
+      userId: otherUserId,
+    });
+
+    await act(() => result.current.toggleBlock());
+    act(() => {
+      client.blockedUsers.partialNext({ userIds: [otherUserId] });
+    });
+    await act(() => result.current.toggleBlock());
+
+    const publishedMessages = addSpy.mock.calls.map(
+      ([notification]) => notification.message,
+    );
+    expect(publishedMessages).toEqual(['Custom block error', 'Custom unblock error']);
   });
 
   it('does nothing without a user', async () => {
@@ -188,7 +215,7 @@ describe('useUserBlock', () => {
   });
 
   it('keeps toggleBlock stable across renders', () => {
-    const { rerender, result } = renderUseUserBlock(client, otherUserId);
+    const { rerender, result } = renderUseUserBlock(client, { userId: otherUserId });
     const { toggleBlock } = result.current;
 
     rerender();

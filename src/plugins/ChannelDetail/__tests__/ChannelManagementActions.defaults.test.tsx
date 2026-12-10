@@ -78,11 +78,8 @@ const mocks = vi.hoisted(() => {
     mutes: [] as Array<{ target: { id: string } }>,
     removeMembers,
     t,
-    toggleBlock: vi.fn(),
     unmute,
-    userBlocked: false,
     useStableTranslationFunction: true,
-    useUserBlock: vi.fn(),
   };
 });
 
@@ -121,17 +118,6 @@ vi.mock('../../../components/Notifications', () => ({
     addNotification: mocks.addNotification,
   }),
 }));
-
-vi.mock('../../../hooks/useUserBlock', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../hooks/useUserBlock')>();
-  return {
-    isBlockableUser: actual.isBlockableUser,
-    useUserBlock: (...args: unknown[]) => {
-      mocks.useUserBlock(...args);
-      return { isBlocked: mocks.userBlocked, toggleBlock: mocks.toggleBlock };
-    },
-  };
-});
 
 vi.mock('../../../components/ChannelListItem/hooks/useIsChannelMuted', () => ({
   useIsChannelMuted: () => ({ muted: mocks.channelMuted }),
@@ -192,9 +178,6 @@ describe('DefaultChannelManagementActions', () => {
     mocks.moderationMute.mockReset();
     mocks.removeMembers.mockReset();
     mocks.t.mockClear();
-    mocks.toggleBlock.mockReset();
-    mocks.useUserBlock.mockClear();
-    mocks.userBlocked = false;
     mocks.unmute.mockReset();
     mocks.moderationUnmute.mockReset();
     mocks.useStableTranslationFunction = true;
@@ -355,57 +338,6 @@ describe('DefaultChannelManagementActions', () => {
         type: 'api:user:mute:success',
       }),
     );
-  });
-
-  it('opens a block user alert and toggles the block from the confirm button', async () => {
-    mocks.toggleBlock.mockResolvedValueOnce(undefined);
-
-    renderAction(<DefaultChannelManagementActions.BlockUser />);
-
-    expect(mocks.useUserBlock).toHaveBeenCalledWith(
-      'other-user',
-      'ChannelManagementView',
-      { channel: mocks.channel },
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Block user' }));
-
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Block User' })).toBeInTheDocument();
-    expect(mocks.toggleBlock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      fireEvent.click(
-        screen.getByTestId('channel-detail-block-user-alert-confirm-button'),
-      );
-      await Promise.resolve();
-    });
-
-    expect(mocks.toggleBlock).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  });
-
-  it('opens an unblock user alert and toggles the block from the confirm button', async () => {
-    mocks.userBlocked = true;
-    mocks.toggleBlock.mockResolvedValueOnce(undefined);
-
-    renderAction(<DefaultChannelManagementActions.BlockUser />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Unblock' }));
-
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Unblock' })).toBeInTheDocument();
-    expect(mocks.toggleBlock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      fireEvent.click(
-        screen.getByTestId('channel-detail-block-user-alert-confirm-button'),
-      );
-      await Promise.resolve();
-    });
-
-    expect(mocks.toggleBlock).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('opens a leave channel alert and runs the API from the confirm button', async () => {

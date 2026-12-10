@@ -173,12 +173,16 @@ export const itTranslations = {
   'channelDetail.channelManagementActions.blockUser.title': 'Blocca utente',
   'channelDetail.channelManagementActions.chatDeleted.text': 'Chat eliminata',
   'channelDetail.channelManagementActions.deleteChat.title': 'Elimina chat',
+  'channelDetail.channelManagementActions.errorBlockingUser.text':
+    'Errore durante il blocco dell’utente',
   'channelDetail.channelManagementActions.errorDeletingChat.text':
     'Errore durante l’eliminazione della chat',
   'channelDetail.channelManagementActions.errorMutingChannel.text':
     'Errore durante il silenziamento del canale',
   'channelDetail.channelManagementActions.errorMutingUser.text':
     'Errore durante il silenziamento dell’utente',
+  'channelDetail.channelManagementActions.errorUnblockingUser.text':
+    'Errore durante lo sblocco dell’utente',
   'channelDetail.channelManagementActions.errorUnmutingChannel.text':
     'Errore durante la riattivazione del canale',
   'channelDetail.channelManagementActions.errorUnmutingUser.text':
@@ -307,6 +311,7 @@ export const itTranslations = {
   'channelListItem.created.text': '📊 {{createdBy}} ha creato: {{ pollName}}',
   'channelListItem.delivered.ariaLabel': 'Consegnato',
   'channelListItem.deliveryStatus.ariaLabel': 'Stato di consegna: {{ deliveryStatus }}',
+  'channelListItem.failedBlockUser.text': 'Impossibile bloccare l’utente',
   'channelListItem.failedUpdateChannelArchive.text':
     'Impossibile aggiornare lo stato di archiviazione del canale',
   'channelListItem.failedUpdateChannelMute.text':

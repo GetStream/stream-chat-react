@@ -12,6 +12,19 @@ export type UserBlockNotificationTypes = {
   unblockSucceeded: string;
 };
 
+export type UserBlockErrorMessages = {
+  blockFailed: string;
+  unblockFailed: string;
+};
+
+export type UseUserBlockParams = {
+  context: Record<string, unknown>;
+  emitter: string;
+  errorMessages?: UserBlockErrorMessages;
+  notificationTypes?: UserBlockNotificationTypes;
+  userId?: string;
+};
+
 const USER_BLOCK_NOTIFICATION_TYPES: UserBlockNotificationTypes = {
   blockFailed: 'api:user:block:failed',
   blockSucceeded: 'api:user:block:success',
@@ -29,12 +42,13 @@ const toError = (error: unknown) =>
 export const isBlockableUser = (userId?: string, ownUserId?: string) =>
   !!userId && userId !== ownUserId;
 
-export const useUserBlock = (
-  userId: string | undefined,
-  emitter: string,
-  context: Record<string, unknown>,
-  notificationTypes: UserBlockNotificationTypes = USER_BLOCK_NOTIFICATION_TYPES,
-) => {
+export const useUserBlock = ({
+  context,
+  emitter,
+  errorMessages,
+  notificationTypes = USER_BLOCK_NOTIFICATION_TYPES,
+  userId,
+}: UseUserBlockParams) => {
   const { client } = useChatContext();
   const { addNotification } = useNotificationApi();
   const { t } = useTranslationContext();
@@ -42,6 +56,10 @@ export const useUserBlock = (
   const { blockedUserIds } = useStateStore(client.blockedUsers, blockedUsersSelector);
 
   const isBlocked = !!userId && blockedUserIds.includes(userId);
+  const {
+    blockFailed = t('common.errorBlockingUser.text', 'Error blocking user'),
+    unblockFailed = t('common.errorUnblockingUser.text', 'Error unblocking user'),
+  } = errorMessages ?? {};
 
   const toggleBlock = useStableCallback(async () => {
     if (!userId) return;
@@ -71,9 +89,7 @@ export const useUserBlock = (
         context,
         emitter,
         error: toError(error),
-        message: isBlocked
-          ? t('common.errorUnblockingUser.text', 'Error unblocking user')
-          : t('common.errorBlockingUser.text', 'Error blocking user'),
+        message: isBlocked ? unblockFailed : blockFailed,
         severity: 'error',
         type: isBlocked ? notificationTypes.unblockFailed : notificationTypes.blockFailed,
       });

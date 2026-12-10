@@ -208,7 +208,7 @@ const useOtherMemberId = () => {
   const { channel } = useChannelListItemContext();
   const members = useChannelMembersState(channel);
 
-  const otherMemberId = Object.keys(members).find((userId) => userId !== client.userID);
+  const otherMemberId = Object.keys(members).find((userId) => userId !== client.userId);
 
   return otherMemberId;
 };
@@ -217,12 +217,20 @@ const useBlockUserAction = (): ChannelActionBehavior => {
   const { t } = useTranslationContext();
   const { channel } = useChannelListItemContext();
   const otherMemberId = useOtherMemberId();
-  const { isBlocked, toggleBlock } = useUserBlock(
-    otherMemberId,
-    ChannelListItemActionButtons.name,
-    { channel },
-    BLOCK_USER_NOTIFICATION_TYPES,
+  const failedBlockUserMessage = t(
+    'channelListItem.failedBlockUser.text',
+    'Failed to block user',
   );
+  const { isBlocked, toggleBlock } = useUserBlock({
+    context: { channel },
+    emitter: ChannelListItemActionButtons.name,
+    errorMessages: {
+      blockFailed: failedBlockUserMessage,
+      unblockFailed: failedBlockUserMessage,
+    },
+    notificationTypes: BLOCK_USER_NOTIFICATION_TYPES,
+    userId: otherMemberId,
+  });
 
   return {
     'aria-pressed': isBlocked,
@@ -352,7 +360,7 @@ const defaultComponents = {
       return (
         <ContextMenuButton
           aria-label={behaviorProps.title}
-          data-testid='dropdown-action-block-user'
+          data-testid='dropdown-action-ban'
           Icon={IconNoSign}
           {...behaviorProps}
         >
@@ -526,7 +534,7 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
   const connectedUserIsMember = typeof membership.user !== 'undefined';
   const isDirectMessageChannel = connectedUserIsMember && memberCount === 2;
   const canBlockUser =
-    isDirectMessageChannel && isBlockableUser(otherMemberId, client.userID);
+    isDirectMessageChannel && isBlockableUser(otherMemberId, client.userId);
 
   const ownCapabilities = channel.data?.own_capabilities;
 

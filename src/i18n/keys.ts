@@ -145,9 +145,11 @@ export type TranslationCatalog = {
   'channelDetail.channelManagementActions.blockUser.title': 'Block user';
   'channelDetail.channelManagementActions.chatDeleted.text': 'Chat deleted';
   'channelDetail.channelManagementActions.deleteChat.title': 'Delete chat';
+  'channelDetail.channelManagementActions.errorBlockingUser.text': 'Error blocking user';
   'channelDetail.channelManagementActions.errorDeletingChat.text': 'Error deleting chat';
   'channelDetail.channelManagementActions.errorMutingChannel.text': 'Error muting channel';
   'channelDetail.channelManagementActions.errorMutingUser.text': 'Error muting user';
+  'channelDetail.channelManagementActions.errorUnblockingUser.text': 'Error unblocking user';
   'channelDetail.channelManagementActions.errorUnmutingChannel.text': 'Error unmuting channel';
   'channelDetail.channelManagementActions.errorUnmutingUser.text': 'Error unmuting user';
   'channelDetail.channelManagementActions.leaveChat.title': 'Leave chat';
@@ -251,6 +253,7 @@ export type TranslationCatalog = {
   'channelListItem.created.text': '📊 {{createdBy}} created: {{ pollName}}';
   'channelListItem.delivered.ariaLabel': 'Delivered';
   'channelListItem.deliveryStatus.ariaLabel': 'Delivery status: {{ deliveryStatus }}';
+  'channelListItem.failedBlockUser.text': 'Failed to block user';
   'channelListItem.failedUpdateChannelArchive.text': 'Failed to update channel archive status';
   'channelListItem.failedUpdateChannelMute.text': 'Failed to update channel mute status';
   'channelListItem.failedUpdateChannelPinned.text': 'Failed to update channel pinned status';

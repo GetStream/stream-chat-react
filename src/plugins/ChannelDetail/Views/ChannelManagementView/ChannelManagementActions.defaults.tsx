@@ -16,8 +16,8 @@ import { Switch } from '../../../../components/Form';
 import { ListItemLayout } from '../../../../components/ListItemLayout';
 import { GlobalModal } from '../../../../components/Modal';
 import { useNotificationApi } from '../../../../components/Notifications';
-import { isBlockableUser, useUserBlock } from '../../../../hooks/useUserBlock';
 import { useChannelDetailContext } from '../../ChannelDetailContext';
+import { useChannelDetailUserBlock } from '../../hooks/useChannelDetailUserBlock';
 import clsx from 'clsx';
 
 export type ChannelManagementActionType =
@@ -159,8 +159,7 @@ const useChannelManagementActionFilterState = () => {
   const isDmChannelWithOtherUser = resolvedIsDmChannel && !!otherMember;
 
   return {
-    canBlockUser:
-      resolvedIsDmChannel && isBlockableUser(otherMember?.user?.id, client.user?.id),
+    canBlockUser: isDmChannelWithOtherUser,
     canDeleteChat: ownCapabilities?.includes('delete-channel'),
     canLeaveChannel: isGroupChannel && ownCapabilities?.includes('leave-channel'),
     canMuteChannel: ownCapabilities?.includes('mute-channel'),
@@ -469,13 +468,11 @@ const UserMuteAction = () => {
 
 const BlockUserAction = () => {
   const { Modal = GlobalModal } = useComponentContext();
-  const { channel } = useChannelDetailContext();
   const { t } = useTranslationContext();
   const otherMember = useOtherMember();
-  const { isBlocked, toggleBlock } = useUserBlock(
+  const { isBlocked, toggleBlock } = useChannelDetailUserBlock(
     otherMember?.user?.id,
     'ChannelManagementView',
-    { channel },
   );
   const [alertOpen, setAlertOpen] = useState(false);
   const [userBlockInProgress, setUserBlockInProgress] = useState(false);

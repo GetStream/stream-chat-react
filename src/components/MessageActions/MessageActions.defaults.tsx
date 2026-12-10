@@ -754,13 +754,11 @@ const DefaultMessageActionComponents = {
       const { closeMenu } = useContextMenuContext();
       const { message } = useMessageContext();
       const { t } = useTranslationContext();
-      const { isBlocked, toggleBlock } = useUserBlock(
-        message.user?.id,
-        'MessageActions',
-        {
-          message,
-        },
-      );
+      const { isBlocked, toggleBlock } = useUserBlock({
+        context: { message },
+        emitter: 'MessageActions',
+        userId: message.user?.id,
+      });
 
       return (
         <MessageActionsMenuItemButton
@@ -771,9 +769,9 @@ const DefaultMessageActionComponents = {
           }
           className={msgActionsBoxButtonClassName}
           Icon={isBlocked ? IconUserCheck : IconNoSign}
-          onClick={async () => {
-            await toggleBlock();
+          onClick={() => {
             closeMenu();
+            requestAnimationFrame(() => void toggleBlock());
           }}
         >
           {isBlocked

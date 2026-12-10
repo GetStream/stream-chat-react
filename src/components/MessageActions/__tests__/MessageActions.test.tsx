@@ -2132,16 +2132,39 @@ describe('<MessageActions />', () => {
       await act(async () => {
         await fireEvent.click(screen.getByText('Block User'));
       });
-      expect(blockUserSpy).toHaveBeenCalledWith(otherUser.id);
-      expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'User blocked',
-          options: expect.objectContaining({
-            severity: 'success',
-            type: 'api:user:block:success',
+      await waitFor(() => {
+        expect(blockUserSpy).toHaveBeenCalledWith(otherUser.id);
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'User blocked',
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:block:success',
+            }),
           }),
-        }),
-      );
+        );
+      });
+    });
+
+    it('should close the menu before blocking so a second click cannot block twice', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      const blockUserSpy = vi
+        .spyOn(chatClient, 'blockUser')
+        .mockReturnValue(new Promise(() => {}));
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Block User'));
+      });
+      expect(screen.queryByText('Block User')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(blockUserSpy).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('should call client.unblockUser for a blocked author and notify on success', async () => {
@@ -2161,16 +2184,18 @@ describe('<MessageActions />', () => {
       await act(async () => {
         await fireEvent.click(screen.getByText('Unblock'));
       });
-      expect(unblockUserSpy).toHaveBeenCalledWith(otherUser.id);
-      expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'User unblocked',
-          options: expect.objectContaining({
-            severity: 'success',
-            type: 'api:user:unblock:success',
+      await waitFor(() => {
+        expect(unblockUserSpy).toHaveBeenCalledWith(otherUser.id);
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'User unblocked',
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:unblock:success',
+            }),
           }),
-        }),
-      );
+        );
+      });
     });
 
     it('should notify when blocking the author fails', async () => {
@@ -2187,15 +2212,17 @@ describe('<MessageActions />', () => {
       await act(async () => {
         await fireEvent.click(screen.getByText('Block User'));
       });
-      expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Error blocking user',
-          options: expect.objectContaining({
-            severity: 'error',
-            type: 'api:user:block:failed',
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Error blocking user',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:block:failed',
+            }),
           }),
-        }),
-      );
+        );
+      });
     });
 
     it('should not offer Block User for a message without an author', async () => {

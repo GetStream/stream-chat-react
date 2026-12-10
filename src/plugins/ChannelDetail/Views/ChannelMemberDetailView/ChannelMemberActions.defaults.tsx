@@ -24,8 +24,9 @@ import { Switch } from '../../../../components/Form';
 import { ListItemLayout } from '../../../../components/ListItemLayout';
 import { GlobalModal } from '../../../../components/Modal';
 import { useNotificationApi } from '../../../../components/Notifications';
-import { isBlockableUser, useUserBlock } from '../../../../hooks/useUserBlock';
+import { isBlockableUser } from '../../../../hooks/useUserBlock';
 import { useChannelDetailContext } from '../../ChannelDetailContext';
+import { useChannelDetailUserBlock } from '../../hooks/useChannelDetailUserBlock';
 
 export type ChannelMemberActionType =
   | 'blockUser'
@@ -422,12 +423,12 @@ const UserMuteAction = () => {
 
 const BlockUserAction = () => {
   const { Modal = GlobalModal } = useComponentContext();
-  const { channel } = useChannelDetailContext();
   const { t } = useTranslationContext();
   const { memberDisplayName, targetUserId } = useChannelMemberActionContext();
-  const { isBlocked, toggleBlock } = useUserBlock(targetUserId, 'ChannelMemberDetail', {
-    channel,
-  });
+  const { isBlocked, toggleBlock } = useChannelDetailUserBlock(
+    targetUserId,
+    'ChannelMemberDetail',
+  );
   const [alertOpen, setAlertOpen] = useState(false);
   const [userBlockInProgress, setUserBlockInProgress] = useState(false);
 

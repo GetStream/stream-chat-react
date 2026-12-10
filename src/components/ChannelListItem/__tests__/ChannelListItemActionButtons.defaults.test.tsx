@@ -388,7 +388,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      const unblockButton = screen.getByTestId('dropdown-action-block-user');
+      const unblockButton = screen.getByTestId('dropdown-action-ban');
       expect(unblockButton).toHaveTextContent('Unblock');
       expect(unblockButton).toHaveAttribute('aria-pressed', 'true');
 
@@ -426,7 +426,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      const blockButton = screen.getByTestId('dropdown-action-block-user');
+      const blockButton = screen.getByTestId('dropdown-action-ban');
       expect(blockButton).toHaveTextContent('Block User');
       expect(blockButton).toHaveAttribute('aria-pressed', 'false');
     });
@@ -446,7 +446,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      const blockButton = screen.getByTestId('dropdown-action-block-user');
+      const blockButton = screen.getByTestId('dropdown-action-ban');
       act(() => {
         fireEvent.click(blockButton);
       });
@@ -454,7 +454,7 @@ describe('ChannelListItemActionButtons defaults', () => {
       await waitFor(() => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: 'Error blocking user',
+            message: 'Failed to block user',
             options: expect.objectContaining({
               severity: 'error',
               type: 'api:user:ban:failed',
@@ -481,13 +481,13 @@ describe('ChannelListItemActionButtons defaults', () => {
       openDropdownMenu();
 
       act(() => {
-        fireEvent.click(screen.getByTestId('dropdown-action-block-user'));
+        fireEvent.click(screen.getByTestId('dropdown-action-ban'));
       });
 
       await waitFor(() => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: 'Error unblocking user',
+            message: 'Failed to block user',
             options: expect.objectContaining({
               severity: 'error',
               type: 'api:user:ban:failed',
@@ -827,7 +827,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-block-user')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
     });
 
     it('hides mute action when mute-channel capability is absent', async () => {
@@ -914,7 +914,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-block-user')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
     });
 
     it('shows block user action without the ban-channel-members capability', async () => {
@@ -944,7 +944,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.getByTestId('dropdown-action-block-user')).toBeInTheDocument();
+      expect(screen.getByTestId('dropdown-action-ban')).toBeInTheDocument();
     });
   });
 
