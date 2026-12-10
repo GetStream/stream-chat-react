@@ -1,8 +1,9 @@
+import type { AttachmentTranscriptResponse } from 'stream-chat';
+
 import { TranscriptDisplay, TranscriptStatus } from './constants';
-import type { VoiceTranscript } from './types';
 
 export const getTranscriptDisplay = (
-  voiceTranscript?: VoiceTranscript,
+  voiceTranscript?: AttachmentTranscriptResponse,
 ): TranscriptDisplay => {
   if (!voiceTranscript) return TranscriptDisplay.None;
 

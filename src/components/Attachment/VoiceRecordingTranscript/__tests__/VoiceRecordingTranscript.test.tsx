@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AttachmentTranscriptResponse } from 'stream-chat';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from '../../../../../axe-helper';
 import {
@@ -19,7 +20,6 @@ import type {
   VoiceRecordingTranscriptLanguageProps,
   VoiceRecordingTranscriptProps,
   VoiceRecordingTranscriptStatusProps,
-  VoiceTranscript,
 } from '../types';
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
@@ -33,7 +33,7 @@ const CAPPED_CLASS_NAME = `${ROOT_CLASS_NAME}--capped`;
 const NoopNotificationList: React.ComponentType<NotificationListProps> = () => null;
 
 const renderTranscript = (
-  voiceTranscript?: VoiceTranscript,
+  voiceTranscript?: AttachmentTranscriptResponse,
   props: Partial<VoiceRecordingTranscriptProps> = {},
 ) =>
   render(

@@ -33,8 +33,6 @@ Developer notes on how voice note transcripts work in `stream-chat-js` (the LLC)
 
 A recording without `voice_transcript` was not queued: transcription is off for the channel or the app, or the message predates it.
 
-`stream-chat` 10.5.0's generated type does not declare `status` yet; React reads it through `VoiceTranscript` (`src/components/Attachment/VoiceRecordingTranscript/types.ts`) until the LLC types are regenerated.
-
 ### Flow
 
 1. The client sends a message with a `voiceRecording` attachment that has an `asset_url`. Stream's SDKs already do this.
@@ -172,7 +170,7 @@ src/components/Attachment/VoiceRecordingTranscript/
 ├── utils.ts                                # getTranscriptDisplay (text | failed | noSpeech | none), getTranscriptOverflow
 │                                           # (character limits), getTranscriptLanguagesLabel ("English, Spanish, German")
 ├── constants.ts                            # character limits, root class name, TranscriptDisplay, TranscriptStatus
-├── types.ts                                # component props, VoiceTranscript; only VoiceRecordingTranscriptProps is public
+├── types.ts                                # component props, all public
 ├── __tests__/
 └── index.ts
 ```
@@ -229,7 +227,7 @@ stream-chat 10.3.0  ── voice_transcript types ──► React phase 1–3
 stream-chat next    ── transcribeMessage + phase 3/4 LLC work ──► React phase 3–4
 ```
 
-- `master` already requires `stream-chat` `^10.5.0`, which carries `voice_transcript`, so this branch needs no bump of its own.
+- `master` already requires `stream-chat` `^10.6.0`, which types `voice_transcript` including its `status`, so this branch needs no bump of its own.
 - Phases 3 and 4 need an LLC release containing `transcribeMessage` and the LLC work above (a `feat` commit, so semantic-release cuts the next minor), then a `stream-chat` bump in React `package.json` (`peerDependencies` and `devDependencies`).
 
 ### Local development against an unreleased LLC

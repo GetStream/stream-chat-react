@@ -1,11 +1,7 @@
 import type { ComponentType } from 'react';
-import type { Attachment, AttachmentTranscriptResponse } from 'stream-chat';
+import type { Attachment } from 'stream-chat';
 
-import type { TranscriptDisplay, TranscriptStatus } from './constants';
-
-export type VoiceTranscript = AttachmentTranscriptResponse & {
-  status?: TranscriptStatus;
-};
+import type { TranscriptDisplay } from './constants';
 
 export type VoiceRecordingTranscriptHeaderProps = {
   /** Id of the element holding the transcript text, which the toggle controls. */
