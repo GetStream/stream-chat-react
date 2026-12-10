@@ -456,19 +456,31 @@ describe('useMessageListScrollManager', () => {
     expect(onScrollBy).not.toHaveBeenCalled();
   });
 
-  describe('when the last message is updated in place', () => {
-    const transcribedLastMessage = (messages: LocalMessage[]) => [
-      ...messages.slice(0, -1),
-      fromPartial<LocalMessage>({
-        ...messages[messages.length - 1],
-        attachments: [{ type: 'voiceRecording', voice_transcript: { text: 'Hello' } }],
-      }),
-    ];
+  describe('when a message grows in place', () => {
+    const transcribedMessageAt = (index: number) => (messages: LocalMessage[]) =>
+      messages.map((message, messageIndex) =>
+        messageIndex === index
+          ? fromPartial<LocalMessage>({
+              ...message,
+              attachments: [
+                { type: 'voiceRecording', voice_transcript: { text: 'Hello' } },
+              ],
+            })
+          : message,
+      );
+    const transcribedLastMessage = transcribedMessageAt(19);
 
-    const renderUpdate = (
-      scrollTop: number,
-      getNextMessages: typeof transcribedLastMessage,
-    ) => {
+    const renderUpdate = ({
+      getNextMessages,
+      messages = generateWindow(1, 20),
+      nextScrollHeight = 460,
+      scrollTop,
+    }: {
+      getNextMessages: (messages: LocalMessage[]) => LocalMessage[];
+      messages?: LocalMessage[];
+      nextScrollHeight?: number;
+      scrollTop: number;
+    }) => {
       const scrollToBottom = vi.fn();
       const Comp = (props: { messages: LocalMessage[]; scrollHeight: number }) => {
         const updateScrollTop = useMessageListScrollManager({
@@ -487,7 +499,6 @@ describe('useMessageListScrollManager', () => {
         return <div />;
       };
 
-      const messages = generateWindow(1, 20);
       const { rerender } = render(
         <ChatProvider value={mockChatContext({ client })}>
           <Comp messages={messages} scrollHeight={400} />
@@ -496,27 +507,57 @@ describe('useMessageListScrollManager', () => {
 
       rerender(
         <ChatProvider value={mockChatContext({ client })}>
-          <Comp messages={getNextMessages(messages)} scrollHeight={460} />
+          <Comp messages={getNextMessages(messages)} scrollHeight={nextScrollHeight} />
         </ChatProvider>,
       );
 
       return scrollToBottom;
     };
 
-    it('keeps the list at the bottom when the user was at the bottom', () => {
-      const scrollToBottom = renderUpdate(300, transcribedLastMessage);
+    it('keeps the list at the bottom when the last message grows', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the list at the bottom when an earlier message grows', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedMessageAt(18),
+        scrollTop: 300,
+      });
 
       expect(scrollToBottom).toHaveBeenCalledTimes(1);
     });
 
     it('leaves the list alone when the user has scrolled up', () => {
-      const scrollToBottom = renderUpdate(0, transcribedLastMessage);
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        scrollTop: 0,
+      });
 
       expect(scrollToBottom).not.toHaveBeenCalled();
     });
 
-    it('leaves the list alone when the same messages render again', () => {
-      const scrollToBottom = renderUpdate(300, (messages) => [...messages]);
+    it('leaves the list alone when the update does not change its height', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        nextScrollHeight: 400,
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves an empty list alone when it renders again', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: () => [],
+        messages: [],
+        nextScrollHeight: 400,
+        scrollTop: 300,
+      });
 
       expect(scrollToBottom).not.toHaveBeenCalled();
     });

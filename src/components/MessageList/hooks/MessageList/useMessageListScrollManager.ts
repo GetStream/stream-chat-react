@@ -167,7 +167,6 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
     const prevMessages = messages.current;
     const newMessages = params.messages;
     const lastNewMessage = newMessages[newMessages.length - 1] || {};
-    const lastPrevMessage = prevMessages?.[prevMessages.length - 1];
     const newMeasures = scrollContainerMeasures();
     const startedLoadingOlder = loadingMore && !previousLoadingMoreRef.current;
     const finishedLoadingOlder = !loadingMore && previousLoadingMoreRef.current;
@@ -259,12 +258,12 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
       else if (messageListChange === 'grew-otherwise') {
         olderPaginationState.current = IDLE_OLDER_PAGINATION;
       }
-      // The list did not grow, but the last message may have been updated in place (a reaction,
-      // a reply, a voice transcript) and grown.
+      // No messages were added, but one may have grown in place (a reaction, a reply, a voice
+      // transcript).
       else {
-        const lastMessageWasUpdated = lastPrevMessage !== lastNewMessage;
+        const listGrewTaller = newMeasures.scrollHeight > prevMeasures.scrollHeight;
 
-        if (lastMessageWasUpdated && wasAtBottom) {
+        if (listGrewTaller && wasAtBottom) {
           scrollToBottom();
         }
 
