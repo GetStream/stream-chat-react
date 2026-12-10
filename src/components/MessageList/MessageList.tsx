@@ -45,7 +45,6 @@ import type {
   MessagePaginatorState,
   PaginationDirection,
   TimestampNS,
-  UnreadSnapshotState,
 } from 'stream-chat';
 import type { ListEdge } from '../ListStates';
 import type { GetGroupStyles, ProcessMessagesParams } from './utils';
@@ -76,7 +75,6 @@ const messagePaginatorStateSelector = (state: MessagePaginatorState) => ({
   messages: state.items ?? [],
 });
 
-const unreadStateSnapshotSelector = (state: UnreadSnapshotState) => state;
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   messageFocusSignal: state.signal,
 });
@@ -172,10 +170,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [messagePaginator],
   );
 
-  const channelUnreadUiState = useStateStore(
-    messagePaginator.unreadStateSnapshot,
-    unreadStateSnapshotSelector,
-  );
+  const channelUnreadUiState = useStateStore(messagePaginator.unreadStateSnapshot);
   const { messageFocusSignal } = useStateStore(
     messagePaginator.messageFocusSignal,
     messageFocusSignalSelector,

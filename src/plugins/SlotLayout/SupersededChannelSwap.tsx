@@ -1,9 +1,5 @@
 import { useEffect } from 'react';
-import type {
-  ChannelStateData,
-  EditingAuditState,
-  Channel as StreamChannel,
-} from 'stream-chat';
+import type { ChannelStateData, Channel as StreamChannel } from 'stream-chat';
 
 import { useStateStore } from '../../store';
 import { createChatViewSlotBinding, getChatViewEntityBinding } from './slotBinding';
@@ -16,7 +12,6 @@ const supersededBySelector = ({ supersededBy }: ChannelStateData) => ({ supersed
 // A channel created from members adopts its real cid in the query that also sets `initialized`.
 const initializedSelector = ({ initialized }: ChannelStateData) => ({ initialized });
 const activeSelector = ({ active }: ChannelStateData) => ({ active });
-const editingAuditStateSelector = (state: EditingAuditState) => state;
 
 // Whether the slot still shows this channel. Read when an effect runs, not at render: the slot may
 // have been bound to something else in between, and that newer binding must not be replaced.
@@ -55,7 +50,7 @@ export const SupersededChannelSwap = ({
   const successorActive =
     useStateStore(supersededBy?.state, activeSelector)?.active ?? false;
   // Re-renders on every composer change, so the emptiness read below stays current.
-  useStateStore(channel.messageComposer?.editingAuditState, editingAuditStateSelector);
+  useStateStore(channel.messageComposer?.editingAuditState);
   const composerIsEmpty = channel.messageComposer?.compositionIsEmpty ?? true;
   // Re-renders when the query that gives a channel created from members its real cid completes.
   useStateStore(channel.state, initializedSelector);

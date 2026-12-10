@@ -109,6 +109,15 @@ export const renderSlotFromRegistry = (
   return Component({ entity, slot, source: entity.source });
 };
 
+/**
+ * Whether the registry has a renderer for the entity's kind, i.e. whether a slot bound to it counts
+ * as showing something. What the renderer returns is not checked: it runs inside the slot.
+ */
+export const hasSlotRenderer = (
+  entity: ChatViewEntityBinding | undefined,
+  registry: SlotKindRegistry,
+) => !!entity && !!registry[entity.kind]?.Component;
+
 /** Whether `kind` is registered as persistent (see {@link SlotKindDefinition.persistent}). */
 export const isPersistentSlotKind = (
   registry: SlotKindRegistry,

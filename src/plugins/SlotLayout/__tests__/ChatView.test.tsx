@@ -8,7 +8,7 @@ import {
   getTestClientWithUser,
   mockTranslationContextValue,
 } from '../../../mock-builders';
-import { ChatView } from '../ChatView';
+import { ChatView, useChatViewContext } from '../ChatView';
 import { LayoutController } from '../layoutController/LayoutController';
 import { createChatViewSlotBinding } from '../slotBinding';
 import { useIsInThemeScope } from '../../../context/ThemeScopeContext';
@@ -321,5 +321,53 @@ describe('ChatView built-in workspace layout empty state', () => {
 
     expect(screen.getByTestId('fallback-slot2')).toBeInTheDocument();
     expect(screen.queryByTestId('fallback-slot1')).not.toBeInTheDocument();
+  });
+
+  it('shows the slots, not the placeholder, while a slot holds only a layer', async () => {
+    const client = await getTestClientWithUser();
+    const channel = client.channel('messaging', 'layered');
+    const layoutController = new LayoutController({
+      initialState: { availableSlots: ['slot1', 'slot2'] },
+    });
+    layoutController.pushLayer(
+      'slot1',
+      createChatViewSlotBinding({ key: channel.cid, kind: 'channel', source: channel }),
+    );
+
+    const { container } = await renderWorkspace({ layoutController });
+
+    expect(screen.getByTestId('bound-channel')).toHaveTextContent(channel.cid);
+    expect(
+      container.querySelector('.str-chat__chat-view__empty-placeholder'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders children alongside the layout, in the ChatView contexts', async () => {
+    const ChildProbe = () => (
+      <div data-active-view={useChatViewContext().activeView} data-testid='child' />
+    );
+    const { container } = await renderWorkspace({ children: <ChildProbe /> });
+
+    expect(screen.getByTestId('child')).toHaveAttribute('data-active-view', 'channels');
+    expect(
+      container.querySelector('.str-chat__chat-view__workspace-layout'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps children mounted when the view switches', async () => {
+    const onUnmount = vi.fn();
+    const ChildProbe = () => {
+      React.useEffect(() => onUnmount, []);
+      return <div data-testid='child' />;
+    };
+    await renderWorkspace({ children: <ChildProbe /> });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open threads view' }));
+
+    expect(
+      await screen.findByRole('button', { current: true, name: 'Open threads view' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('child')).toBeInTheDocument();
+    expect(onUnmount).not.toHaveBeenCalled();
   });
 });
