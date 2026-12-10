@@ -36,6 +36,47 @@ describe('truncateTranscript', () => {
     });
   });
 
+  it('cuts text without spaces between words at a word boundary', () => {
+    const japanese = `はい ${'今日は会議があります。'.repeat(100)}`;
+
+    const { text } = truncateTranscript(japanese, 800);
+
+    expect(text.length).toBeGreaterThan(780);
+    expect(japanese.startsWith(text.slice(0, -1))).toBe(true);
+  });
+
+  it('never splits an emoji before the ellipsis', () => {
+    const { text } = truncateTranscript(`${'x'.repeat(799)}😀${'x'.repeat(10)}`, 800);
+
+    expect(text).not.toMatch(/[\uD800-\uDBFF]…$/);
+  });
+
+  describe('without Intl.Segmenter', () => {
+    const { Segmenter } = Intl;
+
+    beforeEach(() => {
+      Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: undefined });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: Segmenter });
+    });
+
+    it('cuts at the last space', () => {
+      expect(truncateTranscript('one two three', 10)).toEqual({
+        isTruncated: true,
+        text: 'one two…',
+      });
+    });
+
+    it('cuts inside a word that has no space before the limit, without splitting an emoji', () => {
+      expect(truncateTranscript(`${'x'.repeat(3)}😀${'x'.repeat(3)}`, 4)).toEqual({
+        isTruncated: true,
+        text: 'xxx…',
+      });
+    });
+  });
+
   it('ignores leading and trailing whitespace', () => {
     expect(truncateTranscript(`  ${'a'.repeat(10)}\n\n`, 10)).toEqual({
       isTruncated: false,

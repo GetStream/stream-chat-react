@@ -64,6 +64,7 @@ export const VoiceRecordingTranscript = ({
       {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
       {transcript.isTruncated && (
         <button
+          aria-haspopup='dialog'
           className={`${rootClassName}__view-full-button`}
           onClick={openFullTranscript}
           type='button'

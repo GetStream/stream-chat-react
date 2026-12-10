@@ -154,7 +154,7 @@ describe('VoiceRecordingTranscript', () => {
       renderTranscript({ text: LONG_TEXT });
 
       expect(screen.getByText(LONG_TEXT_SHOWN)).toBeInTheDocument();
-      expect(queryViewFull()).toBeInTheDocument();
+      expect(queryViewFull()).toHaveAttribute('aria-haspopup', 'dialog');
     });
 
     it('takes a custom character limit', () => {

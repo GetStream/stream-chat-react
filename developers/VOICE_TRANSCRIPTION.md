@@ -81,7 +81,7 @@ All sections are drawn with the mobile components. On the web, the "sheet" is a 
 
 ### Character count instead of line count
 
-Line counts are known only after the text renders, so a button decided by lines would appear a frame late on every platform. The design therefore cuts the transcript by character count: past `TRANSCRIPT_CHARACTER_LIMIT` (800, overridable through the `characterLimit` prop) the text is cut at the last whole word, ends with "…" and offers "View full transcript". There is no collapse or chevron; the design replaced them with the cut in December 2026 ([design thread](https://getstream.slack.com/archives/C0A3JU6C6G3/p1796895444878259)).
+Line counts are known only after the text renders, so a button decided by lines would appear a frame late on every platform. The design therefore cuts the transcript by character count: past `TRANSCRIPT_CHARACTER_LIMIT` (800, overridable through the `characterLimit` prop) the text is cut at the last whole word (word boundaries from `Intl.Segmenter`, so languages written without spaces are cut correctly; the last space where `Intl.Segmenter` is missing), ends with "…" and offers "View full transcript". There is no collapse or chevron; the design replaced them with the cut in December 2026 ([Figma, "Voice Message – Long Transcript"](https://www.figma.com/design/BJppI3JYlPy3XeEu5MZY1E/SDK-Design-System?node-id=29696-141876)).
 
 ## 5. Architecture
 
