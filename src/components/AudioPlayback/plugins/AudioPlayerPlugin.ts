@@ -10,7 +10,8 @@ export type AudioPlayerPlugin = {
   onError?(ctx: AudioPlayerPluginContext & RegisterAudioPlayerErrorParams): void;
   /**
    * Called as playback advances, after any download and buffering, until it returns `true`. A
-   * start it does not handle is reported again on the next progress.
+   * start it does not handle is reported again on the next progress. One that throws is logged and
+   * not called again.
    */
   onPlaybackStarted?(ctx: AudioPlayerPluginContext): boolean;
   onRemove?(ctx: AudioPlayerPluginContext): void;

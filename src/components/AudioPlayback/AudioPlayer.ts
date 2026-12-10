@@ -617,10 +617,21 @@ export class AudioPlayer {
 
     this.plugins.forEach(({ id, onPlaybackStarted }) => {
       if (!onPlaybackStarted || this._pluginIdsThatHandledPlaybackStart.has(id)) return;
-      if (onPlaybackStarted({ player: this })) {
+      if (this.pluginHandlesPlaybackStart(onPlaybackStarted)) {
         this._pluginIdsThatHandledPlaybackStart.add(id);
       }
     });
+  }
+
+  private pluginHandlesPlaybackStart(
+    onPlaybackStarted: NonNullable<AudioPlayerPlugin['onPlaybackStarted']>,
+  ) {
+    try {
+      return onPlaybackStarted({ player: this });
+    } catch (error) {
+      defaultRegisterAudioPlayerError({ error: error as Error });
+      return true;
+    }
   }
 
   registerError = (params: RegisterAudioPlayerErrorParams) => {

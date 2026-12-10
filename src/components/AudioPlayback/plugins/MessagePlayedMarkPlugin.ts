@@ -19,7 +19,7 @@ export type PlaybackStartedParams = {
 /**
  * Decides what starting a message's audio does. Called as playback advances, after any download
  * and buffering, until it returns `true`; returning `false` asks to be called again on the next
- * progress.
+ * progress. A handler that throws is logged and not called again for that player.
  */
 export type HandlePlaybackStarted = (params: PlaybackStartedParams) => boolean;
 

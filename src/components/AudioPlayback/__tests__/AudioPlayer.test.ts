@@ -723,5 +723,23 @@ describe('AudioPlayer', () => {
       expect(handling.onPlaybackStarted).toHaveBeenCalledTimes(1);
       expect(deferring.onPlaybackStarted).toHaveBeenCalledTimes(2);
     });
+
+    it('logs a throwing plugin once and still reports the start to the other plugins', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const playbackStartError = new Error('handler failed');
+      const throwing = makePlaybackStartPlugin('ThrowingPlugin', () => {
+        throw playbackStartError;
+      });
+      const handling = makePlaybackStartPlugin('HandlingPlugin');
+      const player = makePlayer({ plugins: [throwing.plugin, handling.plugin] });
+
+      await player.play();
+      progressTo(player, 0.25);
+      progressTo(player, 0.5);
+
+      expect(throwing.onPlaybackStarted).toHaveBeenCalledTimes(1);
+      expect(handling.onPlaybackStarted).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith('[AUDIO PLAYER]', playbackStartError);
+    });
   });
 });
