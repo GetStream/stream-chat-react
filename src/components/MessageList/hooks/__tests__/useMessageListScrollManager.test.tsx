@@ -586,6 +586,42 @@ describe('useMessageListScrollManager', () => {
       expect(scrollToBottom).not.toHaveBeenCalled();
     });
 
+    it('leaves the list alone while it shows a message the user jumped to', () => {
+      const scrollToBottom = vi.fn();
+      const Comp = (props: { messages: LocalMessage[]; scrollHeight: number }) => {
+        const updateScrollTop = useMessageListScrollManager({
+          ...defaultInputs,
+          focusedMessageId: props.messages[17].id,
+          messages: props.messages,
+          scrollContainerMeasures: () => ({
+            offsetHeight: 100,
+            scrollHeight: props.scrollHeight,
+            scrollTop: 300,
+          }),
+          scrollToBottom,
+        });
+
+        useEffect(() => updateScrollTop(300));
+
+        return <div />;
+      };
+
+      const messages = generateWindow(1, 20);
+      const { rerender } = render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={messages} scrollHeight={400} />
+        </ChatProvider>,
+      );
+
+      rerender(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={transcribedLastMessage(messages)} scrollHeight={460} />
+        </ChatProvider>,
+      );
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
     it('leaves an empty list alone when it renders again', () => {
       const scrollToBottom = renderUpdate({
         getNextMessages: () => [],

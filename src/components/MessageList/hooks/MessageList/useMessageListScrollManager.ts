@@ -262,8 +262,9 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
       // transcript).
       else {
         const listGrewTaller = newMeasures.scrollHeight > prevMeasures.scrollHeight;
+        const isShowingJumpTarget = !!focusedMessageId;
 
-        if (listGrewTaller && wasAtBottom) {
+        if (listGrewTaller && wasAtBottom && !isShowingJumpTarget) {
           scrollToBottom();
         }
 
