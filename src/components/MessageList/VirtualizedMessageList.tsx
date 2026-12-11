@@ -469,6 +469,7 @@ const VirtualizedMessageListWithContext = (
   const listHiddenRef = useRef(false);
   const { messageSetKey } = useMessageSetKey({
     focusSignal: messageFocusSignal,
+    hasMoreNewer,
     messages,
   });
 

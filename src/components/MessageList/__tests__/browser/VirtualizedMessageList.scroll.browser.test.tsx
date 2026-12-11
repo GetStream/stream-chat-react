@@ -186,6 +186,63 @@ describe('VirtualizedMessageList in a real browser', () => {
     });
   });
 
+  it('B-36 keeps the list shown and at the bottom while new messages prune the oldest', async () => {
+    // With `maxLoadedItems` (a livestream, say), each message that arrives while the list is at its
+    // bottom drops the oldest loaded one. That is not a new set of messages: the list must not
+    // remount, which react-virtuoso 4 would answer by hiding the list to position it again. It
+    // follows the new messages, and scrolling up afterwards moves the content by exactly the
+    // distance scrolled (the scenario's invariants).
+    const MAX_LOADED = 50;
+    await runScenario(
+      'B-36-pruned-at-bottom',
+      {
+        beforeRender: (channel) => {
+          channel.messagePaginator.updateConfig({ maxLoadedItems: MAX_LOADED });
+          return Promise.resolve();
+        },
+      },
+      async ({ mounted, step }) => {
+        const initialFirstId = mounted.channel.messagePaginator.items?.[0]?.id;
+        let hiddenFrames = 0;
+        let sampling = true;
+        const sampler = (async () => {
+          while (sampling) {
+            if (!isListVisible(mounted.frame)) hiddenFrames += 1;
+            await nextFrame();
+          }
+        })();
+        for (let i = 1; i <= 5; i += 1) {
+          await step(`pruned message ${i}`, () => receiveMessage(mounted, mounted.other));
+          expectAtBottom(mounted.frame);
+        }
+        sampling = false;
+        await sampler;
+
+        const items = mounted.channel.messagePaginator.items ?? [];
+        expect(items[0]?.id, 'the oldest messages were pruned').not.toBe(initialFirstId);
+        expect(items.length, 'loaded messages stay at the cap').toBeLessThanOrEqual(
+          MAX_LOADED,
+        );
+        expect(hiddenFrames, 'frames the list was hidden').toBe(0);
+        expect(
+          readVisibleItems(mounted.frame).some(
+            (item) => item.id === mounted.history[mounted.history.length - 1].id,
+          ),
+          'the newest message is shown',
+        ).toBe(true);
+
+        await step('scroll up', () => scrollBy(mounted.frame, -900));
+        await step('scroll up again', () => scrollBy(mounted.frame, -900));
+        await step('scroll to bottom', () => scrollToBottom(mounted.frame));
+        expectAtBottom(mounted.frame);
+        await step('pruned message after scrolling back', () =>
+          receiveMessage(mounted, mounted.other),
+        );
+        expectAtBottom(mounted.frame);
+      },
+    );
+  });
+
   it('B-06 ends at the bottom after a burst of messages with smooth scrolling', async () => {
     await runScenario('B-06-burst', {}, async ({ mounted, step }) => {
       await step(

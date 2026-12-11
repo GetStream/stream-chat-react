@@ -33,6 +33,38 @@ describe('useMessageSetKey', () => {
     expect(result.current).toBe(mounted);
   });
 
+  describe('the oldest messages dropped from the top', () => {
+    const setupWithNewer = (initial: LocalMessage[], hasMoreNewer: boolean) =>
+      renderHook(
+        ({ hasMoreNewer, messages }) =>
+          useMessageSetKey({ hasMoreNewer, messages }).messageSetKey,
+        { initialProps: { hasMoreNewer, messages: initial } },
+      );
+
+    it('keeps the key when new messages prune the oldest at the newest messages', () => {
+      // `maxLoadedItems`: each message that arrives drops the oldest loaded one.
+      const { rerender, result } = setupWithNewer(set('a', 'b', 'c'), false);
+      const mounted = result.current;
+      rerender({ hasMoreNewer: false, messages: set('b', 'c', 'd') });
+      rerender({ hasMoreNewer: false, messages: set('c', 'd', 'e') });
+      expect(result.current).toBe(mounted);
+    });
+
+    it('keeps the key when the first message is deleted', () => {
+      const { rerender, result } = setupWithNewer(set('a', 'b', 'c'), false);
+      const mounted = result.current;
+      rerender({ hasMoreNewer: false, messages: set('b', 'c') });
+      expect(result.current).toBe(mounted);
+    });
+
+    it('renews the key for a jump to the newest messages that overlap an older window', () => {
+      const { rerender, result } = setupWithNewer(set('a', 'b', 'c'), true);
+      const before = result.current;
+      rerender({ hasMoreNewer: false, messages: set('b', 'c', 'd') });
+      expect(result.current).not.toBe(before);
+    });
+  });
+
   it('renews the key when a page overlapping the previous one replaces it from above', () => {
     // A jump to a message just above the loaded page: older messages before the previous first
     // one, the previous newest ones gone.
