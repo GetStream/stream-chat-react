@@ -22,7 +22,7 @@ jobs:
     runs-on: { group: github-public-amd64 }
     name: ESLint, Prettier & Types
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-node
 
@@ -43,7 +43,7 @@ jobs:
       contents: read
     name: Build & Validate
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-node
 
@@ -55,12 +55,6 @@ jobs:
       - name: Validate ESM bundle with Node ${{ env.NODE_VERSION }}
         run: yarn validate-esm
 
-      - name: Validate main entry does not pull in ai-components
-        run: yarn validate-entry-isolation
-
-      - name: Validate A2UI and OpenUI read no colour the AI tokens leave unset
-        run: yarn validate-ai-ui-tokens
-
       - name: Validate translations are in sync with source
         # `yarn build` above already ran build-translations, which regenerates keys.ts from the
         # t() call sites and runtimeDefaults.ts. A diff here means the author changed a call site
@@ -69,15 +63,13 @@ jobs:
         run: git diff --exit-code -- src/i18n/keys.ts
 
       - name: Build the example apps
-        # Type-checks and bundles every `examples/*` workspace (vite, tutorial, ai-chatbot, ai-ui-gallery, cookbook) against
+        # Type-checks and bundles every `examples/*` workspace (vite, tutorial, cookbook) against
         # the `dist` built above, so an SDK change that breaks an example (or a stream-chat API one
         # relies on) fails here. None of the builds need Stream credentials.
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
         run: yarn examples:build
 
       - name: Cache Build Output
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./dist
           key: '${{ env.BUILD_CACHE_KEY }}'
@@ -90,7 +82,7 @@ jobs:
       # Codecov authenticates the coverage upload with a GitHub OIDC token.
       id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-node
 
@@ -98,7 +90,7 @@ jobs:
         run: yarn coverage
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           verbose: true
           use_oidc: true
@@ -179,7 +171,7 @@ jobs:
       NODE_ENV: production
       DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'master' && 'production' || 'preview' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-node
         env:
@@ -187,7 +179,7 @@ jobs:
 
       - name: Recover Build Output
         id: build-cache
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ./dist
           key: '${{ env.BUILD_CACHE_KEY }}'

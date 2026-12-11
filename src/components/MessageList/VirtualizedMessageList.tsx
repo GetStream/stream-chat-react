@@ -17,6 +17,7 @@ import {
   useUnreadMessagesNotificationVirtualized,
 } from './hooks/VirtualizedMessageList';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 import { useScrollerViewport } from './hooks/VirtualizedMessageList/useScrollerViewport';
 import { useAfterInitialLocation } from './hooks/VirtualizedMessageList/useAfterInitialLocation';
 import { useStickToBottomOnGrowth } from './hooks/VirtualizedMessageList/useStickToBottomOnGrowth';
@@ -83,7 +84,6 @@ import type {
   PaginationDirection,
   ChannelState as StreamChannelState,
   TimestampNS,
-  UnreadSnapshotState,
   UserResponse,
 } from 'stream-chat';
 import type { UnknownType } from '../../types/types';
@@ -206,7 +206,6 @@ function calculateInitialTopMostItemIndex(
   return { align: 'end', index: messages.length - 1 } as const;
 }
 
-const unreadStateSnapshotSelector = (state: UnreadSnapshotState) => state;
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   messageFocusSignal: state.signal,
 });
@@ -318,10 +317,7 @@ const VirtualizedMessageListWithContext = (
     messageFocusSignalSelector,
   );
 
-  const channelUnreadUiState = useStateStore(
-    messagePaginator.unreadStateSnapshot,
-    unreadStateSnapshotSelector,
-  );
+  const channelUnreadUiState = useStateStore(messagePaginator.unreadStateSnapshot);
   const focusedMessageId = messageFocusSignal?.messageId;
 
   const virtuoso = useRef<VirtuosoHandle>(null);
@@ -505,10 +501,12 @@ const VirtualizedMessageListWithContext = (
     messageListIsThread: isThreadList,
   });
 
+  usePruningSuspension({ isMessageListScrolledToBottom });
+
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
     threadList: isThreadList,
   });
 

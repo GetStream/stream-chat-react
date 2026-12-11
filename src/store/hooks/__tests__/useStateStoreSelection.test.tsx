@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { StateStore } from '@stream-io/state-store';
 
-import { useStateStore } from '../useStateStore';
+import { useStateStore as useBindingStateStore } from '@stream-io/state-store/react-bindings';
+
+import { useStateStore } from '..';
 
 type State = {
   count: number;
@@ -21,6 +23,10 @@ const optionalKeySelector = (state: State) =>
     : { count: state.count, label: state.label };
 
 describe('useStateStore', () => {
+  it('is the hook from the state-store React bindings', () => {
+    expect(useStateStore).toBe(useBindingStateStore);
+  });
+
   it('returns the current selection and follows store changes', () => {
     const store = new StateStore<State>(initialState);
     const { result } = renderHook(() => useStateStore(store, countSelector));
@@ -56,18 +62,24 @@ describe('useStateStore', () => {
 
   it('returns a new selection when it loses a key', () => {
     const store = new StateStore<State>({ ...initialState, label: 'old' });
-    const { rerender, result } = renderHook(() =>
-      useStateStore(store, optionalKeySelector),
-    );
+    const { result } = renderHook(() => useStateStore(store, optionalKeySelector));
 
     expect(result.current).toEqual({ count: 0, label: 'old' });
 
-    // The store's own selector comparison does not notify when a key is dropped, so the next
-    // render reads the snapshot.
     act(() => store.partialNext({ label: undefined }));
-    rerender();
 
     expect(result.current).toEqual({ count: 0 });
+  });
+
+  it('returns a new array selection when the array shrinks', () => {
+    const store = new StateStore<State>({ ...initialState, items: ['a', 'b'] });
+    const { result } = renderHook(() => useStateStore(store, itemsSelector));
+
+    expect(result.current).toEqual(['a', 'b']);
+
+    act(() => store.partialNext({ items: ['a'] }));
+
+    expect(result.current).toEqual(['a']);
   });
 
   it('returns a new array selection when the array grows with the same prefix', () => {

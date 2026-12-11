@@ -3,8 +3,6 @@ import type { WSConnectionState } from 'stream-chat';
 import { useChatContext } from '../../../context/ChatContext';
 import { useStateStore } from '../../../store';
 
-const identity = (state: WSConnectionState) => state;
-
 /**
  * The client's WebSocket status, as held by `client.wsConnection`.
  *
@@ -18,5 +16,5 @@ const identity = (state: WSConnectionState) => state;
  */
 export const useWSConnectionState = (): WSConnectionState | undefined => {
   const { client } = useChatContext();
-  return useStateStore(client?.wsConnection.state, identity);
+  return useStateStore(client?.wsConnection.state);
 };

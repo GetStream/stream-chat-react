@@ -22,8 +22,8 @@ import {
   isVoiceRecordingAttachment,
   MessageSearchSource,
   POLL_ONLY_COMPOSITION_MIDDLEWARE_ID,
+  SCHEDULED_MESSAGE_COMPOSITION_MIDDLEWARE_ID,
   SearchController,
-  USER_DATA_INJECTION_MIDDLEWARE_ID,
   UserSearchSource,
 } from 'stream-chat';
 import {
@@ -57,21 +57,28 @@ import {
 import { ChatSkipNavigation } from './AccessibilityNavigation/ChatSkipNavigation.tsx';
 import { SlotGeometryProvider } from 'stream-chat-react/slot-geometry';
 import { AlsoSentInChannelIndicator } from './ChatLayout/AlsoSentInChannelIndicator.tsx';
+import { ConfiguredScheduledMessageListDialog } from './ChannelDetail/ConfiguredChannelDetail.tsx';
+import {
+  CalendarDateInput,
+  ConfirmScheduledMessageDelete,
+  TimeComboboxInput,
+} from './ScheduledMessages';
 import { useAdditiveWorkspaceNavigation } from './ChatLayout/useAdditiveWorkspaceNavigation.ts';
-import { ChannelsPanels, ThreadsPanels } from './ChatLayout/Panels.tsx';
-import { SidebarProvider } from './ChatLayout/SidebarContext.tsx';
+import { chatViewSlotRenderers } from './ChatLayout/Panels';
+import { ChannelsView, ThreadsView } from './ChatLayout/Views';
+import { SidebarProvider } from './Sidebar/SidebarContext.tsx';
 import {
   ChatViewSelectorWidthSync,
   PanelLayoutStyleSync,
   SidebarLayoutSync,
-} from './ChatLayout/Resize.tsx';
+} from './ChatLayout/Resize';
 import {
+  getFocusTargetsFromUrl,
   getInitialChannelIdFromUrl,
   getInitialChatViewFromUrl,
   getInitialThreadIdFromUrl,
   WorkspaceUrlSync,
-} from './ChatLayout/WorkspaceUrlSync.tsx';
-import { getFocusTargetsFromUrl } from './ChatLayout/focusUrlParam.ts';
+} from './ChatLayout/UrlSync';
 import { LoadingScreen } from './LoadingScreen/LoadingScreen.tsx';
 import {
   resolveSingleChannel,
@@ -101,6 +108,7 @@ import {
   ConfigurableStartRecordingAudioButton,
 } from './ComposerPreviews/ConfigurableComposerPreviews.tsx';
 import { ConfigurablePollCreationDialogControls } from './ComposerPreviews/ConfigurablePollCreationDialogControls.tsx';
+import { ConfigurableScheduledMessageItem } from './ComposerPreviews/ConfigurableScheduledMessageItem.tsx';
 import { ConfigurableMessageBubbleContent } from './MessageBubble/ConfigurableMessageBubbleContent.tsx';
 import { applySimulatedListQueryFailures, StreamDebugHandles } from './Debug';
 import {
@@ -109,26 +117,13 @@ import {
   uploadToCdn,
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
+import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
 } from './DocumentTitleManager';
 
-const PUBLIC_VITE_EXAMPLE_API_KEY = 'xzwhhgtazy6h';
-
 init({ data });
-
-const parseUserIdFromToken = (token: string): string | undefined => {
-  try {
-    const [, payload] = token.split('.');
-
-    if (!payload) return undefined;
-
-    return JSON.parse(atob(payload))?.user_id;
-  } catch {
-    return undefined;
-  }
-};
 
 const apiKey =
   new URLSearchParams(window.location.search).get('api_key') ||
@@ -199,22 +194,11 @@ const useUser = () => {
     localStorage.setItem('user_id', userId);
   }, [userId]);
 
-  const environment =
-    apiKey === PUBLIC_VITE_EXAMPLE_API_KEY
-      ? 'public-shared-chat-redesign'
-      : 'shared-chat-redesign';
-
+  // An expired URL token is replaced, or every reconnect would fail with it.
   const tokenProvider = useCallback(() => {
-    if (token && userId === parseUserIdFromToken(token)) {
-      return Promise.resolve(token);
-    }
-    const url = new URL('https://pronto.getstream.io/api/auth/create-token');
-    url.searchParams.set('environment', environment);
-    url.searchParams.set('user_id', userId);
-    return fetch(url.toString())
-      .then((response) => response.json())
-      .then((data) => data.token as string);
-  }, [environment, userId]);
+    if (token && isUsableUserToken(token, userId)) return Promise.resolve(token);
+    return fetchUserToken({ apiKey, userId });
+  }, [userId]);
 
   return { tokenProvider, userId, userImage, userName };
 };
@@ -583,11 +567,12 @@ const App = () => {
       // While the Poll preview shows, the poll dialog attaches the poll to the message being
       // composed (ConfigurablePollCreationDialogControls). Without the poll-only step the poll is
       // sent with the text and attachments rather than as a message of its own, and the composer
-      // clears after the send. Restored when the preview is turned off, since this setup re-runs.
+      // clears after the send. Restored when the preview is turned off, since this setup re-runs:
+      // after the scheduling check, where the SDK puts it, so a blocked schedule still stops first.
       if (pollDisabled) {
         composer.compositionMiddlewareExecutor.insert({
           middleware: [createPollOnlyCompositionMiddleware(composer)],
-          position: { after: USER_DATA_INJECTION_MIDDLEWARE_ID },
+          position: { after: SCHEDULED_MESSAGE_COMPOSITION_MIDDLEWARE_ID },
           unique: true,
         });
       } else {
@@ -634,14 +619,14 @@ const App = () => {
   const chatViews = useMemo(
     () => ({
       channels: (
-        <ChannelsPanels
+        <ChannelsView
           iconOnly={chatView.iconOnly}
           initialChannelId={initialChannelId ?? undefined}
           itemSet={chatViewSelectorItemSet}
         />
       ),
       threads: (
-        <ThreadsPanels iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
+        <ThreadsView iconOnly={chatView.iconOnly} itemSet={chatViewSelectorItemSet} />
       ),
     }),
     [chatView.iconOnly, initialChannelId],
@@ -700,6 +685,11 @@ const App = () => {
         MessageBubbleContent: ConfigurableMessageBubbleContent,
         MessageComposerPreviews: ConfigurableComposerPreviews,
         PollCreationDialogControls: ConfigurablePollCreationDialogControls,
+        ScheduledMessageItem: ConfigurableScheduledMessageItem,
+        ScheduledMessageListDialog: ConfiguredScheduledMessageListDialog,
+        ScheduledMessageDeleteAlert: ConfirmScheduledMessageDelete,
+        ScheduleDateInput: CalendarDateInput,
+        ScheduleTimeInput: TimeComboboxInput,
         StartRecordingAudioButton: ConfigurableStartRecordingAudioButton,
         MessageUI: InlineEditableMessage,
         ...messageUiOverrides,
@@ -740,6 +730,7 @@ const App = () => {
                   deriveWorkspaceNavigation={deriveWorkspaceNavigation}
                   dialogManagerId={globalDialogManager}
                   layouts={chatViewLayouts}
+                  slotRenderers={chatViewSlotRenderers}
                   views={chatViews}
                 >
                   <WorkspaceUrlSync />

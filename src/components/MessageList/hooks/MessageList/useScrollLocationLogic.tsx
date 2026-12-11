@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useMessageListScrollManager } from './useMessageListScrollManager';
+import { useStayAtBottomOnShrink } from './useStayAtBottomOnShrink';
 import type { LocalMessage } from 'stream-chat';
 
 const getOffsetFromDocument = (element: HTMLElement) => {
@@ -34,6 +35,28 @@ const stopMomentumScrolling = (element: HTMLElement) => {
   return () => {
     element.style.overflowY = previousOverflowY;
   };
+};
+
+const anchorsScrollNatively = (element: HTMLElement) =>
+  typeof CSS !== 'undefined' &&
+  !!CSS.supports?.('overflow-anchor', 'auto') &&
+  window.getComputedStyle(element).overflowAnchor !== 'none';
+
+const findTopVisibleRow = (listElement: HTMLElement) => {
+  const { clientHeight, scrollTop } = listElement;
+  const viewportBottom = scrollTop + clientHeight;
+  const rows = Array.from(listElement.querySelectorAll<HTMLElement>('[data-message-id]'));
+
+  for (const element of rows) {
+    const offset = getOffsetWithin(element, listElement);
+    const isAboveViewport = offset + element.offsetHeight <= scrollTop;
+    if (isAboveViewport) continue;
+
+    const topVisibleRow = offset < viewportBottom ? { element, offset } : undefined;
+    return topVisibleRow;
+  }
+
+  return undefined;
 };
 
 export type UseScrollLocationLogicParams = {
@@ -166,12 +189,16 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
 
       isRestoringOlderAnchorRef.current = true;
 
-      // Held until the restore settles: the fling would reclaim the position on frames we skip.
+      const followsLayoutShifts = !anchorsScrollNatively(listElement);
       let resumeScrolling: (() => void) | undefined;
+      let trackedRow: ReturnType<typeof findTopVisibleRow>;
 
-      const applyAnchor = () => {
-        if (cancelled) return true;
+      const resumeMomentumScrolling = () => {
+        resumeScrolling?.();
+        resumeScrolling = undefined;
+      };
 
+      const placeAnchor = () => {
         const anchorElement = listElement.querySelector<HTMLElement>(
           `[data-message-id='${anchor.id}']`,
         );
@@ -192,6 +219,21 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         return true;
       };
 
+      const measureLayoutShift = () => {
+        if (!trackedRow?.element.isConnected) return 0;
+
+        const layoutShift =
+          getOffsetWithin(trackedRow.element, listElement) - trackedRow.offset;
+        return layoutShift;
+      };
+
+      const followLayoutShift = (layoutShift: number) => {
+        if (!followsLayoutShifts) return;
+
+        resumeScrolling ??= stopMomentumScrolling(listElement);
+        listElement.scrollTop += layoutShift;
+      };
+
       const cleanup = () => {
         cancelled = true;
         frameQueued = false;
@@ -203,17 +245,20 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
           clearTimeout(settleTimeoutId);
         }
         resizeObserver?.disconnect();
-        resumeScrolling?.();
-        resumeScrolling = undefined;
+        resumeMomentumScrolling();
       };
 
-      // Keep correcting against the same anchor until the DOM stops shifting.
+      // Keep correcting against the row the user reads until the DOM stops shifting.
       const queueNextFrame = () => {
         if (cancelled || frameQueued) return;
         frameQueued = true;
         animationFrameId = window.requestAnimationFrame(() => {
           frameQueued = false;
-          const isStable = applyAnchor();
+          resumeMomentumScrolling();
+          const layoutShift = measureLayoutShift();
+          const isStable = layoutShift === 0;
+          if (!isStable) followLayoutShift(layoutShift);
+          trackedRow = findTopVisibleRow(listElement);
           stableFrameCount = isStable ? stableFrameCount + 1 : 0;
 
           if (stableFrameCount >= 2) {
@@ -225,7 +270,8 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
         });
       };
 
-      stableFrameCount = applyAnchor() ? 1 : 0;
+      stableFrameCount = placeAnchor() ? 1 : 0;
+      trackedRow = findTopVisibleRow(listElement);
       queueNextFrame();
 
       // Late media or layout changes can move the anchor again, so a resize restarts the settle
@@ -305,8 +351,6 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
 
   const updateScrollTop = useMessageListScrollManager({
     captureAnchor,
-    // Another adjustment while the anchor is being restored would fight it for the position.
-    disableScrollManagement: isRestoringOlderAnchorRef.current,
     focusedMessageId,
     hasMoreNewer,
     justReachedLatestMessageSet,
@@ -314,6 +358,7 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
     loadMoreScrollThreshold,
     messages,
     onScrollBy: (scrollBy) => {
+      anchorRestoreCleanupRef.current?.();
       listElement?.scrollBy({ top: scrollBy });
     },
     restoreAnchor,
@@ -327,6 +372,17 @@ export const useScrollLocationLogic = (params: UseScrollLocationLogicParams) => 
     scrollToBottom,
     showNewMessages: () => setHasNewMessages(true),
     suppressAutoscroll,
+  });
+
+  const isStayAtBottomPaused = useCallback(
+    () => isRestoringOlderAnchorRef.current || !!focusedMessageId,
+    [focusedMessageId],
+  );
+
+  useStayAtBottomOnShrink({
+    isPaused: isStayAtBottomPaused,
+    listElement,
+    scrolledUpThreshold,
   });
 
   // Declared after the autoscroll layout effects and the scroll manager's, so all of them see the

@@ -55,92 +55,6 @@ export const deTranslations = {
   'a11y.interactionAnnouncements.voiceMessageSent.ariaLabel': 'Sprachnachricht gesendet',
   'a11y.interactionAnnouncements.voiceRecordingAttached.ariaLabel':
     'Sprachaufnahme angehängt',
-  'aiComponents.a2ui.choicePickerFilter.placeholder': 'Suchen',
-  'aiComponents.attachmentPreview.deleteAttachment.ariaLabel': 'Anhang löschen',
-  'aiComponents.attachmentPreview.unknownFileName.text': 'Unbekannter Dateiname',
-  'aiComponents.branchSwitcher.next.ariaLabel': 'Nächste Version',
-  'aiComponents.branchSwitcher.previous.ariaLabel': 'Vorherige Version',
-  'aiComponents.branchSwitcher.versions.ariaLabel': 'Version {{ index }} von {{ total }}',
-  'aiComponents.chart.loading.text': 'Diagramm wird geladen...',
-  'aiComponents.chart.unknownType.text': 'Unbekannter Diagrammtyp',
-  'aiComponents.chatOptions.chatOptions.ariaLabel': 'Chat-Optionen',
-  'aiComponents.chatOptions.removeOption.ariaLabel': 'Option entfernen: {{ option }}',
-  'aiComponents.conversation.loadingOlderMessages.ariaLabel':
-    'Ältere Nachrichten werden geladen',
-  'aiComponents.conversation.scrollToLatest.ariaLabel': 'Zur neuesten Nachricht scrollen',
-  'aiComponents.messageAttachment.file.text': 'Datei',
-  'aiComponents.messageAttachment.image.text': 'Bild',
-  'aiComponents.messageComposer.cancelEditing.ariaLabel': 'Bearbeiten abbrechen',
-  'aiComponents.messageComposer.editing.text': 'Wird bearbeitet',
-  'aiComponents.messageComposer.speechToText.ariaLabel': 'Spracheingabe starten',
-  'aiComponents.messageComposer.textInput.placeholder': 'Stelle eine Frage...',
-  'aiComponents.messageParts.unsupportedStep.text':
-    'Ein Schritt, den diese App-Version nicht anzeigen kann',
-  'aiComponents.reasoning.thinking.title': 'Denkt nach…',
-  'aiComponents.reasoning.thinkingFor.title': 'Denkt nach… {{ duration }}',
-  'aiComponents.reasoning.thoughtFor.title': '{{ duration }} nachgedacht',
-  'aiComponents.reasoning.thoughtProcess.title': 'Denkprozess',
-  'aiComponents.replyActions.badResponse.ariaLabel': 'Schlechte Antwort',
-  'aiComponents.replyActions.copied.ariaLabel': 'Kopiert',
-  'aiComponents.replyActions.copy.ariaLabel': 'Kopieren',
-  'aiComponents.replyActions.goodResponse.ariaLabel': 'Gute Antwort',
-  'aiComponents.replyActions.regenerate.ariaLabel': 'Neu generieren',
-  'aiComponents.replyActions.replyActions.ariaLabel': 'Antwortaktionen',
-  'aiComponents.replyActions.share.ariaLabel': 'Teilen',
-  'aiComponents.stateIndicator.brewingUpAnAnswer.text': 'Ich braue eine Antwort zusammen',
-  'aiComponents.stateIndicator.channelingMyInnerEinstein.text':
-    'Ich channele meinen inneren Einstein',
-  'aiComponents.stateIndicator.connectingTheDots.text': 'Ich verbinde die Punkte',
-  'aiComponents.stateIndicator.consultingTheAiGods.text': 'Ich befrage die KI-Götter',
-  'aiComponents.stateIndicator.cookingUpSomethingGood.text':
-    'Ich koche etwas Feines zusammen',
-  'aiComponents.stateIndicator.crunchingTheNumbers.text': 'Ich zerkaue die Zahlen',
-  'aiComponents.stateIndicator.firingUpTheNeurons.text': 'Ich werfe die Neuronen an',
-  'aiComponents.stateIndicator.puttingOnMyThinkingCap.text':
-    'Ich setze meine Denkerkappe auf',
-  'aiComponents.stateIndicator.readingTheDigitalTeaLeaves.text':
-    'Ich lese die digitalen Teeblätter',
-  'aiComponents.stateIndicator.summoningMyInnerGenius.text':
-    'Ich beschwöre mein inneres Genie',
-  'aiComponents.stateIndicator.thinkingReallyHard.text': 'Ich denke angestrengt nach',
-  'aiComponents.stateIndicator.workingMyMagic.text': 'Ich lasse meine Magie wirken',
-  'aiComponents.suggestions.suggestions.ariaLabel': 'Vorschläge',
-  'aiComponents.toolApproval.allow.label': 'Erlauben',
-  'aiComponents.toolApproval.answerNotSent.text':
-    'Deine Antwort konnte nicht gesendet werden. Versuche es erneut.',
-  'aiComponents.toolApproval.arguments.ariaLabel': 'Was gesendet wird',
-  'aiComponents.toolApproval.arguments.label': 'Was gesendet wird',
-  'aiComponents.toolApproval.dontAllow.label': 'Nicht erlauben',
-  'aiComponents.toolAuthorization.answerNotSent.text':
-    'Deine Antwort konnte nicht gesendet werden. Versuche es erneut.',
-  'aiComponents.toolAuthorization.connect.label': 'Verbinden',
-  'aiComponents.toolAuthorization.connectedTo.text': 'Mit {{ provider }} verbunden',
-  'aiComponents.toolAuthorization.connecting.label': 'Verbinden…',
-  'aiComponents.toolAuthorization.notConnected.text': 'Nicht verbunden',
-  'aiComponents.toolAuthorization.notNow.label': 'Nicht jetzt',
-  'aiComponents.toolAuthorization.popupBlocked.text':
-    'Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups und versuche es erneut.',
-  'aiComponents.toolAuthorization.signInCouldntOpen.text':
-    'Die Anmeldung konnte nicht geöffnet werden. Versuche es erneut.',
-  'aiComponents.toolAuthorization.signInDidntComplete.text':
-    'Die Anmeldung wurde nicht abgeschlossen.',
-  'aiComponents.toolAuthorization.signInExpired.text': 'Diese Anmeldung ist abgelaufen.',
-  'aiComponents.toolCall.cancelled.text': 'Abgebrochen',
-  'aiComponents.toolCall.declined.text': 'Abgelehnt',
-  'aiComponents.toolCall.didntComplete.text': 'Nicht abgeschlossen',
-  'aiComponents.toolCall.waitingForApproval.text': 'Wartet auf Bestätigung',
-  'aiComponents.toolCall.waitingForDevice.text': 'Wartet auf das Gerät',
-  'aiComponents.toolCall.waitingForSignIn.text': 'Wartet auf deine Anmeldung',
-  'aiComponents.userMessage.cancelEdit.label': 'Abbrechen',
-  'aiComponents.userMessage.edit.ariaLabel': 'Bearbeiten',
-  'aiComponents.userMessage.editInput.ariaLabel': 'Nachricht bearbeiten',
-  'aiComponents.userMessage.saveEdit.label': 'Speichern',
-  'aiComponents.voiceVisualization.connecting.text': 'Verbinde',
-  'aiComponents.voiceVisualization.listening.text': 'Hört zu',
-  'aiComponents.voiceVisualization.ready.text': 'Bereit',
-  'aiComponents.voiceVisualization.speaking.text': 'Spricht',
-  'aiComponents.voiceVisualization.thinking.text': 'Denkt nach',
-  'aiComponents.voiceVisualization.voiceAgent.ariaLabel': 'Sprachagent: {{ state }}',
   'aiState.indicator.generating.label': 'Wird erstellt...',
   'aiState.indicator.thinking.label': 'Denkt nach...',
   'attachment.actions.giphyActions.ariaLabel': 'Giphy-Aktionen',
@@ -157,6 +71,13 @@ export const deTranslations = {
   'attachment.modalGallery.openImageGallery.label': 'Bild in der Galerie öffnen',
   'attachment.unableRenderCard.text': 'dieser Inhalt konnte nicht angezeigt werden',
   'attachment.visibilityDisclaimer.onlyVisible.text': 'Nur für dich sichtbar',
+  'attachment.voiceRecording.transcript.language.text':
+    'Transkribiert auf {{ languages }}',
+  'attachment.voiceRecording.transcript.noSpeech.text': 'Keine Sprache erkannt',
+  'attachment.voiceRecording.transcript.title': 'Transkript',
+  'attachment.voiceRecording.transcript.unavailable.text': 'Transkript nicht verfügbar',
+  'attachment.voiceRecording.transcript.viewFull.label':
+    'Vollständiges Transkript anzeigen',
   'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label':
     'In der Aufnahme kann nicht gesucht werden',
   'audioPlayback.audioPlayerNotifications.failedPlayRecording.label':
@@ -283,6 +204,12 @@ export const deTranslations = {
   'channelDetail.channelMembersView.members.title_one': '{{ count }} Mitglied',
   'channelDetail.channelMembersView.members.title_other': '{{ count }} Mitglieder',
   'channelDetail.listLoaded.text': 'Liste geladen',
+  'channelDetail.navButton.channelInfo.title': 'Kanalinfo',
+  'channelDetail.navButton.files.title': 'Dateien',
+  'channelDetail.navButton.media.title': 'Fotos & Videos',
+  'channelDetail.navButton.members.title': 'Mitglieder',
+  'channelDetail.navButton.pinnedMessages.title': 'Angeheftete Nachrichten',
+  'channelDetail.navButton.scheduledMessages.title': 'Geplant',
   'channelDetail.pinnedMessagesEmpty.noPinnedMessages.text':
     'Keine angepinnten Nachrichten',
   'channelDetail.pinnedMessagesEmpty.pinMessageSee.text':
@@ -376,10 +303,12 @@ export const deTranslations = {
   'common.downloadAttachment.title': 'Anhang herunterladen',
   'common.editMessage.text': 'Nachricht bearbeiten',
   'common.emptyMessage.text': 'Leere Nachricht...',
+  'common.errorBlockingUser.text': 'Fehler beim Blockieren des Benutzers',
   'common.errorDeletingMessage.label': 'Fehler beim Löschen der Nachricht',
   'common.errorMutingUser.label': 'Fehler beim Stummschalten eines Benutzers ...',
   'common.errorPinningMessage.label': 'Fehler beim Anpinnen der Nachricht',
   'common.errorRemovingMessagePin.label': 'Fehler beim Entfernen der Pinnnadel',
+  'common.errorUnblockingUser.text': 'Fehler beim Aufheben der Blockierung',
   'common.errorUnmutingUser.label': 'Fehler beim Aufheben der Stummschaltung ...',
   'common.failedLeaveChannel.text': 'Kanal konnte nicht verlassen werden',
   'common.lastActivity.ariaLabel': 'Letzte Aktivität: {{ time }}',
@@ -414,6 +343,7 @@ export const deTranslations = {
   'common.unblock.ariaLabel': 'Blockierung aufheben',
   'common.unmute.title': 'Stummschaltung aufheben',
   'common.unmuted.label': 'Die Stummschaltung von {{ user }} wurde aufgehoben',
+  'common.unnamedChannel.text': 'Unbenannter Kanal',
   'common.unpin.title': 'Loslösen',
   'common.unsupportedAttachment.text': 'Nicht unterstützter Anhang',
   'common.userBlocked.text': 'Benutzer blockiert',
@@ -657,9 +587,15 @@ export const deTranslations = {
   'messageComposer.sendChannelCheckbox.alsoSendDirectMessage.label':
     'Auch als Direktnachricht senden',
   'messageComposer.stopAiGeneration.stopAiGeneration.ariaLabel': 'KI-Generierung stoppen',
+  'messageList.channelMessages.ariaLabel': 'Nachrichten in {{ channelName }}',
+  'messageList.messages.ariaLabel': 'Nachrichten',
   'messageList.newMessageNotification.newMessages.label': 'Neue Nachrichten!',
   'messageList.scrollLatestMessage.jumpLatestMessage.ariaLabel':
     'Zur neuesten Nachricht springen',
+  'messageList.threadReplies.ariaLabel': 'Thread-Antworten',
+  'messageList.threadRepliesInChannel.ariaLabel':
+    'Antworten an {{ userName }} in {{ channelName }}',
+  'messageList.threadRepliesToUser.ariaLabel': 'Antworten an {{ userName }}',
   'messageList.unreadMessagesNotification.markMessagesRead.ariaLabel':
     'Nachrichten als gelesen markieren',
   'messageList.unreadMessagesNotification.unread.text_one': '{{count}} ungelesen',
@@ -698,6 +634,7 @@ export const deTranslations = {
   'notification.messageJumpToLatestFailed':
     'Sprung zur neuesten Nachricht fehlgeschlagen',
   'notification.messageSendFailed': 'Senden der Nachricht fehlgeschlagen',
+  'notification.messageTranscribeFailed': 'Transkription fehlgeschlagen',
   'notification.messageUpdateFailed': 'Bearbeiten der Nachricht fehlgeschlagen',
   'notification.locationShareFailed': 'Standort konnte nicht geteilt werden',
   'notification.pollCreateFailed': 'Umfrage konnte nicht erstellt werden',
@@ -814,6 +751,122 @@ export const deTranslations = {
   'relativeTime.weeksAgo_one': 'vor {{ count }} Wo.',
   'relativeTime.weeksAgo_other': 'vor {{ count }} Wo.',
   'relativeTime.yesterday': 'Gestern',
+  'scheduledMessages.banner.failedToSend_one': '{{ count }} nicht gesendet',
+  'scheduledMessages.banner.failedToSend_other': '{{ count }} nicht gesendet',
+  'scheduledMessages.banner.limitReached_one':
+    '{{ scheduled }} von {{ count }} geplanten Nachricht',
+  'scheduledMessages.banner.limitReached_other':
+    '{{ scheduled }} von {{ count }} geplanten Nachrichten',
+  'scheduledMessages.banner.scheduledFor': 'Geplant für {{ time }}',
+  'scheduledMessages.banner.scheduledMessages_one': '{{ count }} geplante Nachricht',
+  'scheduledMessages.banner.scheduledMessages_other': '{{ count }} geplante Nachrichten',
+  'scheduledMessages.banner.scheduledReplies_one': '{{ count }} geplante Antwort',
+  'scheduledMessages.banner.scheduledReplies_other': '{{ count }} geplante Antworten',
+  'scheduledMessages.blockedByModeration': 'Von der Moderation blockiert',
+  'scheduledMessages.cancel': 'Abbrechen',
+  'scheduledMessages.cancelEdit.ariaLabel': 'Bearbeitung abbrechen',
+  'scheduledMessages.cancelSchedulingAgain.ariaLabel': 'Erneutes Planen abbrechen',
+  'scheduledMessages.cantSendInThisChannel':
+    'Nicht verfügbar: Du kannst in diesem Kanal keine Nachrichten senden',
+  'scheduledMessages.channelFrozenNotice':
+    'Dieser Kanal ist eingefroren. Geplante Nachrichten werden nicht gesendet',
+  'scheduledMessages.chooseALaterTime': 'Wähle einen späteren Zeitpunkt',
+  'scheduledMessages.chooseAnEarlierTime': 'Wähle einen früheren Zeitpunkt',
+  'scheduledMessages.clickTheArrowNextToTheSendButton':
+    'Klicke in einem Kanal auf den Pfeil neben der Senden-Schaltfläche, um eine Nachricht zu planen.',
+  'scheduledMessages.copyText': 'Text kopieren',
+  'scheduledMessages.couldntCopyTheText': 'Der Text konnte nicht kopiert werden',
+  'scheduledMessages.couldntDeleteTheScheduledMessageTryAgain':
+    'Die geplante Nachricht konnte nicht gelöscht werden. Versuche es erneut',
+  'scheduledMessages.couldntLoadScheduledMessages':
+    'Geplante Nachrichten konnten nicht geladen werden',
+  'scheduledMessages.couldntRescheduleTheMessageTryAgain':
+    'Die Nachricht konnte nicht neu geplant werden. Versuche es erneut',
+  'scheduledMessages.couldntScheduleMessageTryAgain':
+    'Die Nachricht konnte nicht geplant werden. Versuche es erneut',
+  'scheduledMessages.couldntSendTheMessageTryAgain':
+    'Die Nachricht konnte nicht gesendet werden. Versuche es erneut',
+  'scheduledMessages.couldntSendTryAgain': 'Senden fehlgeschlagen. Versuche es erneut',
+  'scheduledMessages.customTime': 'Eigener Zeitpunkt',
+  'scheduledMessages.date': 'Datum',
+  'scheduledMessages.delete': 'Löschen',
+  'scheduledMessages.deleteScheduledMessage': 'Geplante Nachricht löschen?',
+  'scheduledMessages.edit': 'Bearbeiten',
+  'scheduledMessages.editReschedule': 'Bearbeiten & neu planen',
+  'scheduledMessages.editScheduledMessage': 'Geplante Nachricht bearbeiten',
+  'scheduledMessages.limitReachedMax': 'Limit erreicht (max. {{ max }})',
+  'scheduledMessages.loaded': 'Geplante Nachrichten geladen',
+  'scheduledMessages.loadingScheduledMessages': 'Geplante Nachrichten werden geladen',
+  'scheduledMessages.messageToName': 'Nachricht an {{ name }}',
+  'scheduledMessages.noMessagesFound': 'Keine Nachrichten gefunden',
+  'scheduledMessages.noScheduledMessages': 'Keine geplanten Nachrichten',
+  'scheduledMessages.notSentTheServiceWasDelayed':
+    'Nicht gesendet: Der Dienst war verzögert',
+  'scheduledMessages.notification.alreadySent': 'Bereits gesendet',
+  'scheduledMessages.notification.alreadySentEdit':
+    'Diese Nachricht wurde bereits gesendet',
+  'scheduledMessages.notification.blocked': 'Diese Nachricht kann nicht geplant werden',
+  'scheduledMessages.notification.channelLimit':
+    'Du hast die maximale Anzahl geplanter Nachrichten in diesem Kanal erreicht',
+  'scheduledMessages.notification.conflict': 'Anderswo geändert. Versuche es erneut',
+  'scheduledMessages.notification.disabled': 'Geplante Nachrichten sind deaktiviert',
+  'scheduledMessages.notification.endedEdit':
+    'Diese geplante Nachricht kann nicht mehr bearbeitet werden',
+  'scheduledMessages.notification.forbidden': 'Du kannst hier keine Nachrichten planen',
+  'scheduledMessages.notification.notEditable':
+    'Fehlgeschlagene Nachrichten können nicht bearbeitet werden',
+  'scheduledMessages.notification.sending': 'Diese Nachricht wird gerade gesendet',
+  'scheduledMessages.notification.stillSending':
+    'Wird noch gesendet. Versuche es gleich noch einmal.',
+  'scheduledMessages.notification.updateFailed':
+    'Die geplante Nachricht konnte nicht aktualisiert werden. Versuche es erneut',
+  'scheduledMessages.notification.userLimit':
+    'Du hast die maximale Anzahl geplanter Nachrichten erreicht',
+  'scheduledMessages.openScheduleMessageMenu.ariaLabel':
+    'Menü zum Planen der Nachricht öffnen',
+  'scheduledMessages.openScheduledMessageActions.ariaLabel':
+    'Aktionen für geplante Nachricht öffnen',
+  'scheduledMessages.pickALaterTimeEditingCantSend':
+    'Wähle einen späteren Zeitpunkt. Beim Bearbeiten kann eine Nachricht nicht sofort gesendet werden.',
+  'scheduledMessages.rejectedByTheApp': 'Von der App abgelehnt',
+  'scheduledMessages.reschedule': 'Neu planen',
+  'scheduledMessages.rescheduleMessage': 'Nachricht neu planen',
+  'scheduledMessages.save': 'Speichern',
+  'scheduledMessages.schedule': 'Planen',
+  'scheduledMessages.scheduleAgain': 'Erneut planen',
+  'scheduledMessages.scheduleMessage': 'Nachricht planen',
+  'scheduledMessages.scheduledForTime': 'Geplant für {{ time }}',
+  'scheduledMessages.scheduledMessageActions': 'Aktionen für geplante Nachricht',
+  'scheduledMessages.scheduledMessageSaved': 'Geplante Nachricht gespeichert',
+  'scheduledMessages.scheduledMessageSent': 'Geplante Nachricht gesendet',
+  'scheduledMessages.scheduledMessages': 'Geplante Nachrichten',
+  'scheduledMessages.scheduledReplies': 'Geplante Antworten',
+  'scheduledMessages.schedulingUnavailableNotice':
+    'Du kannst in diesem Kanal keine Nachrichten planen',
+  'scheduledMessages.sendNow': 'Jetzt senden',
+  'scheduledMessages.sendTime': 'Senden: {{ time }}',
+  'scheduledMessages.sending': 'Wird gesendet...',
+  'scheduledMessages.sentInYourTimeZoneTimezone':
+    'Gesendet in deiner Zeitzone ({{ timeZone }})',
+  'scheduledMessages.somethingWentWrongTryAgain':
+    'Etwas ist schiefgelaufen. Versuche es erneut',
+  'scheduledMessages.theMessageNoLongerMeetsTheAppsLimits':
+    'Die Nachricht entspricht nicht mehr den Grenzen der App. Bearbeite sie',
+  'scheduledMessages.thisChannelIsFrozen': 'Dieser Kanal ist eingefroren',
+  'scheduledMessages.thisChannelNowNeedsApprovalScheduleItAgain':
+    'Dieser Kanal erfordert jetzt eine Freigabe. Plane die Nachricht erneut',
+  'scheduledMessages.thisChannelWasDeleted': 'Dieser Kanal wurde gelöscht',
+  'scheduledMessages.thisMessageToNameWontBeSentThis':
+    'Diese Nachricht an {{ name }} wird nicht gesendet. Das kann nicht rückgängig gemacht werden.',
+  'scheduledMessages.thisMessageWontBeSentThisCantBe':
+    'Diese Nachricht wird nicht gesendet. Das kann nicht rückgängig gemacht werden.',
+  'scheduledMessages.threadReply': 'Thread-Antwort:',
+  'scheduledMessages.time': 'Uhrzeit',
+  'scheduledMessages.view': 'Anzeigen',
+  'scheduledMessages.viewAll': 'Alle anzeigen',
+  'scheduledMessages.youCantSendMessagesInThisChannel':
+    'Du kannst in diesem Kanal keine Nachrichten senden',
+  'scheduledMessages.youreNoLongerAllowedToPostHere': 'Du darfst hier nicht mehr posten',
   'search.bar.clearSearch.ariaLabel': 'Suche leeren',
   'search.bar.exitSearch.ariaLabel': 'Suche beenden',
   'search.resultItem.selectUserChannel.ariaLabel': 'Benutzerkanal auswählen: {{ name }}',

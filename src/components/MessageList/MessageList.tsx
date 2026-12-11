@@ -13,7 +13,9 @@ import {
   MESSAGE_VIEWED_THRESHOLDS,
 } from './messageFocus';
 import { getMessageSourceKey } from './messageSourceKey';
+import { useHasVerticalOverflow } from './hooks/useHasVerticalOverflow';
 import { useMarkRead } from './hooks/useMarkRead';
+import { usePruningSuspension } from './hooks/usePruningSuspension';
 
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import {
@@ -38,13 +40,13 @@ import { defaultRenderMessages } from './renderMessages';
 import { useStableId } from '../UtilityComponents/useStableId';
 import { useThreadContext } from '../Threads';
 import { useThreadHead } from './hooks/useThreadHead';
+import { useMessageListAriaLabel } from './hooks/useMessageListAriaLabel';
 
 import type {
   MessageFocusSignalState,
   MessagePaginatorState,
   PaginationDirection,
   TimestampNS,
-  UnreadSnapshotState,
 } from 'stream-chat';
 import type { ListEdge } from '../ListStates';
 import type { GetGroupStyles, ProcessMessagesParams } from './utils';
@@ -75,7 +77,6 @@ const messagePaginatorStateSelector = (state: MessagePaginatorState) => ({
   messages: state.items ?? [],
 });
 
-const unreadStateSnapshotSelector = (state: UnreadSnapshotState) => state;
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   messageFocusSignal: state.signal,
 });
@@ -145,7 +146,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [paginatorRef],
   );
 
-  const { customClasses } = useChatContext();
+  const { client, customClasses } = useChatContext();
 
   const {
     MessageListWrapper = 'ul',
@@ -171,10 +172,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     [messagePaginator],
   );
 
-  const channelUnreadUiState = useStateStore(
-    messagePaginator.unreadStateSnapshot,
-    unreadStateSnapshotSelector,
-  );
+  const channelUnreadUiState = useStateStore(messagePaginator.unreadStateSnapshot);
   const { messageFocusSignal } = useStateStore(
     messagePaginator.messageFocusSignal,
     messageFocusSignalSelector,
@@ -211,10 +209,12 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
     messageListIsThread: isThreadList,
   });
 
+  usePruningSuspension({ isMessageListScrolledToBottom });
+
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
     threadList: isThreadList,
   });
 
@@ -233,7 +233,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
 
   const lastOwnMessage = useLastOwnMessage({
     messages,
-    ownUserId: channel.getClient().user?.id,
+    ownUserId: client.user?.id,
   });
 
   const elements = useMessageListElements({
@@ -331,6 +331,17 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   // never an empty view.
   const showEmptyListIndicator = !isThreadList && elements.length === 0;
 
+  // The scroll container is a named region, and a tab stop only while there is something to scroll
+  // with the keyboard. Otherwise it is still focusable by click or script, so focus stays on it when
+  // its content shrinks to fit it.
+  const listIsScrollable = useHasVerticalOverflow(listElement);
+  const ariaLabel = useMessageListAriaLabel();
+  const scrollContainerProps = {
+    'aria-label': ariaLabel,
+    role: 'region',
+    tabIndex: listIsScrollable ? 0 : -1,
+  };
+
   const dialogManagerId = isThreadList
     ? `message-list-dialog-manager-thread-${id}`
     : `message-list-dialog-manager-${id}`;
@@ -372,7 +383,9 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
             // empty state, otherwise the paginator below. Scrolling the wrapper to the bottom
             // would move the paginator out of view.
             ref={showEmptyListIndicator ? setListElement : undefined}
-            tabIndex={0}
+            // Around the paginator the wrapper does not scroll, but stays focusable so that focus
+            // given to it while it held the empty state survives the first message.
+            {...(showEmptyListIndicator ? scrollContainerProps : { tabIndex: -1 })}
           >
             {showEmptyListIndicator ? (
               <MessageListEmptyUI />
@@ -386,6 +399,7 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
                 }
                 loadNextOnScrollToTop={canPaginateReplies ? loadOlderMessages : undefined}
                 onScroll={onScroll}
+                {...scrollContainerProps}
                 {...restInternalInfiniteScrollProps}
                 ref={setPaginatorElement}
                 threshold={loadMoreScrollThreshold}

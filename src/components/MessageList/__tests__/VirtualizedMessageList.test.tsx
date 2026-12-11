@@ -169,6 +169,31 @@ describe('VirtualizedMessageList', () => {
     expect(result.container).toMatchSnapshot();
   });
 
+  it('renders after the current user is removed from its channel', async () => {
+    const { channel, client } = await createChannel(true);
+    const list = () => (
+      <Chat client={client}>
+        <Channel channel={channel}>
+          <VirtualizedMessageList />
+        </Channel>
+      </Chat>
+    );
+    let result: RenderResult;
+    await act(() => {
+      result = render(list());
+    });
+
+    act(() => {
+      client.dispatchEvent({
+        cid: channel.cid,
+        type: 'notification.removed_from_channel',
+      } as never);
+    });
+
+    expect(channel.pendingDisposal).toBe(true);
+    expect(() => result.rerender(list())).not.toThrow();
+  });
+
   // The `VirtualMessage` override has to beat `MessageUI`, but only for messages rendered by this
   // list. The list applies it by overriding `MessageUI` for its own subtree, so these assert on
   // what `useComponentContext()` resolves to inside vs. outside the list. Virtuoso renders no
@@ -649,6 +674,38 @@ describe('VirtualizedMessageList', () => {
         expect(
           await screen.findByTestId(NEW_MESSAGE_NOTIFICATION_TEST_ID),
         ).toBeInTheDocument();
+      });
+
+      describe('pruning', () => {
+        const scrollBackToBottom = () =>
+          act(() => {
+            virtuosoProps[virtuosoProps.length - 1].atBottomStateChange(true);
+          });
+
+        it('suspends pruning while scrolled up', async () => {
+          const { channel } = await renderListWithChannel();
+          const setPruningSuspended = vi.spyOn(
+            channel.messagePaginator,
+            'setPruningSuspended',
+          );
+
+          scrollUp();
+
+          expect(setPruningSuspended).toHaveBeenLastCalledWith(true);
+        });
+
+        it('resumes pruning once scrolled back to the bottom', async () => {
+          const { channel } = await renderListWithChannel();
+          const setPruningSuspended = vi.spyOn(
+            channel.messagePaginator,
+            'setPruningSuspended',
+          );
+
+          scrollUp();
+          scrollBackToBottom();
+
+          expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
+        });
       });
     });
 

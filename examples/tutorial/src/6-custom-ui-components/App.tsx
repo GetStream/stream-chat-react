@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type MouseEvent, useEffect } from 'react';
 import type { ChannelFilters, ClientUser, SortParamRequest } from 'stream-chat';
 import { ChannelPaginator } from 'stream-chat';
 import {
@@ -14,7 +14,10 @@ import {
   Thread,
   ThreadHeader,
   useCreateChatClient,
+  useInteractionAnnouncements,
   useMessageContext,
+  useTranslationContext,
+  useWorkspaceNavigation,
   WithComponents,
 } from 'stream-chat-react';
 import {
@@ -22,7 +25,6 @@ import {
   type ChatViewSlotRenderers,
   type DeriveWorkspaceNavigation,
   Slot,
-  useChatViewNavigation,
 } from 'stream-chat-react/slot-layout';
 
 import './layout.css';
@@ -48,31 +50,43 @@ const ellipsis = {
 
 const CustomChannelListItem = ({
   active,
+  avatarName,
   channel,
   displayImage,
   displayTitle,
+  onSelect,
   previewedMessage,
 }: ChannelListItemUIProps) => {
-  // Selection is one navigation model: open the channel into a layout slot.
-  const { open } = useChatViewNavigation();
+  const { openChannel } = useWorkspaceNavigation();
+  const { announceInteraction } = useInteractionAnnouncements();
+  const { t } = useTranslationContext();
+
+  // Undefined when the SDK can't name the channel from its `name` or its members: show the
+  // SDK's own "Unnamed channel" copy.
+  const title = displayTitle ?? t('common.unnamedChannel.text', 'Unnamed channel');
+
+  // A search result passes `onSelect`, which also loads the channel. Otherwise, passing the click
+  // event lets `deriveWorkspaceNavigation` below open the channel beside the current one on
+  // ⌘/ctrl-click, and screen readers hear which channel opened, as with the default row.
+  const handleClick = (event: MouseEvent) => {
+    if (onSelect) return onSelect(event);
+    openChannel(channel, { event });
+    if (!active) announceInteraction('channel.opened', { name: title });
+  };
 
   return (
     <button
       aria-pressed={active}
-      // A plain click replaces the open channel; ⌘/ctrl-click opens it beside, in the other slot.
-      onClick={(event) =>
-        open(
-          { key: channel.cid ?? undefined, kind: 'channel', source: channel },
-          { additive: event.metaKey || event.ctrlKey },
-        )
-      }
+      onClick={handleClick}
       style={{
         width: '100%',
         padding: '12px',
         display: 'flex',
         gap: '12px',
         border: 'none',
-        background: active ? '#d3f2ef' : 'transparent',
+        background: active
+          ? 'var(--str-chat__background-utility-selected)'
+          : 'transparent',
         textAlign: 'left',
         cursor: 'pointer',
         borderRadius: '20px',
@@ -82,14 +96,14 @@ const CustomChannelListItem = ({
       <ChannelAvatar
         imageUrl={displayImage ?? channel.data?.custom?.image}
         size='xl'
-        userName={displayTitle ?? channel.data?.custom?.name ?? 'Channel'}
+        // Null without a channel `name` or, in a DM, the other member's name: the avatar then
+        // shows its person icon.
+        userName={avatarName ?? undefined}
       />
       {/* `minWidth: 0` lets the text column shrink below its content, so a long title or preview
           is cut off with an ellipsis instead of squeezing the avatar out of the row. */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={ellipsis}>
-          {displayTitle ?? channel.data?.custom?.name ?? 'Unnamed Channel'}
-        </div>
+        <div style={ellipsis}>{title}</div>
         {previewedMessage ? (
           <div style={{ ...ellipsis, fontSize: '14px', opacity: 0.75 }}>
             <SummarizedMessagePreview latestMessage={previewedMessage} />
@@ -103,6 +117,10 @@ const CustomChannelListItem = ({
 const CustomMessage = () => {
   const { message } = useMessageContext();
   const isOwnMessage = message.user?.id === userId;
+  // The theme's bubble colors from Step 5, so the custom bubble matches the rest of the app.
+  const color = isOwnMessage
+    ? 'var(--str-chat__chat-text-outgoing)'
+    : 'var(--str-chat__chat-text-incoming)';
 
   return (
     <div
@@ -114,25 +132,26 @@ const CustomMessage = () => {
     >
       <div
         style={{
-          background: isOwnMessage ? '#d3f2ef' : '#ffffff',
+          background: isOwnMessage
+            ? 'var(--str-chat__chat-bg-outgoing)'
+            : 'var(--str-chat__chat-bg-incoming)',
+          color,
           borderRadius: '20px',
           boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
           maxWidth: 'min(80%, 640px)',
           padding: '12px 16px',
         }}
       >
-        <div style={{ color: '#0f172a', fontSize: '13px', fontWeight: 700 }}>
-          {message.user?.name}
-        </div>
-        <div style={{ color: '#334155' }}>{message.text}</div>
+        <div style={{ fontSize: '13px', fontWeight: 700 }}>{message.user?.name}</div>
+        <div>{message.text}</div>
       </div>
     </div>
   );
 };
 
-// One view ("channels") with two generic slots side by side. Each `<Slot>` renders whatever is
-// open in it - a channel or a thread - through `slotRenderers`. Module-scoped so the references are
-// stable (they feed the ChatView layout controller).
+// One view ("channels") with two slots side by side. Each `<Slot/>` renders what is open in it, a
+// channel or a thread, through `slotRenderers`. Declared outside the component, because
+// `<ChatView/>` resets its layout when it gets a new array.
 const chatViewLayouts = [{ id: 'channels' as const, slots: ['left', 'right'] }];
 
 const slotRenderers: ChatViewSlotRenderers = {
@@ -174,23 +193,22 @@ const ChannelsWorkspace = () => (
 );
 
 const App = () => {
-  const [isReady, setIsReady] = useState(false);
   const client = useCreateChatClient({
     apiKey,
     tokenOrProvider: tokenProvider,
     userData: user,
   });
 
-  // Channel-list query config (filters/sort) lives on a `ChannelPaginator`. The list is registered
-  // on `client.channelManager` — the orchestrator instantiated together with the client, which
-  // keeps every registered list in sync with WS events. `<ChannelNavigation>` renders one list per
-  // registered paginator.
+  // A `ChannelPaginator` holds the channel list's filters and sort order, and the channels it has
+  // loaded. Registered on `client.channelManager`, the list stays up to date as messages and other
+  // events arrive. `<ChannelNavigation/>` renders one list per registered paginator.
   useEffect(() => {
     if (!client) return;
     const paginator = new ChannelPaginator({
       client,
       filters,
       id: 'channels:default',
+      paginatorOptions: { pageSize: 10 },
       sort,
     });
     client.channelManager.insertPaginator({ paginator });
@@ -199,35 +217,7 @@ const App = () => {
     };
   }, [client]);
 
-  useEffect(() => {
-    if (!client) return;
-
-    const initChannel = async () => {
-      // The id includes the user's id, so each user creates a channel of their own: `members`
-      // only applies when `Channel.watch()` creates the channel, not when it already exists.
-      const channel = client.channel('messaging', `react-tutorial-${userId}`, {
-        members: [userId],
-        // custom channel fields live under `custom` since v10
-        custom: {
-          image: 'https://getstream.io/random_png/?name=react-v14',
-          name: 'Talk about React',
-        },
-      });
-
-      // `Channel` binds a channel to its subtree; it does not query one, so initializing is the
-      // caller's job. `channel.watch()` sends nothing for a channel already watched and loaded, and
-      // joins a watch in flight, so a re-run of this effect still sends one request at most.
-      await channel.watch();
-      setIsReady(true);
-    };
-
-    initChannel().catch((error) => {
-      console.error('Failed to initialize tutorial channel', error);
-    });
-  }, [client]);
-
   if (!client) return <div>Setting up client & connection...</div>;
-  if (!isReady) return <div>Loading tutorial channel...</div>;
 
   return (
     <WithComponents
