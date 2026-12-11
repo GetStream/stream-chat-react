@@ -5,23 +5,11 @@ import type { StreamChat } from 'stream-chat';
 
 import { Chat } from '../../components/Chat';
 import { getTestClientWithUser } from '../../mock-builders';
-import {
-  isBlockableUser,
-  type UserBlockNotificationTypes,
-  useUserBlock,
-  type UseUserBlockParams,
-} from '../useUserBlock';
+import { isBlockableUser, useUserBlock, type UseUserBlockParams } from '../useUserBlock';
 
 const ownUserId = 'own-user';
 const otherUserId = 'other-user';
 const emitter = 'UseUserBlockTest';
-
-const customNotificationTypes: UserBlockNotificationTypes = {
-  blockFailed: 'custom:block:failed',
-  blockSucceeded: 'custom:block:success',
-  unblockFailed: 'custom:unblock:failed',
-  unblockSucceeded: 'custom:unblock:success',
-};
 
 const renderUseUserBlock = (
   client: StreamChat,
@@ -155,27 +143,6 @@ describe('useUserBlock', () => {
         }),
       }),
     );
-  });
-
-  it('publishes the notification types it is given', async () => {
-    vi.spyOn(client, 'blockUser').mockResolvedValueOnce(fromPartial({}));
-    vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
-    const addSpy = vi.spyOn(client.notifications, 'add');
-    const { result } = renderUseUserBlock(client, {
-      notificationTypes: customNotificationTypes,
-      userId: otherUserId,
-    });
-
-    await act(() => result.current.toggleBlock());
-    act(() => {
-      client.blockedUsers.partialNext({ userIds: [otherUserId] });
-    });
-    await act(() => result.current.toggleBlock());
-
-    const publishedTypes = addSpy.mock.calls.map(
-      ([notification]) => notification.options?.type,
-    );
-    expect(publishedTypes).toEqual(['custom:block:success', 'custom:unblock:failed']);
   });
 
   it('publishes the error messages it is given', async () => {

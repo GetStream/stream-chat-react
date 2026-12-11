@@ -363,7 +363,7 @@ describe('ChannelListItemActionButtons defaults', () => {
             message: 'User blocked',
             options: expect.objectContaining({
               severity: 'success',
-              type: 'api:user:ban:success',
+              type: 'api:user:block:success',
             }),
           }),
         );
@@ -403,7 +403,7 @@ describe('ChannelListItemActionButtons defaults', () => {
             message: 'User unblocked',
             options: expect.objectContaining({
               severity: 'success',
-              type: 'api:user:unban:success',
+              type: 'api:user:unblock:success',
             }),
           }),
         );
@@ -457,7 +457,7 @@ describe('ChannelListItemActionButtons defaults', () => {
             message: 'Failed to block user',
             options: expect.objectContaining({
               severity: 'error',
-              type: 'api:user:ban:failed',
+              type: 'api:user:block:failed',
             }),
           }),
         );
@@ -490,7 +490,7 @@ describe('ChannelListItemActionButtons defaults', () => {
             message: 'Failed to block user',
             options: expect.objectContaining({
               severity: 'error',
-              type: 'api:user:ban:failed',
+              type: 'api:user:unblock:failed',
             }),
           }),
         );

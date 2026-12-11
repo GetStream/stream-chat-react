@@ -5,13 +5,6 @@ import { useNotificationApi } from '../components/Notifications';
 import { useStateStore } from '../store';
 import { useStableCallback } from '../utils';
 
-export type UserBlockNotificationTypes = {
-  blockFailed: string;
-  blockSucceeded: string;
-  unblockFailed: string;
-  unblockSucceeded: string;
-};
-
 export type UserBlockErrorMessages = {
   blockFailed: string;
   unblockFailed: string;
@@ -21,16 +14,15 @@ export type UseUserBlockParams = {
   context: Record<string, unknown>;
   emitter: string;
   errorMessages?: UserBlockErrorMessages;
-  notificationTypes?: UserBlockNotificationTypes;
   userId?: string;
 };
 
-const USER_BLOCK_NOTIFICATION_TYPES: UserBlockNotificationTypes = {
+const USER_BLOCK_NOTIFICATION_TYPES = {
   blockFailed: 'api:user:block:failed',
   blockSucceeded: 'api:user:block:success',
   unblockFailed: 'api:user:unblock:failed',
   unblockSucceeded: 'api:user:unblock:success',
-};
+} as const;
 
 const blockedUsersSelector = ({ userIds }: BlockedUsersState) => ({
   blockedUserIds: userIds,
@@ -46,7 +38,6 @@ export const useUserBlock = ({
   context,
   emitter,
   errorMessages,
-  notificationTypes = USER_BLOCK_NOTIFICATION_TYPES,
   userId,
 }: UseUserBlockParams) => {
   const { client } = useChatContext();
@@ -72,7 +63,7 @@ export const useUserBlock = ({
           emitter,
           message: t('common.userUnblocked.text', 'User unblocked'),
           severity: 'success',
-          type: notificationTypes.unblockSucceeded,
+          type: USER_BLOCK_NOTIFICATION_TYPES.unblockSucceeded,
         });
       } else {
         await client.blockUser(userId);
@@ -81,7 +72,7 @@ export const useUserBlock = ({
           emitter,
           message: t('common.userBlocked.text', 'User blocked'),
           severity: 'success',
-          type: notificationTypes.blockSucceeded,
+          type: USER_BLOCK_NOTIFICATION_TYPES.blockSucceeded,
         });
       }
     } catch (error) {
@@ -91,7 +82,9 @@ export const useUserBlock = ({
         error: toError(error),
         message: isBlocked ? unblockFailed : blockFailed,
         severity: 'error',
-        type: isBlocked ? notificationTypes.unblockFailed : notificationTypes.blockFailed,
+        type: isBlocked
+          ? USER_BLOCK_NOTIFICATION_TYPES.unblockFailed
+          : USER_BLOCK_NOTIFICATION_TYPES.blockFailed,
       });
     }
   });
