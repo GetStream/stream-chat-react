@@ -36,18 +36,20 @@ function computeChannelDisplayName(
 }
 
 /**
- * Channel display name with translation context.
+ * Channel display name, kept up to date as members' users are updated.
  * 1. channel.data.name
- * 2. DM (exactly 2 members): other member's name, then translated "Direct message"
+ * 2. DM (exactly 2 members): other member's name, then `directMessageLabel`
  * 3. Group (3+ members): comma-separated list of 2 other members' names (no ellipsis)
  * 4. undefined otherwise
+ *
+ * @param channel - Channel to name.
+ * @param directMessageLabel - The name of a DM whose other user has no name.
  */
-export const useChannelDisplayName = (
+export const useChannelDisplayNameWithLabel = (
   channel: Channel | undefined,
+  directMessageLabel: string,
 ): string | undefined => {
-  const { client } = useChatContext('useChannelDisplayName');
-  const { t } = useTranslationContext('useChannelDisplayName');
-  const directMessageLabel = t('Direct message');
+  const { client } = useChatContext('useChannelDisplayNameWithLabel');
 
   const [displayName, setDisplayName] = useState<string | undefined>(() =>
     channel
@@ -76,4 +78,15 @@ export const useChannelDisplayName = (
   }, [channel, channel?.data, client, directMessageLabel]);
 
   return displayName;
+};
+
+/**
+ * Channel display name, as `useChannelDisplayNameWithLabel` resolves it, with the translated
+ * "Direct message" for a DM whose other user has no name.
+ */
+export const useChannelDisplayName = (
+  channel: Channel | undefined,
+): string | undefined => {
+  const { t } = useTranslationContext('useChannelDisplayName');
+  return useChannelDisplayNameWithLabel(channel, t('Direct message'));
 };

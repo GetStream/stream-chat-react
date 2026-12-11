@@ -1,8 +1,9 @@
+// Skip links are usually rendered before the app's layout, outside `.str-chat`, where the theme
+// tokens are not set, so each token has a fallback.
 .str-chat__skip-navigation-link {
-  background-color: var(--str-chat__background-color, #fff);
-  border: 1px solid transparent;
+  background-color: var(--str-chat__background-core-app, #fff);
   border-radius: 4px;
-  color: var(--str-chat__text-color, currentColor);
+  color: var(--str-chat__text-primary, #1a1b25);
   left: 0;
   margin: 8px;
   padding: 8px 12px;
@@ -10,11 +11,16 @@
   text-decoration: none;
   top: 0;
   transform: translateY(-200%);
-  z-index: 2;
+  // Above the app's own layers, so the focused link is not painted over by the layout after it.
+  z-index: 1000;
 }
 
 .str-chat__skip-navigation-link:focus,
 .str-chat__skip-navigation-link:focus-visible {
-  border: 1px solid var(--accent-primary);
+  outline: var(
+    --str-chat__focus-outline,
+    2px solid var(--str-chat__border-utility-focused, #005fff)
+  );
+  outline-offset: var(--str-chat__focus-outline-offset, 0);
   transform: translateY(0);
 }

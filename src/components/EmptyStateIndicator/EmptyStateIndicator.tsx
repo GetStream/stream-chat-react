@@ -22,7 +22,7 @@ const UnMemoizedEmptyStateIndicator = (props: EmptyStateIndicatorProps) => {
     return (
       <div className='str-chat__channel-list-empty'>
         <IconMessageBubbles />
-        <p role='listitem'>{text}</p>
+        <p>{text}</p>
       </div>
     );
   }
@@ -32,9 +32,7 @@ const UnMemoizedEmptyStateIndicator = (props: EmptyStateIndicatorProps) => {
     return (
       <div className='str-chat__empty-channel'>
         <IconMessageBubble />
-        <p className='str-chat__empty-channel-text' role='listitem'>
-          {text}
-        </p>
+        <p className='str-chat__empty-channel-text'>{text}</p>
       </div>
     );
   }

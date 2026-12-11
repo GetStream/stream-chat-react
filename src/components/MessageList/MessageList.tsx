@@ -7,6 +7,8 @@ import {
   useScrollLocationLogic,
   useUnreadMessagesNotification,
 } from './hooks/MessageList';
+import { useHasVerticalOverflow } from './hooks/useHasVerticalOverflow';
+import { useMessageListAriaLabel } from './hooks/useMessageListAriaLabel';
 import { useMarkRead } from './hooks/useMarkRead';
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import { UnreadMessagesNotification as DefaultUnreadMessagesNotification } from './UnreadMessagesNotification';
@@ -402,6 +404,10 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
   }, [messageSetBounds, messageSetSignature]);
 
   const id = useStableId();
+  // A tab stop only while there is something to scroll with the keyboard. Otherwise still focusable
+  // by click or script, so focus stays on the list when its content shrinks to fit it.
+  const listIsScrollable = useHasVerticalOverflow(listElement);
+  const ariaLabel = useMessageListAriaLabel({ channel, thread, threadList });
 
   const showEmptyStateIndicator = elements.length === 0 && !threadList;
   const dialogManagerId = threadList
@@ -430,10 +436,12 @@ const MessageListWithContext = (props: MessageListWithContextProps) => {
               processedMessages={enrichedMessages}
             />
             <div
+              aria-label={ariaLabel}
               className={clsx(messageListClass, customClasses?.threadList)}
               onScroll={onScroll}
               ref={setListElement}
-              tabIndex={0}
+              role='region'
+              tabIndex={listIsScrollable ? 0 : -1}
             >
               {showEmptyStateIndicator ? (
                 <EmptyStateIndicator listType={threadList ? 'thread' : 'message'} />

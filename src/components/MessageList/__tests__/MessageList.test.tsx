@@ -18,6 +18,8 @@ import {
 
 import { Chat } from '../../Chat';
 import { MessageList } from '../MessageList';
+import { Thread } from '../../Thread';
+import { ThreadProvider } from '../../Threads';
 import { Channel } from '../../Channel';
 import {
   ChannelStateProvider,
@@ -29,8 +31,17 @@ import {
 import type { ChannelStateContextValue } from '../../../context';
 import { EmptyStateIndicator as EmptyStateIndicatorMock } from '../../EmptyStateIndicator';
 import { mockedApiResponse } from '../../../mock-builders/api/utils';
+import { ResizeObserverMock } from '../../../mock-builders/browser';
 import { nanoid } from 'nanoid';
-import type { Channel as ChannelType, Event, StreamChat } from 'stream-chat';
+import { Thread as ThreadInstance } from 'stream-chat';
+import type {
+  ChannelResponse,
+  Channel as ChannelType,
+  Event,
+  LocalMessage,
+  StreamChat,
+  ThreadResponse,
+} from 'stream-chat';
 import type { ComponentContextValue } from '../../../context';
 import type { MockInstance } from 'vitest';
 import type { ChannelProps } from '../../Channel';
@@ -254,6 +265,269 @@ describe('MessageList', () => {
 
     await waitFor(() => {
       expect(EmptyStateIndicatorMock).toHaveBeenCalledTimes(0);
+    });
+  });
+
+  describe('list container', () => {
+    const listHeights = { client: 300, scroll: 300 };
+
+    // The default test channel has no name of its own, so its region is named after its members;
+    // the tests about the tab stop only need the channel's region.
+    const findChannelRegion = () =>
+      screen.findByRole('region', { name: /^Messages in / });
+
+    const watchChannel = async (
+      data: Partial<ChannelResponse>,
+      members = mockedChannelData.members,
+    ) => {
+      const channelData = generateChannel({
+        channel: data,
+        members,
+        messages: [message1],
+      });
+      // useMockedApis mocks the client's requests; it is not a React hook.
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      useMockedApis(chatClient, [getOrCreateChannelApi(channelData)]);
+      const watched = chatClient.channel('messaging', channelData.channel.id);
+      await watched.watch();
+      return watched;
+    };
+
+    beforeEach(() => {
+      listHeights.client = 300;
+      listHeights.scroll = 300;
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+        () => listHeights.client,
+      );
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+        () => listHeights.scroll,
+      );
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('is a region named after the channel', async () => {
+      const namedChannel = await watchChannel({ name: 'General' });
+      renderComponent({ channelProps: { channel: namedChannel }, chatClient });
+
+      expect(
+        await screen.findByRole('region', { name: 'Messages in General' }),
+      ).toHaveClass('str-chat__message-list');
+    });
+
+    it('is a region named after its members in a channel with no name', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      const memberNames = Object.values(channel.state.members).map(
+        (member) => member.user?.name,
+      );
+      expect(await findChannelRegion()).toHaveAccessibleName(
+        `Messages in ${memberNames.join(', ')}`,
+      );
+    });
+
+    it('is a region named "Messages" when the channel has no display name', async () => {
+      const unnamedChannel = await watchChannel({}, []);
+      renderComponent({ channelProps: { channel: unnamedChannel }, chatClient });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveClass(
+        'str-chat__message-list',
+      );
+    });
+
+    it('is a region named "Messages" in a DM whose other user has no name', async () => {
+      const dm = await watchChannel({}, [
+        generateMember({ user: { id: 'vishal' } }),
+        generateMember({ user: { ...generateUser(), name: undefined } }),
+      ]);
+      renderComponent({ channelProps: { channel: dm }, chatClient });
+
+      expect(await screen.findByRole('region', { name: 'Messages' })).toHaveClass(
+        'str-chat__message-list',
+      );
+    });
+
+    it('gives two channels shown side by side two distinct regions', async () => {
+      const general = await watchChannel({ name: 'General' });
+      const random = await watchChannel({ name: 'Random' });
+      const { container } = render(
+        <Chat client={chatClient}>
+          <Channel channel={general}>
+            <MessageList />
+          </Channel>
+          <Channel channel={random}>
+            <MessageList />
+          </Channel>
+        </Chat>,
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Messages in General' }),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('region', { name: 'Messages in Random' }),
+      ).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    // A thread opened from the channel: its parent message is the channel state's `thread`.
+    const renderChannelThread = (
+      threadChannel: ChannelType,
+      parentMessage: LocalMessage,
+    ) =>
+      render(
+        <Chat client={chatClient}>
+          <Channel channel={threadChannel}>
+            <ChannelStateOverride overrides={{ thread: parentMessage }}>
+              <MessageList messages={[reply1, reply2]} threadList />
+            </ChannelStateOverride>
+          </Channel>
+        </Chat>,
+      );
+
+    it('is a region named after the parent author and the channel in a thread', async () => {
+      const general = await watchChannel({ name: 'General' });
+      renderChannelThread(general, message1);
+
+      expect(
+        await screen.findByRole('region', {
+          name: `Replies to ${user1.name} in General`,
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('leaves out a channel with no name of its own in a thread', async () => {
+      renderChannelThread(channel, message1);
+
+      expect(
+        await screen.findByRole('region', { name: `Replies to ${user1.name}` }),
+      ).toBeInTheDocument();
+    });
+
+    it('is a region named "Thread replies" when the parent author has no name', async () => {
+      renderChannelThread(
+        channel,
+        generateMessage({ user: { ...generateUser(), name: undefined } }),
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Thread replies' }),
+      ).toBeInTheDocument();
+    });
+
+    it('names a thread opened from the threads view after its parent author', async () => {
+      const general = await watchChannel({ name: 'General' });
+      const threadInstance = new ThreadInstance({
+        client: chatClient,
+        threadData: fromPartial<ThreadResponse>({
+          channel: general.data,
+          channel_cid: general.cid,
+          created_at: new Date().toISOString(),
+          latest_replies: [],
+          // The API's message shape, as the threads view receives it.
+          parent_message: {
+            created_at: new Date().toISOString(),
+            id: message1.id,
+            text: message1.text,
+            updated_at: new Date().toISOString(),
+            user: user1,
+          },
+          parent_message_id: message1.id,
+          read: [],
+          reply_count: 1,
+          thread_participants: [],
+          title: 'Thread',
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      render(
+        <Chat client={chatClient}>
+          <ThreadProvider thread={threadInstance}>
+            <Thread />
+          </ThreadProvider>
+        </Chat>,
+      );
+
+      expect(
+        await screen.findByRole('region', {
+          name: `Replies to ${user1.name} in General`,
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('gives two threads shown side by side two distinct regions', async () => {
+      const general = await watchChannel({ name: 'General' });
+      const { container } = render(
+        <Chat client={chatClient}>
+          <Channel channel={general}>
+            <ChannelStateOverride overrides={{ thread: message1 }}>
+              <MessageList messages={[reply1]} threadList />
+            </ChannelStateOverride>
+            <ChannelStateOverride
+              overrides={{ thread: generateMessage({ user: user2 }) }}
+            >
+              <MessageList messages={[reply2]} threadList />
+            </ChannelStateOverride>
+          </Channel>
+        </Chat>,
+      );
+
+      expect(
+        await screen.findByRole('region', {
+          name: `Replies to ${user1.name} in General`,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('region', {
+          name: `Replies to ${user2.name} in General`,
+        }),
+      ).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('is no tab stop while it holds the empty state that fits it', async () => {
+      const { container } = renderComponent({
+        channelProps: { channel },
+        chatClient,
+        msgListProps: { messages: [] },
+      });
+
+      const list = await findChannelRegion();
+      expect(list).toHaveAttribute('tabindex', '-1');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('is no tab stop while its messages fit it', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      expect(await findChannelRegion()).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('is a tab stop while its messages overflow it, to scroll with the keyboard', async () => {
+      listHeights.scroll = 900;
+      renderComponent({ channelProps: { channel }, chatClient });
+
+      expect(await findChannelRegion()).toHaveAttribute('tabindex', '0');
+    });
+
+    it('becomes a tab stop once arriving messages overflow it', async () => {
+      renderComponent({ channelProps: { channel }, chatClient });
+      const list = await findChannelRegion();
+      expect(list).toHaveAttribute('tabindex', '-1');
+
+      listHeights.scroll = 900;
+      const newMessage = generateMessage({ user: user2 });
+      act(() =>
+        dispatchMessageNewEvent(chatClient, newMessage, mockedChannelData.channel),
+      );
+
+      await waitFor(() => {
+        expect(list).toHaveAttribute('tabindex', '0');
+      });
     });
   });
 
