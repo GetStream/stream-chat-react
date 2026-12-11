@@ -3273,18 +3273,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stream-io/state-store@npm:^1.2.0, @stream-io/state-store@npm:^1.4.0":
-  version: 1.4.0
-  resolution: "@stream-io/state-store@npm:1.4.0"
+"@stream-io/state-store@npm:^1.2.0, @stream-io/state-store@npm:^1.4.0, @stream-io/state-store@npm:^1.4.1":
+  version: 1.4.1
+  resolution: "@stream-io/state-store@npm:1.4.1"
   peerDependencies:
     react: ^17 || ^18 || ^19
-    use-sync-external-store: ^1.5.0
   peerDependenciesMeta:
     react:
       optional: true
-    use-sync-external-store:
-      optional: true
-  checksum: 10c0/1ffdda249568297361688f0be77056b6654ee5216ef64b21ce0f0d6e4baccc210506ce815716c7bb46948c623786990e411736056d3c40d2fee7b218002f6ef6
+  checksum: 10c0/101a0593321bb1cdd18fc2ccc70bd9f0873661b804303651c71b7f7292697b1394c324b5bdbe36d4a97a456b5637c8f4b0502882965542d1fe97ad83811e776b
   languageName: node
   linkType: hard
 
@@ -3292,7 +3289,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/stream-chat-react-ai-chatbot@workspace:examples/ai-chatbot"
   dependencies:
-    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/state-store": "npm:^1.4.1"
     "@types/node": "npm:^24.12.2"
     "@types/react": "npm:^19.2.15"
     "@types/react-dom": "npm:^19.2.3"
@@ -3336,7 +3333,7 @@ __metadata:
   resolution: "@stream-io/stream-chat-react-cookbook@workspace:examples/cookbook"
   dependencies:
     "@playwright/test": "npm:^1.60.0"
-    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/state-store": "npm:^1.4.1"
     "@types/leaflet": "npm:^1.9.20"
     "@types/react": "npm:^19.2.15"
     "@types/react-dom": "npm:^19.2.3"
@@ -3381,7 +3378,7 @@ __metadata:
     "@internationalized/date": "npm:^3.12.1"
     "@playwright/test": "npm:^1.60.0"
     "@stream-io/node-sdk": "npm:^0.9.8"
-    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/state-store": "npm:^1.4.1"
     "@types/react": "npm:^19.2.15"
     "@types/react-dom": "npm:^19.2.3"
     "@vitejs/plugin-react": "npm:^6.0.3"
@@ -12134,7 +12131,7 @@ __metadata:
     "@semantic-release/git": "npm:^10.0.1"
     "@semantic-release/github": "npm:^12.0.8"
     "@stream-io/i18n": "npm:^1.1.0"
-    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/state-store": "npm:^1.4.1"
     "@testing-library/dom": "npm:^10.4.1"
     "@testing-library/jest-dom": "npm:^6.9.1"
     "@testing-library/react": "npm:^16.3.2"
