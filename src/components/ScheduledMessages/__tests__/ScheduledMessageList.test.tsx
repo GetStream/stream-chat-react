@@ -8,7 +8,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { SCHEDULED_MESSAGE_FAILURE_REASON, SCHEDULED_MESSAGE_STATUS } from 'stream-chat';
+import {
+  SCHEDULED_MESSAGE_FAILURE_REASON,
+  SCHEDULED_MESSAGE_STATUS,
+  ScheduledMessagePaginator,
+  ScheduledMessagesView,
+} from 'stream-chat';
 import type { PaginatorState, ScheduledMessageResponse, StreamChat } from 'stream-chat';
 
 import { axe } from '../../../../axe-helper';
@@ -22,6 +27,7 @@ import { WithComponents } from '../../../context/WithComponents';
 import { Streami18n } from '../../../i18n';
 import {
   convertDateToTimestamp,
+  generateChannel,
   generateMember,
   generatePoll,
   generateScheduledMessage,
@@ -57,6 +63,7 @@ type RenderListOptions = {
   listProps?: Partial<ScheduledMessageListProps>;
   scheduledMessages?: ScheduledMessageResponse[];
   searchQuery?: string;
+  hasChannelQueryList?: boolean;
 };
 
 /** The list as the dialog renders it: searched with `useScheduledMessagesSearch`. */
@@ -86,13 +93,14 @@ const renderList = async ({
   client: clientArg,
   components = {},
   filter,
+  hasChannelQueryList = true,
   listProps,
   openInComposer,
   scheduledMessages = [],
   searchQuery,
 }: RenderListOptions = {}) => {
   const client = clientArg ?? (await getTestClientWithUser({ id: 'user-id' }));
-  hydrateScheduledMessages(client, cid, scheduledMessages);
+  if (hasChannelQueryList) hydrateScheduledMessages(client, cid, scheduledMessages);
 
   const { t, tDateTimeParser } = await new Streami18n({ language: 'en' }).init();
 
@@ -213,12 +221,78 @@ describe('ScheduledMessageList', () => {
       expect(screen.getByText('No scheduled messages')).toBeInTheDocument();
     });
 
+    it('shows nothing before the channel capabilities load', async () => {
+      await renderList();
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('creates no channel for a list of a channel the client has not loaded', async () => {
+      const client = await getTestClientWithUser({ id: 'user-id' });
+      const unloadedCid = 'messaging:unloaded';
+      const paginator = new ScheduledMessagePaginator({
+        client,
+        filter: { cid: unloadedCid },
+      });
+      paginator.hydrate([]);
+
+      await renderList({
+        client,
+        listProps: { scheduledMessages: new ScheduledMessagesView({ paginator }) },
+      });
+
+      expect(client.channelManager.get(unloadedCid)).toBeUndefined();
+    });
+
     it('shows nothing while the channel can schedule', async () => {
       const { client } = await renderList();
 
       setCapabilities(client, ['send-message', 'schedule-message']);
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('in a channel that cannot fill its list', () => {
+    it('shows the empty state while scheduling is off in the client config, before the channel is queried', async () => {
+      const client = await getTestClientWithUser({ id: 'user-id' });
+      client.config.set({ channel: { scheduledMessages: { enabled: false } } });
+
+      await renderList({ client, hasChannelQueryList: false });
+
+      expect(screen.getByText('No scheduled messages')).toBeInTheDocument();
+    });
+
+    it('keeps the loading state of a list of its own that loads the channel', async () => {
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [
+          generateChannel({
+            channel: {
+              id: 'general',
+              own_capabilities: ['send-message'],
+              type: 'messaging',
+            },
+          }),
+        ],
+        customUser: generateUser({ id: 'user-id' }),
+      });
+      const paginator = new ScheduledMessagePaginator({
+        client,
+        filter: { cid: channel.cid },
+      });
+
+      const { container } = await renderList({
+        client,
+        listProps: { scheduledMessages: new ScheduledMessagesView({ paginator }) },
+      });
+
+      expect(
+        container.querySelector('.str-chat__scheduled-message-list-loading__row'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('No scheduled messages')).not.toBeInTheDocument();
     });
   });
 
