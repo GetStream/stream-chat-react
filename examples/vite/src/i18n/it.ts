@@ -707,6 +707,7 @@ export const itTranslations = {
   'notification.messageJumpToLatestFailed':
     'Impossibile passare al messaggio più recente',
   'notification.messageSendFailed': 'Invio del messaggio non riuscito',
+  'notification.messageTranscribeFailed': 'Trascrizione non riuscita',
   'notification.messageUpdateFailed': 'Modifica del messaggio non riuscita',
   'notification.pollCreateFailed': 'Impossibile creare il sondaggio',
   'notification.pollCreateFailedWithReason':

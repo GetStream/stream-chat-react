@@ -29,6 +29,11 @@
   --str-chat__background-core-elevation-1: #dbeafe; /* channel list and surrounding panels */
   --str-chat__background-core-app: #c7dafc; /* message list background */
 
+  /* Hover and selected overlays, such as a hovered button or the selected channel row.
+     Keep them semi-transparent: buttons draw them on top of their icon. */
+  --str-chat__background-utility-hover: rgba(30, 64, 175, 0.12);
+  --str-chat__background-utility-selected: rgba(30, 64, 175, 0.24);
+
   /* Focus ring */
   --str-chat__border-utility-focused: #1e40af;
 
@@ -54,9 +59,4 @@ body {
 }
 .str-chat__channel {
   width: 100%;
-}
-/* A thread opened beside the channel takes 40% of the width. From Step 4 on, a thread opens
-   in a slot instead and fills it, so this rule doesn't apply there. */
-.str-chat__chat-view__channels > .str-chat__thread {
-  flex: 0 0 40%;
 }

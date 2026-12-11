@@ -11,6 +11,10 @@ export type ContainerMeasures = {
 
 export type UseMessageListScrollManagerParams = {
   captureAnchor: () => { id: string; offsetTop: number } | null;
+  /**
+   * Skips every scroll adjustment while true, still recording the rendered messages and measures.
+   * `MessageList` does not set it. Defaults to false.
+   */
   disableScrollManagement?: boolean;
   /**
    * The ID of the message a jump is bringing into view (the paginator's message-focus signal).
