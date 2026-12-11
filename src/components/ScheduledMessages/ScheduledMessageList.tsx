@@ -108,7 +108,7 @@ export const ScheduledMessageList = ({
   const channel = paginator.cid ? client.channelManager.get(paginator.cid) : undefined;
   const ownerChannel =
     channel?.scheduledMessagesPaginator === paginator ? channel : undefined;
-  const { isUnavailable } = useChannelScheduledMessagesAvailability(ownerChannel);
+  const { isAvailable } = useChannelScheduledMessagesAvailability(ownerChannel);
   const { scheduledMessages } = useScheduledMessages(view);
   const shownMessages = useMemo(
     () => (filter ? scheduledMessages.filter(filter) : scheduledMessages),
@@ -128,8 +128,8 @@ export const ScheduledMessageList = ({
     paginator,
     reload: paginator.reload,
   });
-  const isFirstPageLoading = isFirstPageMissing && !isUnavailable;
-  const canLoadFurther = hasMoreTail && !(isFirstPageMissing && isUnavailable);
+  const isFirstPageLoading = isFirstPageMissing && isAvailable;
+  const canLoadFurther = hasMoreTail && (isAvailable || !isFirstPageMissing);
   const showsNothing = !isFirstPageLoading && !shownMessages.length;
   // stops at a failed page instead of retrying it
   const loadsFurther = showsNothing && canLoadFurther && !lastQueryError;

@@ -20,9 +20,8 @@ export const useChannelScheduledMessagesAvailability = (channel?: Channel) => {
   const { isEnabledByConfig = false } =
     useStateStore(channel?.configState, selectIsEnabledByConfig) ?? {};
 
-  const isUnavailable =
-    !!channel &&
-    (!isEnabledByConfig || (initialized && !channel.scheduledMessagesEnabled));
-  const availability = { initialized, isUnavailable };
+  const isAvailable =
+    !channel || (isEnabledByConfig && (!initialized || channel.scheduledMessagesEnabled));
+  const availability = { initialized, isAvailable };
   return availability;
 };

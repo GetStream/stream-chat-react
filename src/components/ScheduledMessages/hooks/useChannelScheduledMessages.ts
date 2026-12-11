@@ -15,12 +15,12 @@ export const useChannelScheduledMessages = (view: ScheduledMessagesView) => {
   const { client } = useChatContext();
   const { cid } = view.paginator;
   const channel = cid ? client.channelManager.get(cid) : undefined;
-  const { initialized, isUnavailable } = useChannelScheduledMessagesAvailability(channel);
+  const { initialized, isAvailable } = useChannelScheduledMessagesAvailability(channel);
 
   useEffect(() => {
-    if (!channel || !initialized || isUnavailable) return;
+    if (!channel || !initialized || !isAvailable) return;
     channel.ensureScheduledMessagesLoaded();
-  }, [channel, initialized, isUnavailable]);
+  }, [channel, initialized, isAvailable]);
 
   return useScheduledMessages(view);
 };
