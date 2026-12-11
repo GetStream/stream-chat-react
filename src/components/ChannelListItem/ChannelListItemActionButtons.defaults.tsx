@@ -23,6 +23,7 @@ import {
   useDialogOnNearestManager,
 } from '../Dialog';
 import { useNotificationApi } from '../Notifications';
+import { isBlockableUser, useUserBlock } from '../../hooks/useUserBlock';
 import { ChannelListItemActionButtons } from './ChannelListItemActionButtons';
 
 type ChannelActionBehavior = {
@@ -191,61 +192,40 @@ const useDropdownActionButtonProps = ({
   } satisfies ComponentPropsWithoutRef<'button'>;
 };
 
-// Blocks or unblocks the other member of a DM.
-const useBanAction = (): ChannelActionBehavior => {
+const useOtherMemberId = () => {
   const { client } = useChatContext();
-  const { addNotification } = useNotificationApi();
-  const { t } = useTranslationContext();
   const { channel } = useChannelListItemContext();
   const members = useChannelMembersState(channel);
-  const isUserBanned = Object.values(members || {}).some(
-    (member) => member.user?.id !== client.userID && member.banned,
-  );
 
-  const toggle = async () => {
-    try {
-      const otherUserId = Object.keys(channel.state.members).find(
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        (userId) => userId !== client.userID!,
-      );
-      if (!otherUserId) return;
-      if (isUserBanned) {
-        await channel.unbanUser(otherUserId);
-        addNotification({
-          context: { channel },
-          emitter: ChannelListItemActionButtons.name,
-          message: t('common.userUnblocked.text', 'User unblocked'),
-          severity: 'success',
-          type: 'api:user:unban:success',
-        });
-      } else {
-        await channel.banUser(otherUserId, {});
-        addNotification({
-          context: { channel },
-          emitter: ChannelListItemActionButtons.name,
-          message: t('common.userBlocked.text', 'User blocked'),
-          severity: 'success',
-          type: 'api:user:ban:success',
-        });
-      }
-    } catch (error) {
-      addNotification({
-        context: { channel },
-        emitter: ChannelListItemActionButtons.name,
-        error: error instanceof Error ? error : new Error('An unknown error occurred'),
-        message: t('channelListItem.failedBlockUser.text', 'Failed to block user'),
-        severity: 'error',
-        type: 'api:user:ban:failed',
-      });
-    }
-  };
+  const otherMemberId = Object.keys(members).find((userId) => userId !== client.userId);
+
+  return otherMemberId;
+};
+
+const useBlockUserAction = (): ChannelActionBehavior => {
+  const { t } = useTranslationContext();
+  const { channel } = useChannelListItemContext();
+  const otherMemberId = useOtherMemberId();
+  const failedBlockUserMessage = t(
+    'channelListItem.failedBlockUser.text',
+    'Failed to block user',
+  );
+  const { isBlocked, toggleBlock } = useUserBlock({
+    context: { channel },
+    emitter: ChannelListItemActionButtons.name,
+    errorMessages: {
+      blockFailed: failedBlockUserMessage,
+      unblockFailed: failedBlockUserMessage,
+    },
+    userId: otherMemberId,
+  });
 
   return {
-    'aria-pressed': isUserBanned,
-    title: isUserBanned
+    'aria-pressed': isBlocked,
+    title: isBlocked
       ? t('channelListItem.unblockUser.title', 'Unblock User')
       : t('common.blockUser.title', 'Block User'),
-    toggle,
+    toggle: toggleBlock,
   };
 };
 
@@ -361,9 +341,9 @@ const defaultComponents = {
         </ContextMenuButton>
       );
     },
-    Ban() {
+    BlockUser() {
       const { IconNoSign } = useComponentContextIcons();
-      const behaviorProps = useDropdownActionButtonProps(useBanAction());
+      const behaviorProps = useDropdownActionButtonProps(useBlockUserAction());
 
       return (
         <ContextMenuButton
@@ -517,9 +497,9 @@ export const defaultChannelActionSet: ChannelActionItem[] = [
     type: 'archive',
   },
   {
-    Component: defaultComponents.dropdown.Ban,
+    Component: defaultComponents.dropdown.BlockUser,
     placement: 'dropdown',
-    type: 'ban',
+    type: 'blockUser',
   },
   {
     Component: defaultComponents.dropdown.Pin,
@@ -534,11 +514,15 @@ export const defaultChannelActionSet: ChannelActionItem[] = [
 ];
 
 export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionItem[]) => {
+  const { client } = useChatContext();
   const { channel } = useChannelListItemContext();
   const membership = useChannelMembershipState(channel);
+  const otherMemberId = useOtherMemberId();
   const memberCount = channel.data?.member_count ?? 0;
   const connectedUserIsMember = typeof membership.user !== 'undefined';
   const isDirectMessageChannel = connectedUserIsMember && memberCount === 2;
+  const canBlockUser =
+    isDirectMessageChannel && isBlockableUser(otherMemberId, client.userId);
 
   const ownCapabilities = channel.data?.own_capabilities;
 
@@ -551,10 +535,8 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
           return connectedUserIsMember;
         case 'mute':
           return ownCapabilities?.includes('mute-channel');
-        case 'ban':
-          return (
-            isDirectMessageChannel && ownCapabilities?.includes('ban-channel-members')
-          );
+        case 'blockUser':
+          return canBlockUser;
         case 'leave':
           return ownCapabilities?.includes('leave-channel');
         case 'pin':
@@ -565,5 +547,5 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
     });
 
     return filtered;
-  }, [channelActionSet, connectedUserIsMember, ownCapabilities, isDirectMessageChannel]);
+  }, [canBlockUser, channelActionSet, connectedUserIsMember, ownCapabilities]);
 };

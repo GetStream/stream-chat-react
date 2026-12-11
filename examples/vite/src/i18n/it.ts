@@ -377,11 +377,13 @@ export const itTranslations = {
   'common.downloadAttachment.title': 'Scarica allegato',
   'common.editMessage.text': 'Modifica messaggio',
   'common.emptyMessage.text': 'Messaggio vuoto...',
+  'common.errorBlockingUser.text': 'Errore durante il blocco dell’utente',
   'common.errorDeletingMessage.label': 'Errore durante l’eliminazione del messaggio',
   'common.errorMutingUser.label': 'Errore durante il silenziamento di un utente ...',
   'common.errorPinningMessage.label': 'Errore durante il fissaggio del messaggio',
   'common.errorRemovingMessagePin.label':
     'Errore durante la rimozione del messaggio fissato',
+  'common.errorUnblockingUser.text': 'Errore durante lo sblocco dell’utente',
   'common.errorUnmutingUser.label': 'Errore durante la riattivazione di un utente ...',
   'common.failedLeaveChannel.text': 'Impossibile lasciare il canale',
   'common.lastActivity.ariaLabel': 'Ultima attività: {{ time }}',

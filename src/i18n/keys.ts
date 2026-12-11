@@ -310,10 +310,12 @@ export type TranslationCatalog = {
   'common.downloadAttachment.title': 'Download Attachment';
   'common.editMessage.text': 'Edit Message';
   'common.emptyMessage.text': 'Empty message...';
+  'common.errorBlockingUser.text': 'Error blocking user';
   'common.errorDeletingMessage.label': 'Error deleting message';
   'common.errorMutingUser.label': 'Error muting a user ...';
   'common.errorPinningMessage.label': 'Error pinning message';
   'common.errorRemovingMessagePin.label': 'Error removing message pin';
+  'common.errorUnblockingUser.text': 'Error unblocking user';
   'common.errorUnmutingUser.label': 'Error unmuting a user ...';
   'common.failedLeaveChannel.text': 'Failed to leave channel';
   'common.lastActivity.ariaLabel': 'Last activity: {{ time }}';
