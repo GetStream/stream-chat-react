@@ -2491,16 +2491,20 @@ In v14, `scrollSeekPlaceHolder` reached `react-virtuoso` as its deprecated `scro
 - **`followOutput`.** A `followOutput` function you pass must return `false` to not scroll: `undefined` and `null` now mean `'auto'`.
 - **`scrollerRef`.** With `useWindowScroll` or `customScrollParent`, Virtuoso now calls `scrollerRef` with the window or the scroll parent (it used to call nothing).
 - **`additionalVirtuosoProps` values of `undefined`.** Pass a prop or leave it out: an explicit `undefined` (for example `itemSize: undefined`) overrides the list's own value, and Virtuoso 4 does not fall back to its default.
-- **Opening a list.** While it positions a freshly mounted list (opening a channel or thread, a jump to a message or to the latest messages), Virtuoso keeps the list hidden — about a quarter of a second — and shows it in place, where v2 showed it at once and moved it into position over the first frames. Meanwhile `VirtualizedMessageList` renders the `MessageListPositioningUI` slot over the list, which shows the `LoadingIndicator` by default. Set the slot in `WithComponents` to replace it, or to `null` to render nothing; a `LoadingIndicator` set to `null` hides the default too. The slot is rendered at all times with `isPositioning`, so a component can also animate the reveal:
+- **Opening a list.** While it positions a freshly mounted list (opening a channel or thread, a jump to a message or to the latest messages), Virtuoso keeps the list hidden — about a quarter of a second — and shows it in place, where v2 showed it at once and moved it into position over the first frames. Meanwhile `VirtualizedMessageList` renders the `VirtualizedMessageListPositioningUI` slot over the list, which shows the `LoadingIndicator` by default. Set the slot in `WithComponents` to replace it, or to `null` to render nothing; a `LoadingIndicator` set to `null` hides the default too. Only `VirtualizedMessageList` renders it; `MessageList` does not. The slot is rendered at all times with `isPositioning`, inside a container that covers the list, centers its content and lets pointer and wheel input through to the list (`pointer-events: none`), so a component can also animate the reveal without blocking the list once it is shown:
 
   ```tsx
   // A cover in the list's background color over the list, faded out with a CSS opacity
   // transition once the list is positioned: the list appears to fade in.
-  const FadeIn = ({ isPositioning }: MessageListPositioningUIProps) => (
+  // .app-list-cover { position: absolute; inset: 0; background: var(--str-chat__background-core-app); transition: opacity 150ms; }
+  // .app-list-cover--hidden { opacity: 0; }
+  const FadeIn = ({ isPositioning }: VirtualizedMessageListPositioningUIProps) => (
     <div className={clsx('app-list-cover', !isPositioning && 'app-list-cover--hidden')} />
   );
 
-  <WithComponents overrides={{ MessageListPositioningUI: FadeIn }}>…</WithComponents>;
+  <WithComponents overrides={{ VirtualizedMessageListPositioningUI: FadeIn }}>
+    …
+  </WithComponents>;
   ```
 
 - **Scroll position.** Scrolling up through messages not yet rendered keeps the content still; v2 could jump by the difference between estimated and real message heights.

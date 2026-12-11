@@ -53,7 +53,7 @@ import {
   messageRenderer,
 } from './VirtualizedMessageListComponents';
 import { VirtualizedMessageListEmptyUI } from './ListStates';
-import { MessageListPositioningUI as DefaultMessageListPositioningUI } from './MessageListPositioningUI';
+import { VirtualizedMessageListPositioningUI as DefaultVirtualizedMessageListPositioningUI } from './VirtualizedMessageListPositioningUI';
 
 import {
   ScrollToLatestMessageButton as DefaultScrollToLatestMessageButton,
@@ -288,14 +288,14 @@ const VirtualizedMessageListWithContext = (
   const {
     DateSeparator = DefaultDateSeparator,
     GiphyPreviewMessage = DefaultGiphyPreviewMessage,
-    // `null` renders nothing; the default applies only to an unset key.
-    MessageListPositioningUI = DefaultMessageListPositioningUI,
     MessageSystem = DefaultMessageSystem,
     NewMessageNotification = DefaultNewMessageNotification,
     ScrollToLatestMessageButton = DefaultScrollToLatestMessageButton,
     TypingIndicator,
     UnreadMessagesNotification = DefaultUnreadMessagesNotification,
     UnreadMessagesSeparator = DefaultUnreadMessagesSeparator,
+    // `null` renders nothing; the default applies only to an unset key.
+    VirtualizedMessageListPositioningUI = DefaultVirtualizedMessageListPositioningUI,
     VirtualMessage,
   } = useComponentContext();
   // `VirtualMessage` overrides `MessageUI` through this subtree's `ComponentContext`. Memoized so
@@ -748,9 +748,13 @@ const VirtualizedMessageListWithContext = (
                 totalListHeightChanged={totalListHeightChanged}
               />
             </ListPositioningReporterContext.Provider>
-            {/* Virtuoso keeps the list hidden while it positions it (opening the list, a jump). */}
-            {MessageListPositioningUI && (
-              <MessageListPositioningUI isPositioning={isListHidden} />
+            {/* Virtuoso keeps the list hidden while it positions it (opening the list, a jump). The
+                container covers the list and lets input through, so a slot that stays rendered (a
+                cover faded out, say) never blocks clicks or scrolling. */}
+            {VirtualizedMessageListPositioningUI && (
+              <div className='str-chat__virtual-list__positioning'>
+                <VirtualizedMessageListPositioningUI isPositioning={isListHidden} />
+              </div>
             )}
             {/* Only for messages that arrived while the reader was scrolled up. Reading an older
                   window (e.g. after a jump) is signalled by ScrollToLatestMessageButton instead. */}

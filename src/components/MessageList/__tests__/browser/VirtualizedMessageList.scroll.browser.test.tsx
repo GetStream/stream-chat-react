@@ -3,6 +3,7 @@ import type { ListProps } from 'react-virtuoso';
 import { commands } from 'vitest/browser';
 
 import {
+  getScroller,
   isListVisible,
   mountList,
   nextFrame,
@@ -25,7 +26,7 @@ import { expectAtBottom } from './invariants';
 import { runScenario, SCROLL_TARGET_RETRY_WINDOW_MS } from './scenario';
 import { createTrace, RUNTIME } from './trace';
 import { VirtualizedMessageList } from '../../VirtualizedMessageList';
-import type { MessageListPositioningUIProps } from '../../MessageListPositioningUI';
+import type { VirtualizedMessageListPositioningUIProps } from '../../VirtualizedMessageListPositioningUI';
 import type { ComponentContextValue } from '../../../../context';
 
 // Every Virtuoso the SDK renders goes through the probe, which records the calls crossing the
@@ -832,12 +833,20 @@ describe('VirtualizedMessageList in a real browser', () => {
     );
   });
 
-  it('B-35 renders MessageListPositioningUI while the list is hidden to be positioned', async () => {
+  it('B-35 renders VirtualizedMessageListPositioningUI while the list is hidden to be positioned', async () => {
     // Frame by frame from mount until the list shows: the slot must say the list is positioning on
     // every frame it is hidden (react-virtuoso 4 positioning it), and stop once it shows.
+    // The custom slot is a cover over the whole list that stays rendered once the list shows, like
+    // a fade-in: the container the list renders it in must let input through to the list beneath.
     const MARKER = 'positioning-marker';
-    const CustomPositioningUI = ({ isPositioning }: MessageListPositioningUIProps) => (
-      <div data-is-positioning={String(isPositioning)} data-testid={MARKER} />
+    const CustomPositioningUI = ({
+      isPositioning,
+    }: VirtualizedMessageListPositioningUIProps) => (
+      <div
+        data-is-positioning={String(isPositioning)}
+        data-testid={MARKER}
+        style={{ inset: 0, opacity: isPositioning ? 1 : 0, position: 'absolute' }}
+      />
     );
     const watchMount = async (componentOverrides?: Partial<ComponentContextValue>) => {
       const mounted = await mountList({ componentOverrides, measureMount: false });
@@ -846,6 +855,7 @@ describe('VirtualizedMessageList in a real browser', () => {
         customTrue: 0,
         hidden: 0,
         hiddenWithIndicator: 0,
+        hitAfter: '',
         shownWithIndicator: 0,
       };
       const read = () => ({
@@ -855,7 +865,9 @@ describe('VirtualizedMessageList in a real browser', () => {
         custom: mounted.frame
           .querySelector(`[data-testid="${MARKER}"]`)
           ?.getAttribute('data-is-positioning'),
-        indicator: !!mounted.frame.querySelector('.str-chat__virtual-list__positioning'),
+        indicator: !!mounted.frame.querySelector(
+          '.str-chat__virtual-list__positioning .str-chat__loading-indicator',
+        ),
       });
       for (let frames = 0; frames < 240; frames += 1) {
         const state = read();
@@ -868,6 +880,15 @@ describe('VirtualizedMessageList in a real browser', () => {
           const after = read();
           if (state.indicator || after.indicator) counts.shownWithIndicator += 1;
           counts.customFalseAfter = after.custom === 'false';
+          // What a click or the wheel at the list's center reaches once the list shows.
+          const box = getScroller(mounted.frame)!.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          counts.hitAfter = hit?.closest('[data-virtuoso-scroller]')
+            ? 'list'
+            : (hit?.getAttribute('data-testid') ?? hit?.className ?? 'nothing');
           break;
         }
         await nextFrame();
@@ -877,8 +898,10 @@ describe('VirtualizedMessageList in a real browser', () => {
     };
 
     const byDefault = await watchMount();
-    const off = await watchMount({ MessageListPositioningUI: null });
-    const custom = await watchMount({ MessageListPositioningUI: CustomPositioningUI });
+    const off = await watchMount({ VirtualizedMessageListPositioningUI: null });
+    const custom = await watchMount({
+      VirtualizedMessageListPositioningUI: CustomPositioningUI,
+    });
     if (RUNTIME !== 'browser-v2') {
       expect(byDefault.hidden, 'frames hidden while positioned').toBeGreaterThan(0);
     }
@@ -901,6 +924,8 @@ describe('VirtualizedMessageList in a real browser', () => {
       true,
     );
     expect(custom.hiddenWithIndicator, 'default indicator with a custom slot').toBe(0);
+    expect(custom.hitAfter, 'input over a custom slot that stays rendered').toBe('list');
+    expect(byDefault.hitAfter, 'input over the default slot').toBe('list');
   });
 
   it('B-25 releases everything after repeated mounting', async () => {

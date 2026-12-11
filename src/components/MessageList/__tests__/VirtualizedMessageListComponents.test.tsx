@@ -8,7 +8,7 @@ import {
   messageRenderer,
 } from '../VirtualizedMessageListComponents';
 import { VirtualizedMessageListEmptyUI } from '../ListStates';
-import { MessageListPositioningUI } from '../MessageListPositioningUI';
+import { VirtualizedMessageListPositioningUI } from '../VirtualizedMessageListPositioningUI';
 import type { VirtuosoContext } from '../VirtualizedMessageList';
 import {
   generateMessage,
@@ -293,28 +293,32 @@ describe('VirtualizedMessageComponents', () => {
     });
   });
 
-  describe('MessageListPositioningUI', () => {
-    it('should render the LoadingIndicator over the list while it is positioned', () => {
-      const { container } = renderElements(<MessageListPositioningUI isPositioning />, {
-        LoadingIndicator: () => <div>Custom Loading Indicator</div>,
-      });
-      expect(
-        container.querySelector('.str-chat__virtual-list__positioning'),
-      ).toHaveTextContent('Custom Loading Indicator');
+  describe('VirtualizedMessageListPositioningUI', () => {
+    it('should render the LoadingIndicator while the list is positioned', () => {
+      const { container } = renderElements(
+        <VirtualizedMessageListPositioningUI isPositioning />,
+        {
+          LoadingIndicator: () => <div>Custom Loading Indicator</div>,
+        },
+      );
+      expect(container).toHaveTextContent('Custom Loading Indicator');
     });
 
     it('should render nothing once the list is positioned', () => {
       const { container } = renderElements(
-        <MessageListPositioningUI isPositioning={false} />,
+        <VirtualizedMessageListPositioningUI isPositioning={false} />,
         { LoadingIndicator: () => <div>Custom Loading Indicator</div> },
       );
       expect(container).toBeEmptyDOMElement();
     });
 
     it('should render nothing while LoadingIndicator is set to null', () => {
-      const { container } = renderElements(<MessageListPositioningUI isPositioning />, {
-        LoadingIndicator: null as unknown as undefined,
-      });
+      const { container } = renderElements(
+        <VirtualizedMessageListPositioningUI isPositioning />,
+        {
+          LoadingIndicator: null as unknown as undefined,
+        },
+      );
       expect(container).toBeEmptyDOMElement();
     });
   });

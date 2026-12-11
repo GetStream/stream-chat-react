@@ -53,6 +53,9 @@ exports[`VirtualizedMessageList > should render the list without any message 1`]
             <div />
           </div>
         </div>
+        <div
+          class="str-chat__virtual-list__positioning"
+        />
       </div>
     </div>
   </div>
