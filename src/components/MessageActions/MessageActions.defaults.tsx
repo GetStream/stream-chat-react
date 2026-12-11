@@ -262,6 +262,7 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={isPinned ? IconUnpin : IconPin}
           onClick={async (event) => {
+            closeMenu();
             try {
               await handlePin(event);
               addNotification({
@@ -295,7 +296,6 @@ const DefaultMessageActionComponents = {
                 type: isPinned ? 'api:message:unpin:failed' : 'api:message:pin:failed',
               });
             }
-            closeMenu();
           }}
         >
           {isPinned ? t('common.unpin.title', 'Unpin') : t('common.pin.title', 'Pin')}
@@ -381,6 +381,7 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={IconNotification}
           onClick={async (event) => {
+            closeMenu();
             try {
               await handleMarkUnread(event);
               addNotification({
@@ -413,7 +414,6 @@ const DefaultMessageActionComponents = {
                 type: 'api:message:markUnread:failed',
               });
             }
-            closeMenu();
           }}
         >
           {t('messageActions.markUnread.text', 'Mark as unread')}
@@ -444,6 +444,7 @@ const DefaultMessageActionComponents = {
           Icon={reminder ? IconBellOff : IconBell}
           onClick={async (event) => {
             if (reminder) {
+              closeMenu();
               try {
                 await client.reminders.deleteReminder(reminder.id);
                 addNotification({
@@ -472,8 +473,6 @@ const DefaultMessageActionComponents = {
                   severity: 'error',
                   type: 'api:message:reminder:delete:failed',
                 });
-              } finally {
-                closeMenu();
               }
             } else {
               openSubmenu({
@@ -512,6 +511,7 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={reminder ? IconBookmarkRemove : IconBookmark}
           onClick={async () => {
+            closeMenu();
             try {
               if (reminder) {
                 await client.reminders.deleteReminder(reminder.id);
@@ -563,8 +563,6 @@ const DefaultMessageActionComponents = {
                   ? 'api:message:saveForLater:delete:failed'
                   : 'api:message:saveForLater:create:failed',
               });
-            } finally {
-              closeMenu();
             }
           }}
         >
@@ -642,6 +640,7 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={isMuted ? IconAudio : IconMute}
           onClick={async (event) => {
+            closeMenu();
             try {
               await handleMute(event);
               addNotification({
@@ -676,7 +675,6 @@ const DefaultMessageActionComponents = {
                 type: isMuted ? 'api:user:unmute:failed' : 'api:user:mute:failed',
               });
             }
-            closeMenu();
           }}
         >
           {isMuted ? t('common.unmute.title', 'Unmute') : t('common.mute.title', 'Mute')}

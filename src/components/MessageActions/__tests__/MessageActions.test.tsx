@@ -408,6 +408,26 @@ describe('<MessageActions />', () => {
       expect(handleFlag).toHaveBeenCalledTimes(1);
     });
 
+    it('should close the menu before muting so a second click cannot mute twice', async () => {
+      const handleMute = vi.fn(() => new Promise<void>(() => {}));
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'mute-channel': true },
+        },
+        customMessageContext: { handleMute, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Mute'));
+      });
+
+      expect(screen.queryByText('Mute')).not.toBeInTheDocument();
+      expect(handleMute).toHaveBeenCalledTimes(1);
+    });
+
     it('should render and call handleMute when Mute button is clicked', async () => {
       const handleMute = vi.fn();
       const otherUser = generateUser();
@@ -462,6 +482,25 @@ describe('<MessageActions />', () => {
         await fireEvent.click(getByText('Pin'));
       });
 
+      expect(handlePin).toHaveBeenCalledTimes(1);
+    });
+
+    it('should close the menu before pinning so a second click cannot pin twice', async () => {
+      const handlePin = vi.fn(() => new Promise<void>(() => {}));
+      const message = generateMessage({ pinned: false });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'pin-message': true },
+        },
+        customMessageContext: { handlePin, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Pin'));
+      });
+
+      expect(screen.queryByText('Pin')).not.toBeInTheDocument();
       expect(handlePin).toHaveBeenCalledTimes(1);
     });
 
@@ -1084,6 +1123,33 @@ describe('<MessageActions />', () => {
       );
     });
 
+    it('should close the menu before marking unread so a second click cannot mark it twice', async () => {
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [{ channel: { own_capabilities }, messages: [message], read }],
+        customUser: me,
+      });
+      const markUnreadSpy = vi
+        .spyOn(channel, 'markUnread')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMarkUnreadUI({
+        channelProps: { channel },
+        chatProps: { client },
+        messageProps: { message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText(ACTION_TEXT));
+      });
+
+      expect(screen.queryByText(ACTION_TEXT)).not.toBeInTheDocument();
+      expect(markUnreadSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('should emit success notification on successful mark unread', async () => {
       const {
         channels: [channel],
@@ -1280,6 +1346,40 @@ describe('<MessageActions />', () => {
       );
     });
 
+    it('should close the menu before removing a reminder so a second click cannot remove it twice', async () => {
+      const client = await getTestClientWithUser(alice);
+      const message = generateMessage();
+      client.reminders.hydrateState([
+        generateMessage({
+          ...message,
+          reminder: generateReminderResponse({
+            data: { message_id: message.id },
+            scheduleOffsetMs: 60 * 60 * 1000,
+          }),
+        }),
+      ]);
+      const deleteReminderSpy = vi
+        .spyOn(client.reminders, 'deleteReminder')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMessageActions({
+        channelConfig: { user_message_reminders: true },
+        chatClient: client,
+        customMessageContext: {
+          getMessageActions: getMessageActionsWithReminders,
+          message,
+        },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Remove reminder'));
+      });
+
+      expect(screen.queryByText('Remove reminder')).not.toBeInTheDocument();
+      expect(deleteReminderSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('translates the fallback copy when removing a reminder fails without an error message', async () => {
       const client = await getTestClientWithUser(alice);
       const message = generateMessage();
@@ -1372,6 +1472,29 @@ describe('<MessageActions />', () => {
           }),
         }),
       );
+    });
+
+    it('should close the menu before saving for later so a second click cannot save it twice', async () => {
+      const client = await getTestClientWithUser(alice);
+      const createReminderSpy = vi
+        .spyOn(client.reminders, 'createReminder')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMessageActions({
+        channelConfig: { user_message_reminders: true },
+        chatClient: client,
+        customMessageContext: {
+          getMessageActions: getMessageActionsWithReminders,
+        },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText(SAVE_ACTION_TEXT));
+      });
+
+      expect(screen.queryByText(SAVE_ACTION_TEXT)).not.toBeInTheDocument();
+      expect(createReminderSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should emit error notification on failed save for later', async () => {
