@@ -38,9 +38,7 @@ export const MessageListEmpty = ({ messageText }: MessageListEmptyProps) => {
   return (
     <div className='str-chat__empty-channel'>
       <IconMessageBubble />
-      <p className='str-chat__empty-channel-text' role='listitem'>
-        {text}
-      </p>
+      <p className='str-chat__empty-channel-text'>{text}</p>
     </div>
   );
 };

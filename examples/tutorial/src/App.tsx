@@ -35,7 +35,7 @@ const steps: TutorialStep[] = [
     id: 'core-component-setup',
     title: 'Step 3. Get a working chat UI',
     description:
-      'Render the first complete chat UI with Channel, MessageList, MessageComposer, and Thread.',
+      'Render a channel with its header, message list and composer, and open threads in a panel beside it.',
     Component: CoreComponentSetupStep,
   },
   {
