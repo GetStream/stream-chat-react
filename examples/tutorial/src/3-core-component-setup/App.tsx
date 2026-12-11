@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Channel as StreamChannel } from 'stream-chat';
-import { type ClientUser } from 'stream-chat';
+import type { ClientUser, Channel as StreamChannel } from 'stream-chat';
 import {
   Channel,
   ChannelHeader,
@@ -23,8 +22,8 @@ const user: ClientUser = {
   image: `https://getstream.io/random_png/?name=${userName}`,
 };
 
-// A thread is opened through workspace navigation (a message's "reply in thread" action), which
-// `ChatView` provides, into a layout slot. The channel is rendered directly, so the only slot is the
+// A thread opens in a slot of the `<ChatView/>` layout: a message's "Thread Reply" action asks
+// workspace navigation to open it. The channel renders outside the slots, so the only slot is the
 // thread's.
 const chatViewLayouts = [{ id: 'channels' as const, slots: ['thread'] }];
 
@@ -35,8 +34,8 @@ const ChannelWorkspace = ({ channel }: { channel: StreamChannel }) => (
       <MessageList />
       <MessageComposer />
     </Channel>
-    {/* `ThreadSlot` resolves the thread bound to the slot and hands it to `<Thread>`, which
-        provides it to the components below. Renders nothing while no thread is open. */}
+    {/* `<ThreadSlot/>` renders the thread open in the slot inside a `<Thread/>`, and nothing
+        while no thread is open. */}
     <ThreadSlot slot='thread'>
       <ThreadHeader />
       <MessageList />
@@ -60,21 +59,18 @@ const App = () => {
       // The id includes the user's id, so each user creates a channel of their own: `members`
       // only applies when `Channel.watch()` creates the channel, not when it already exists.
       const channel = client.channel('messaging', `react-tutorial-${userId}`, {
-        members: [userId],
-        // custom channel fields live under `custom` since v10
+        members: [{ user_id: userId }],
+        // the channel's own fields, such as its name and image, go under `custom`
         custom: {
           image: 'https://getstream.io/random_png/?name=react',
           name: 'Talk about React',
         },
       });
 
-      // `Channel` binds a channel to its subtree; it does not query one. Whoever supplies the
-      // channel initializes it.
-      //
-      // `client.channel()` returns the stored instance for this cid, so a re-run of
-      // this effect can hand back a channel that is already loaded. `channel.watch()` sends nothing
-      // for a channel already watched and loaded, and joins a watch in flight, so two overlapping
-      // runs still produce a single request.
+      // `<Channel/>` shows a channel but doesn't load it, so the app loads it here. A re-run of
+      // this effect gets the same channel object back from `client.channel()`. `channel.watch()`
+      // sends nothing for a channel that is already watched and loaded, and joins a watch in
+      // flight, so the re-run sends one request at most.
       await channel.watch();
 
       setChannel(channel);
@@ -86,7 +82,7 @@ const App = () => {
   }, [client]);
 
   if (!client) return <div>Setting up client & connection...</div>;
-  // Shown while the channel query is in flight -- `Channel` renders no loading state of its own.
+  // Shown until `channel.watch()` finishes: `<Channel/>` has no loading state of its own.
   if (!channel) return <div>Loading tutorial channel...</div>;
 
   return (

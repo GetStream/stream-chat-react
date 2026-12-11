@@ -31,17 +31,16 @@ const App = () => {
 
     const initChannel = async () => {
       const spaceChannel = chatClient.channel('livestream', 'spacex', {
-        // custom channel fields live under `custom` since v10
+        // the channel's own fields, such as its name and image, go under `custom`
         custom: {
           image: 'https://getstream.io/random_png/?name=spacex',
           name: 'SpaceX launch discussion',
         },
       });
 
-      // `Channel` binds a channel to its subtree; it does not query one, so initializing is the
-      // caller's job. `spaceChannel.watch()` sends nothing for a channel already watched and
-      // loaded, and joins a watch in flight, so a re-run of this effect still sends one request at
-      // most.
+      // `<Channel/>` shows a channel but doesn't load it, so the app loads it here.
+      // `spaceChannel.watch()` sends nothing for a channel that is already watched and loaded, and
+      // joins a watch in flight, so a re-run of this effect sends one request at most.
       await spaceChannel.watch();
       setChannel(spaceChannel);
     };
@@ -54,6 +53,9 @@ const App = () => {
   if (!chatClient) return <div>Setting up client & connection...</div>;
   if (!channel) return <div>Loading tutorial channel...</div>;
 
+  // No `<ChatView/>` and no thread slot: the channel renders on its own, so a thread has nowhere
+  // to open. The "Thread Reply" message action does nothing here; the SDK logs a console warning
+  // the first time.
   return (
     <Chat client={chatClient} theme='str-chat__theme-dark'>
       <Channel channel={channel}>
