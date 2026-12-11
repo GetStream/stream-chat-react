@@ -672,4 +672,85 @@ describe('useMarkRead', () => {
       expect(markRead).not.toHaveBeenCalled();
     });
   });
+
+  // The server keeps no read state for an anonymous user, so a mark-read request would store
+  // nothing and the channel would never read as caught up. The list is live at the bottom.
+  describe('anonymous user', () => {
+    const anonymousUser = { id: '!anon', role: 'anonymous' };
+
+    const renderForUser = async ({
+      anonymous,
+      localUnreadCountEnabled = false,
+      readEvents = true,
+    }: {
+      anonymous: boolean;
+      localUnreadCountEnabled?: boolean;
+      readEvents?: boolean;
+    }) => {
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [
+          {
+            channel: { config: { read_events: readEvents }, type: 'livestream' },
+            members: [],
+            messages: [generateMessage(), generateMessage()],
+            read: [],
+          },
+        ],
+        customUser: anonymousUser,
+      });
+      channel.configState.partialNext({
+        readEvents: { ...channel.config.readEvents, localUnreadCountEnabled },
+      });
+      // The test client's token manager is a stub, so the flag `connectAnonymousUser()` sets is
+      // stubbed on the client instead.
+      vi.spyOn(client, 'anonymous', 'get').mockReturnValue(anonymous);
+      const rendered = await render({ channel, client, params: shouldMarkReadParams });
+      return { ...rendered, channel, client };
+    };
+
+    it('marks read for a non-anonymous user with the same read state', async () => {
+      const { markRead } = await renderForUser({ anonymous: false });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no mark-read request on mount, message.new or visibilitychange', async () => {
+      const { channel, client, markRead } = await renderForUser({ anonymous: true });
+
+      await act(() => {
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      expect(markRead).not.toHaveBeenCalled();
+    });
+
+    it('still clears the unread snapshot on catch-up', async () => {
+      const { channel, markRead } = await renderForUser({ anonymous: true });
+      channel.messagePaginator.setUnreadSnapshot({ unreadCount: 3 });
+
+      await act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      expect(
+        channel.messagePaginator.unreadStateSnapshot.getLatestValue().unreadCount,
+      ).toBe(0);
+      expect(markRead).not.toHaveBeenCalled();
+    });
+
+    it('still marks read when the channel counts unread locally with read events off', async () => {
+      const { markRead } = await renderForUser({
+        anonymous: true,
+        localUnreadCountEnabled: true,
+        readEvents: false,
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+  });
 });
