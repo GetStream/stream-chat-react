@@ -664,9 +664,15 @@ export const deTranslations = {
   'messageComposer.sendChannelCheckbox.alsoSendDirectMessage.label':
     'Auch als Direktnachricht senden',
   'messageComposer.stopAiGeneration.stopAiGeneration.ariaLabel': 'KI-Generierung stoppen',
+  'messageList.channelMessages.ariaLabel': 'Nachrichten in {{ channelName }}',
+  'messageList.messages.ariaLabel': 'Nachrichten',
   'messageList.newMessageNotification.newMessages.label': 'Neue Nachrichten!',
   'messageList.scrollLatestMessage.jumpLatestMessage.ariaLabel':
     'Zur neuesten Nachricht springen',
+  'messageList.threadReplies.ariaLabel': 'Thread-Antworten',
+  'messageList.threadRepliesInChannel.ariaLabel':
+    'Antworten an {{ userName }} in {{ channelName }}',
+  'messageList.threadRepliesToUser.ariaLabel': 'Antworten an {{ userName }}',
   'messageList.unreadMessagesNotification.markMessagesRead.ariaLabel':
     'Nachrichten als gelesen markieren',
   'messageList.unreadMessagesNotification.unread.text_one': '{{count}} ungelesen',

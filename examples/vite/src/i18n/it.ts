@@ -660,9 +660,15 @@ export const itTranslations = {
     'Invia anche come messaggio diretto',
   'messageComposer.stopAiGeneration.stopAiGeneration.ariaLabel':
     'Interrompi la generazione AI',
+  'messageList.channelMessages.ariaLabel': 'Messaggi in {{ channelName }}',
+  'messageList.messages.ariaLabel': 'Messaggi',
   'messageList.newMessageNotification.newMessages.label': 'Nuovi messaggi!',
   'messageList.scrollLatestMessage.jumpLatestMessage.ariaLabel':
     'Vai al messaggio più recente',
+  'messageList.threadReplies.ariaLabel': 'Risposte nel thread',
+  'messageList.threadRepliesInChannel.ariaLabel':
+    'Risposte a {{ userName }} in {{ channelName }}',
+  'messageList.threadRepliesToUser.ariaLabel': 'Risposte a {{ userName }}',
   'messageList.unreadMessagesNotification.markMessagesRead.ariaLabel':
     'Segna i messaggi come letti',
   'messageList.unreadMessagesNotification.unread.text_one': '{{count}} non letto',

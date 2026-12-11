@@ -502,8 +502,13 @@ export type TranslationCatalog = {
   'messageComposer.sendChannelCheckbox.alsoSendChannel.label': 'Also send in channel';
   'messageComposer.sendChannelCheckbox.alsoSendDirectMessage.label': 'Also send as a direct message';
   'messageComposer.stopAiGeneration.stopAiGeneration.ariaLabel': 'Stop AI Generation';
+  'messageList.channelMessages.ariaLabel': 'Messages in {{ channelName }}';
+  'messageList.messages.ariaLabel': 'Messages';
   'messageList.newMessageNotification.newMessages.label': 'New Messages!';
   'messageList.scrollLatestMessage.jumpLatestMessage.ariaLabel': 'Jump to latest message';
+  'messageList.threadReplies.ariaLabel': 'Thread replies';
+  'messageList.threadRepliesInChannel.ariaLabel': 'Replies to {{ userName }} in {{ channelName }}';
+  'messageList.threadRepliesToUser.ariaLabel': 'Replies to {{ userName }}';
   'messageList.unreadMessagesNotification.markMessagesRead.ariaLabel': 'Mark messages as read';
   'messageList.unreadMessagesNotification.unread.text_one': '{{count}} unread';
   'messageList.unreadMessagesNotification.unread.text_other': '{{count}} unread';
