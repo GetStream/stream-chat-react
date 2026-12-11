@@ -388,6 +388,46 @@ describe('<MessageActions />', () => {
       expect(handleFlag).toHaveBeenCalledTimes(1);
     });
 
+    it('should close the menu before flagging so a second click cannot flag twice', async () => {
+      const handleFlag = vi.fn(() => new Promise<void>(() => {}));
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'flag-message': true },
+        },
+        customMessageContext: { handleFlag, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Flag'));
+      });
+
+      expect(screen.queryByText('Flag')).not.toBeInTheDocument();
+      expect(handleFlag).toHaveBeenCalledTimes(1);
+    });
+
+    it('should close the menu before muting so a second click cannot mute twice', async () => {
+      const handleMute = vi.fn(() => new Promise<void>(() => {}));
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'mute-channel': true },
+        },
+        customMessageContext: { handleMute, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Mute'));
+      });
+
+      expect(screen.queryByText('Mute')).not.toBeInTheDocument();
+      expect(handleMute).toHaveBeenCalledTimes(1);
+    });
+
     it('should render and call handleMute when Mute button is clicked', async () => {
       const handleMute = vi.fn();
       const otherUser = generateUser();
@@ -442,6 +482,25 @@ describe('<MessageActions />', () => {
         await fireEvent.click(getByText('Pin'));
       });
 
+      expect(handlePin).toHaveBeenCalledTimes(1);
+    });
+
+    it('should close the menu before pinning so a second click cannot pin twice', async () => {
+      const handlePin = vi.fn(() => new Promise<void>(() => {}));
+      const message = generateMessage({ pinned: false });
+      await renderMessageActions({
+        channelStateOpts: {
+          channelCapabilities: { 'pin-message': true },
+        },
+        customMessageContext: { handlePin, message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Pin'));
+      });
+
+      expect(screen.queryByText('Pin')).not.toBeInTheDocument();
       expect(handlePin).toHaveBeenCalledTimes(1);
     });
 
@@ -1064,6 +1123,33 @@ describe('<MessageActions />', () => {
       );
     });
 
+    it('should close the menu before marking unread so a second click cannot mark it twice', async () => {
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [{ channel: { own_capabilities }, messages: [message], read }],
+        customUser: me,
+      });
+      const markUnreadSpy = vi
+        .spyOn(channel, 'markUnread')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMarkUnreadUI({
+        channelProps: { channel },
+        chatProps: { client },
+        messageProps: { message },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText(ACTION_TEXT));
+      });
+
+      expect(screen.queryByText(ACTION_TEXT)).not.toBeInTheDocument();
+      expect(markUnreadSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('should emit success notification on successful mark unread', async () => {
       const {
         channels: [channel],
@@ -1260,6 +1346,40 @@ describe('<MessageActions />', () => {
       );
     });
 
+    it('should close the menu before removing a reminder so a second click cannot remove it twice', async () => {
+      const client = await getTestClientWithUser(alice);
+      const message = generateMessage();
+      client.reminders.hydrateState([
+        generateMessage({
+          ...message,
+          reminder: generateReminderResponse({
+            data: { message_id: message.id },
+            scheduleOffsetMs: 60 * 60 * 1000,
+          }),
+        }),
+      ]);
+      const deleteReminderSpy = vi
+        .spyOn(client.reminders, 'deleteReminder')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMessageActions({
+        channelConfig: { user_message_reminders: true },
+        chatClient: client,
+        customMessageContext: {
+          getMessageActions: getMessageActionsWithReminders,
+          message,
+        },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Remove reminder'));
+      });
+
+      expect(screen.queryByText('Remove reminder')).not.toBeInTheDocument();
+      expect(deleteReminderSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('translates the fallback copy when removing a reminder fails without an error message', async () => {
       const client = await getTestClientWithUser(alice);
       const message = generateMessage();
@@ -1352,6 +1472,29 @@ describe('<MessageActions />', () => {
           }),
         }),
       );
+    });
+
+    it('should close the menu before saving for later so a second click cannot save it twice', async () => {
+      const client = await getTestClientWithUser(alice);
+      const createReminderSpy = vi
+        .spyOn(client.reminders, 'createReminder')
+        .mockReturnValue(new Promise(() => {}));
+
+      await renderMessageActions({
+        channelConfig: { user_message_reminders: true },
+        chatClient: client,
+        customMessageContext: {
+          getMessageActions: getMessageActionsWithReminders,
+        },
+      });
+      await toggleOpenMessageActions();
+
+      await act(async () => {
+        await fireEvent.click(screen.getByText(SAVE_ACTION_TEXT));
+      });
+
+      expect(screen.queryByText(SAVE_ACTION_TEXT)).not.toBeInTheDocument();
+      expect(createReminderSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should emit error notification on failed save for later', async () => {
@@ -2116,11 +2259,14 @@ describe('<MessageActions />', () => {
       expect(handleRetry).toHaveBeenCalledWith(message);
     });
 
-    it('should call client.blockUser when Block User is used', async () => {
+    it('should call client.blockUser when Block User is used and notify on success', async () => {
       const otherUser = generateUser();
       const message = generateMessage({ user: otherUser });
       const chatClient = await getTestClientWithUser(alice);
-      const blockUserSpy = vi.spyOn(chatClient, 'blockUser').mockImplementation(() => {});
+      const blockUserSpy = vi
+        .spyOn(chatClient, 'blockUser')
+        .mockResolvedValue(fromPartial({}));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
       await renderMessageActions({
         chatClient,
         customMessageContext: { message },
@@ -2129,7 +2275,107 @@ describe('<MessageActions />', () => {
       await act(async () => {
         await fireEvent.click(screen.getByText('Block User'));
       });
-      expect(blockUserSpy).toHaveBeenCalledWith(otherUser.id);
+      await waitFor(() => {
+        expect(blockUserSpy).toHaveBeenCalledWith(otherUser.id);
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'User blocked',
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:block:success',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('should close the menu before blocking so a second click cannot block twice', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      const blockUserSpy = vi
+        .spyOn(chatClient, 'blockUser')
+        .mockReturnValue(new Promise(() => {}));
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Block User'));
+      });
+      expect(screen.queryByText('Block User')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(blockUserSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('should call client.unblockUser for a blocked author and notify on success', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      chatClient.blockedUsers.partialNext({ userIds: [otherUser.id] });
+      const unblockUserSpy = vi
+        .spyOn(chatClient, 'unblockUser')
+        .mockResolvedValue(fromPartial({}));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Unblock'));
+      });
+      await waitFor(() => {
+        expect(unblockUserSpy).toHaveBeenCalledWith(otherUser.id);
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'User unblocked',
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:unblock:success',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('should notify when blocking the author fails', async () => {
+      const otherUser = generateUser();
+      const message = generateMessage({ user: otherUser });
+      const chatClient = await getTestClientWithUser(alice);
+      vi.spyOn(chatClient, 'blockUser').mockRejectedValueOnce(new Error('block failed'));
+      const addSpy = vi.spyOn(chatClient.notifications, 'add');
+      await renderMessageActions({
+        chatClient,
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      await act(async () => {
+        await fireEvent.click(screen.getByText('Block User'));
+      });
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Error blocking user',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:block:failed',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('should not offer Block User for a message without an author', async () => {
+      const message = generateMessage();
+      await renderMessageActions({
+        customMessageContext: { message },
+      });
+      await toggleOpenMessageActions();
+      expect(screen.queryByText('Block User')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unblock')).not.toBeInTheDocument();
     });
 
     it('should notify on delete failure from the confirmation modal', async () => {
