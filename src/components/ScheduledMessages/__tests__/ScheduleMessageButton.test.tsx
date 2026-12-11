@@ -10,7 +10,11 @@ import {
   within,
 } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
+import {
+  CORE_NOTIFICATION_TYPE,
+  isQueuedRequestError,
+  ScheduledMessageErrorReason,
+} from 'stream-chat';
 import type {
   Channel as ChannelType,
   ScheduledMessageResponse,
@@ -109,6 +113,11 @@ const openDialog = async () => {
 
   return screen.findByTestId('schedule-message-dialog');
 };
+
+vi.mock('stream-chat', async (importOriginal) => {
+  const streamChat = await importOriginal<typeof import('stream-chat')>();
+  return { ...streamChat, isQueuedRequestError: vi.fn(streamChat.isQueuedRequestError) };
+});
 
 const getNotifications = (client: StreamChat) =>
   client.notifications.store.getLatestValue().notifications;
@@ -373,10 +382,10 @@ describe('ScheduleMessageButton', () => {
       expect(getNotifications(client)).toEqual([]);
     });
 
-    it('reports no failure for a preset whose request waits in the offline queue', async () => {
+    it('adds no notification of its own when the picked preset fails', async () => {
       const { channel, client } = await renderComposer();
       const schedule = mockSchedule(channel).mockResolvedValue({
-        error: new Error('queued'),
+        error: new Error('failed'),
         status: 'failed',
       });
 
@@ -570,6 +579,23 @@ describe('ScheduleMessageButton', () => {
       await waitFor(() =>
         expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
       );
+    });
+
+    it('closes without an error when the request waits in the offline queue', async () => {
+      const { channel, client } = await renderComposer();
+      const queuedError = new Error('queued');
+      vi.mocked(isQueuedRequestError).mockImplementationOnce(
+        (error) => error === queuedError,
+      );
+      mockSchedule(channel).mockResolvedValue({ error: queuedError, status: 'failed' });
+
+      await openDialog();
+      await act(() => fireEvent.click(screen.getByRole('button', { name: 'Schedule' })));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
+      );
+      expect(getNotifications(client)).toEqual([]);
     });
 
     it('reports a failure only in the dialog, not also as a notification', async () => {

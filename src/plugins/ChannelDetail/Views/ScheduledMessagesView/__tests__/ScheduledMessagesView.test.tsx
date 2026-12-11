@@ -123,7 +123,7 @@ describe('ScheduledMessagesView', () => {
   });
 
   it('shows the empty state, not the loading state, when the app has scheduling off', async () => {
-    await renderView(
+    const { channel } = await renderView(
       [],
       {},
       {
@@ -140,10 +140,13 @@ describe('ScheduledMessagesView', () => {
     );
 
     expect(await screen.findByText('No scheduled messages')).toBeInTheDocument();
+    expect(
+      channel.scheduledMessagesPaginator.state.getLatestValue().items,
+    ).toBeUndefined();
   });
 
   it('shows the empty state, not the loading state, when the user cannot schedule and the channel query left the list out', async () => {
-    await renderView(
+    const { channel } = await renderView(
       [],
       {},
       {
@@ -153,6 +156,9 @@ describe('ScheduledMessagesView', () => {
     );
 
     expect(await screen.findByText('No scheduled messages')).toBeInTheDocument();
+    expect(
+      channel.scheduledMessagesPaginator.state.getLatestValue().items,
+    ).toBeUndefined();
   });
 
   it('filters the list by the search field', async () => {

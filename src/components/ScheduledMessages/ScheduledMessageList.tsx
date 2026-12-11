@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type {
+  Channel,
   ChannelDataState,
   LocalScheduledMessage,
   PaginatorState,
@@ -63,13 +64,13 @@ const selectNoticeConditions = ({ data }: ChannelDataState) => ({
 });
 
 /** Why the channel takes no scheduled messages: frozen, or the user is not allowed to. */
-const SchedulingUnavailableNotice = ({ cid }: { cid: string }) => {
+const SchedulingUnavailableNotice = ({ channel }: { channel: Channel }) => {
   const { t } = useTranslationContext();
-  const { client } = useChatContext();
-  const channel = client.channelManager.get(cid);
   const capabilities = useChannelCapabilities({ channel });
-  const { frozen = false, hasKnownCapabilities = false } =
-    useStateStore(channel?.state, selectNoticeConditions) ?? {};
+  const { frozen, hasKnownCapabilities } = useStateStore(
+    channel.state,
+    selectNoticeConditions,
+  );
 
   if (!hasKnownCapabilities || capabilities.has(SCHEDULE_MESSAGE_CAPABILITY)) return null;
 
@@ -105,7 +106,9 @@ export const ScheduledMessageList = ({
   const { ScheduledMessageItem = DefaultScheduledMessageItem } = useComponentContext();
   const { paginator } = view;
   const channel = paginator.cid ? client.channelManager.get(paginator.cid) : undefined;
-  const { isUnavailable } = useChannelScheduledMessagesAvailability(channel);
+  const ownerChannel =
+    channel?.scheduledMessagesPaginator === paginator ? channel : undefined;
+  const { isUnavailable } = useChannelScheduledMessagesAvailability(ownerChannel);
   const { scheduledMessages } = useScheduledMessages(view);
   const shownMessages = useMemo(
     () => (filter ? scheduledMessages.filter(filter) : scheduledMessages),
@@ -216,7 +219,7 @@ export const ScheduledMessageList = ({
 
   return (
     <>
-      {paginator.cid && <SchedulingUnavailableNotice cid={paginator.cid} />}
+      {channel && <SchedulingUnavailableNotice channel={channel} />}
       {renderContent()}
     </>
   );

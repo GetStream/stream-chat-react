@@ -209,7 +209,9 @@ describe('getScheduleSubmitError', () => {
 
   it('returns nothing for a request waiting in the offline queue', () => {
     const queuedError = new Error('queued');
-    vi.mocked(isQueuedRequestError).mockImplementation((error) => error === queuedError);
+    vi.mocked(isQueuedRequestError).mockImplementationOnce(
+      (error) => error === queuedError,
+    );
 
     expect(
       getScheduleSubmitError({ error: queuedError, status: 'failed' }),
