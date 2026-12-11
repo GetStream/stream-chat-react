@@ -1,6 +1,7 @@
 import deepequal from 'react-fast-compare';
 
 import { EMOJI_REGEX } from './emojiRegex';
+import { MAX_DISPLAYED_PLAYED_COUNT, PLAYED_MARK_TYPE } from './constants';
 
 import type {
   LocalMessage,
@@ -61,6 +62,7 @@ function areMessagesEqual(prevMessage: LocalMessage, nextMessage: LocalMessage):
     prevMessage.deleted_at === nextMessage.deleted_at &&
     prevMessage.attachments === nextMessage.attachments &&
     prevMessage.latest_reactions === nextMessage.latest_reactions &&
+    prevMessage.mark_groups === nextMessage.mark_groups &&
     prevMessage.own_reactions === nextMessage.own_reactions &&
     prevMessage.reaction_groups === nextMessage.reaction_groups &&
     prevMessage.shared_location === nextMessage.shared_location &&
@@ -310,3 +312,13 @@ export const isMessageDeleted = (message: LocalMessage): boolean =>
 
 export const isMessageEdited = (message: Pick<LocalMessage, 'message_text_updated_at'>) =>
   message.message_text_updated_at != null;
+
+/** How many other users played the message. Only the author's copy carries the `played` marks. */
+export const getPlayedCount = (message: Pick<LocalMessage, 'mark_groups'>) =>
+  message.mark_groups?.[PLAYED_MARK_TYPE]?.count ?? 0;
+
+/** The played count as shown in the message mark, capped at `99+`. */
+export const formatPlayedCount = (playedCount: number) =>
+  playedCount > MAX_DISPLAYED_PLAYED_COUNT
+    ? `${MAX_DISPLAYED_PLAYED_COUNT}+`
+    : String(playedCount);

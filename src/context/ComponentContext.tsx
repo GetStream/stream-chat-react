@@ -323,6 +323,12 @@ export type ComponentContextValue = {
   NewMessageNotification?: React.ComponentType<NewMessageNotificationProps>;
   /** Scroll-to-latest-message button in a `MessageList`. */
   ScrollToLatestMessageButton?: React.ComponentType<ScrollToLatestMessageButtonProps>;
+  /**
+   * "Played" or "Played by n" on the current user's message once others played its audio, before
+   * the delivery status. Rendered without props: to make it clickable, render `MessageMark` with
+   * your own `onClick`. Pass `NullComponent` to hide it.
+   */
+  MessageMark?: React.ComponentType;
   /** Button that opens a message's thread, showing its reply count and participants. */
   MessageRepliesCountButton?: React.ComponentType<MessageRepliesCountButtonProps>;
   /**

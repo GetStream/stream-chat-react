@@ -7,6 +7,7 @@ import { MessageActions as DefaultMessageActions } from '../MessageActions';
 import { MessageRepliesCountButton as DefaultMessageRepliesCountButton } from './MessageRepliesCountButton';
 import { MessageStatus as DefaultMessageStatus } from './MessageStatus';
 import { MessageEditedIndicator as DefaultMessageEditedIndicator } from './MessageEditedIndicator';
+import { MessageMark as DefaultMessageMark } from './MessageMark';
 import { MessageTimestamp as DefaultMessageTimestamp } from './MessageTimestamp';
 import { isDateSeparatorMessage } from '../MessageList';
 import { MessageAlsoSentInChannelIndicator as DefaultMessageAlsoSentInChannelIndicator } from './MessageAlsoSentInChannelIndicator';
@@ -74,6 +75,7 @@ const MessageUIWithContext = ({
     MessageDeleted,
     MessageDeletedBubble = DefaultMessageDeletedBubble,
     MessageEditedIndicator = DefaultMessageEditedIndicator,
+    MessageMark = DefaultMessageMark,
     MessageReactions = DefaultMessageReactions,
     MessageRepliesCountButton = DefaultMessageRepliesCountButton,
     MessageStatus = DefaultMessageStatus,
@@ -223,6 +225,7 @@ const MessageUIWithContext = ({
           )}
         </div>
         <div className='str-chat__message-metadata'>
+          <MessageMark />
           <MessageStatus />
           {!isMyMessage() && !!message.user && memberCount > 2 && (
             <span className='str-chat__message-metadata__name'>
