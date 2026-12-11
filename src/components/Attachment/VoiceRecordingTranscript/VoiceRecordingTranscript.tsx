@@ -7,7 +7,7 @@ import {
   TRANSCRIPT_CHARACTER_LIMIT,
   VOICE_RECORDING_TRANSCRIPT_CLASS_NAME,
 } from './constants';
-import { FullTranscriptViewer } from './FullTranscriptViewer';
+import { VoiceRecordingTranscriptViewer } from './VoiceRecordingTranscriptViewer';
 import type { VoiceRecordingTranscriptProps } from './types';
 import { truncateTranscript } from './utils';
 import { VoiceRecordingTranscriptHeader } from './VoiceRecordingTranscriptHeader';
@@ -19,7 +19,7 @@ const rootClassName = VOICE_RECORDING_TRANSCRIPT_CLASS_NAME;
 export const VoiceRecordingTranscript = ({
   attachment,
   characterLimit = TRANSCRIPT_CHARACTER_LIMIT,
-  FullTranscript = FullTranscriptViewer,
+  FullTranscript = VoiceRecordingTranscriptViewer,
   Header = VoiceRecordingTranscriptHeader,
   Language = VoiceRecordingTranscriptLanguage,
   showLanguage = false,

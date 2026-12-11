@@ -13,7 +13,7 @@ export type VoiceRecordingTranscriptStatusProps = {
     | typeof VOICE_TRANSCRIPT_STATUS.NoSpeech;
 };
 
-export type FullTranscriptViewerProps = {
+export type VoiceRecordingTranscriptViewerProps = {
   /** The whole transcript text. */
   text: string;
   /** Codes of the detected languages to list under the text. Defaults to none. */
@@ -30,8 +30,8 @@ export type VoiceRecordingTranscriptProps = {
    * offers the full text in a modal. Defaults to 800.
    */
   characterLimit?: number;
-  /** Custom UI for the full transcript shown in the modal. Defaults to `FullTranscriptViewer`. */
-  FullTranscript?: ComponentType<FullTranscriptViewerProps>;
+  /** Custom UI for the full transcript shown in the modal. Defaults to `VoiceRecordingTranscriptViewer`. */
+  FullTranscript?: ComponentType<VoiceRecordingTranscriptViewerProps>;
   /** Custom UI for the sparkle icon and title. Defaults to `VoiceRecordingTranscriptHeader`. */
   Header?: ComponentType;
   /** Custom UI for the detected languages. Defaults to `VoiceRecordingTranscriptLanguage`. */

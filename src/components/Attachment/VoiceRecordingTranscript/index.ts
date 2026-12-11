@@ -1,11 +1,11 @@
-export * from './FullTranscriptViewer';
 export * from './VoiceRecordingTranscript';
 export * from './VoiceRecordingTranscriptHeader';
 export * from './VoiceRecordingTranscriptLanguage';
 export * from './VoiceRecordingTranscriptStatus';
+export * from './VoiceRecordingTranscriptViewer';
 export type {
-  FullTranscriptViewerProps,
   VoiceRecordingTranscriptLanguageProps,
   VoiceRecordingTranscriptProps,
   VoiceRecordingTranscriptStatusProps,
+  VoiceRecordingTranscriptViewerProps,
 } from './types';

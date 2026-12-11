@@ -15,10 +15,10 @@ import {
 import type { NotificationListProps } from '../../../Notifications';
 import { VoiceRecordingTranscript } from '../VoiceRecordingTranscript';
 import type {
-  FullTranscriptViewerProps,
   VoiceRecordingTranscriptLanguageProps,
   VoiceRecordingTranscriptProps,
   VoiceRecordingTranscriptStatusProps,
+  VoiceRecordingTranscriptViewerProps,
 } from '../types';
 
 const TRANSCRIPT_TEST_ID = 'voice-recording-transcript';
@@ -238,7 +238,7 @@ describe('VoiceRecordingTranscript', () => {
       Language,
       languageCodes = [],
       text,
-    }: FullTranscriptViewerProps) => (
+    }: VoiceRecordingTranscriptViewerProps) => (
       <div>
         <p>Full: {text.length} characters</p>
         {Language && <Language languageCodes={languageCodes} />}

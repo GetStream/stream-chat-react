@@ -64,10 +64,10 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
   font: var(--str-chat__font-metadata-default);
 }
 
-.str-chat__voice-recording-transcript-viewer {
+#{$transcript}-viewer {
   height: auto;
 
-  .str-chat__voice-recording-transcript-viewer__body {
+  #{$transcript}-viewer__body {
     @include utils.scrollable-y;
     display: flex;
     flex-direction: column;
@@ -75,7 +75,7 @@ $transcript: '.str-chat__message-attachment__voice-recording-transcript';
     padding-bottom: var(--str-chat__spacing-xl);
   }
 
-  .str-chat__voice-recording-transcript-viewer__text {
+  #{$transcript}-viewer__text {
     margin: 0;
     color: var(--str-chat__text-primary);
     font: var(--str-chat__font-body-default);
