@@ -16,14 +16,14 @@ import { VoiceRecordingTranscriptStatus } from './VoiceRecordingTranscriptStatus
 
 const rootClassName = VOICE_RECORDING_TRANSCRIPT_CLASS_NAME;
 
+/**
+ * Transcript of a voice recording, shown under its player: the text, "Transcript unavailable"
+ * or "No speech detected". Renders nothing while the recording has no transcript yet.
+ */
 export const VoiceRecordingTranscript = ({
   attachment,
   characterLimit = TRANSCRIPT_CHARACTER_LIMIT,
-  FullTranscript = VoiceRecordingTranscriptViewer,
-  Header = VoiceRecordingTranscriptHeader,
-  Language = VoiceRecordingTranscriptLanguage,
   showLanguage = false,
-  Status = VoiceRecordingTranscriptStatus,
 }: VoiceRecordingTranscriptProps) => {
   const { t } = useTranslationContext();
   const { Modal = GlobalModal } = useComponentContext();
@@ -51,7 +51,7 @@ export const VoiceRecordingTranscript = ({
   ) {
     return (
       <div className={rootClassName} data-testid='voice-recording-transcript'>
-        <Status status={transcriptStatus} />
+        <VoiceRecordingTranscriptStatus status={transcriptStatus} />
       </div>
     );
   }
@@ -60,9 +60,11 @@ export const VoiceRecordingTranscript = ({
 
   return (
     <div className={rootClassName} data-testid='voice-recording-transcript'>
-      <Header />
+      <VoiceRecordingTranscriptHeader />
       <p className={`${rootClassName}__text`}>{transcript.text}</p>
-      {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
+      {languageCodes.length > 0 && (
+        <VoiceRecordingTranscriptLanguage languageCodes={languageCodes} />
+      )}
       {transcript.isTruncated && (
         <button
           aria-haspopup='dialog'
@@ -78,8 +80,7 @@ export const VoiceRecordingTranscript = ({
       )}
       {isFullTranscriptOpen && (
         <Modal onClose={closeFullTranscript} open>
-          <FullTranscript
-            Language={Language}
+          <VoiceRecordingTranscriptViewer
             languageCodes={languageCodes}
             text={transcriptText.trim()}
           />

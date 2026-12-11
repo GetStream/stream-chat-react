@@ -9,8 +9,7 @@ import { VoiceRecordingTranscriptLanguage } from './VoiceRecordingTranscriptLang
 const viewerClassName = `${VOICE_RECORDING_TRANSCRIPT_CLASS_NAME}-viewer`;
 
 export const VoiceRecordingTranscriptViewer = ({
-  Language = VoiceRecordingTranscriptLanguage,
-  languageCodes = [],
+  languageCodes,
   text,
 }: VoiceRecordingTranscriptViewerProps) => {
   const { t } = useTranslationContext();
@@ -24,7 +23,9 @@ export const VoiceRecordingTranscriptViewer = ({
       />
       <Viewer.Body className={`${viewerClassName}__body`}>
         <p className={`${viewerClassName}__text`}>{text}</p>
-        {languageCodes.length > 0 && <Language languageCodes={languageCodes} />}
+        {languageCodes.length > 0 && (
+          <VoiceRecordingTranscriptLanguage languageCodes={languageCodes} />
+        )}
       </Viewer.Body>
     </Viewer.Root>
   );
