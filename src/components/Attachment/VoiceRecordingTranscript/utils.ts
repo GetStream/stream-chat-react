@@ -52,12 +52,10 @@ export const truncateTranscript = (text: string, characterLimit: number) => {
     .replace(TRAILING_HIGH_SURROGATE_PATTERN, '');
   const cutText = lastWordEnd > 0 ? trimmedText.slice(0, lastWordEnd) : hardCutText;
 
-  const truncation = {
+  return {
     isTruncated: true,
     text: `${cutText.trimEnd()}${TRANSCRIPT_TRUNCATION_SUFFIX}`,
   };
-
-  return truncation;
 };
 
 export const getTranscriptLanguagesLabel = (
@@ -68,12 +66,10 @@ export const getTranscriptLanguagesLabel = (
     const languageNames = new Intl.DisplayNames([displayLanguage], { type: 'language' });
     const names = languageCodes.map((code) => getLanguageName(languageNames, code));
 
-    const label = new Intl.ListFormat([displayLanguage], {
+    return new Intl.ListFormat([displayLanguage], {
       style: 'long',
       type: 'unit',
     }).format(names);
-
-    return label;
   } catch {
     return languageCodes.join(', ');
   }
