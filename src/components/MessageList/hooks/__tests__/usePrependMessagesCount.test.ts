@@ -138,6 +138,21 @@ describe('usePrependMessagesCount', function () {
     expect(result.current).toBe(page2.length);
   });
 
+  it('keeps its count when messages drop from the top', () => {
+    // An older page, then the oldest messages pruned as new ones arrive (`maxLoadedItems`): the
+    // remaining messages move up in place, and a later prepend still counts from there.
+    const live = getMessages(3);
+    const { rerender, result } = render({ messages: page1 });
+    rerender({ messages: [...page2, ...page1] });
+    expect(result.current).toBe(page2.length);
+    rerender({ messages: [...page2.slice(3), ...page1, ...live] });
+    expect(result.current).toBe(page2.length);
+    rerender({ messages: [...page1.slice(2), ...live] });
+    expect(result.current).toBe(page2.length);
+    rerender({ messages: [...page1.slice(1), ...live] });
+    expect(result.current).toBe(page2.length + 1);
+  });
+
   it('is 0 when jumped to a message and date separator disabled', () => {
     const { rerender, result } = render({
       messages: page1,

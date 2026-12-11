@@ -61,6 +61,7 @@ import {
   type TranslationIndicatorProps,
   type UnreadMessagesNotificationProps,
   type UnreadMessagesSeparatorProps,
+  type VirtualizedMessageListPositioningUIProps,
 } from '../components';
 
 import type {
@@ -511,6 +512,15 @@ export type ComponentContextValue = {
   UploadedSizeIndicator?: React.ComponentType<UploadedSizeIndicatorProps>;
   /** Plays video. Defaults to a `react-player` based player. */
   VideoPlayer?: React.ComponentType<VideoPlayerProps>;
+  /**
+   * `VirtualizedMessageList` only (`MessageList` does not render it). Rendered over the list at all
+   * times, with `isPositioning` true while react-virtuoso keeps the list hidden to position it
+   * (opening the list, a channel switch, a jump; about a quarter of a second). The default shows
+   * the `LoadingIndicator` meanwhile. A custom one can render anything, or animate the change (fade
+   * the list in, say). It is rendered in a container that covers the list and lets pointer and
+   * wheel input through to it (`pointer-events: none`). `null` renders nothing.
+   */
+  VirtualizedMessageListPositioningUI?: React.ComponentType<VirtualizedMessageListPositioningUIProps> | null;
   /** Replaces `MessageUI` inside the `VirtualizedMessageList`. No default. */
   VirtualMessage?: React.ComponentType<MessageUIComponentProps>;
   /** Transcript under a voice recording's player. Defaults to `VoiceRecordingTranscript`; pass `NullComponent` to hide it. */
