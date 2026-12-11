@@ -33,7 +33,7 @@ const App = () => {
       const spaceChannel = chatClient.channel('livestream', 'spacex', {
         // the channel's own fields, such as its name and image, go under `custom`
         custom: {
-          image: 'https://goo.gl/Zefkbx',
+          image: 'https://getstream.io/random_png/?name=spacex',
           name: 'SpaceX launch discussion',
         },
       });

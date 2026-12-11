@@ -41,7 +41,7 @@ const attachments: AttachmentType[] = [
     custom: {
       image: 'https://images-na.ssl-images-amazon.com/images/I/71k0cry-ceL._SL1500_.jpg',
       name: 'iPhone',
-      url: 'https://goo.gl/ppFmcR',
+      url: 'https://www.apple.com/iphone/',
     },
   },
 ];

@@ -102,7 +102,9 @@ const App = () => {
   useEffect(() => {
     if (!client) return;
     client.config.setSetupFunction('messageComposer', ({ composer }) => {
-      // One middleware per composer, so composers don't share suggestions.
+      // One middleware per composer, so composers don't share suggestions. The cast is needed
+      // because the SDK types this middleware for emoji suggestions only, while the composer takes
+      // middleware for any suggestion.
       const emojiMiddleware = createTextComposerEmojiMiddleware(
         SearchIndex,
       ) as TextComposerMiddleware;

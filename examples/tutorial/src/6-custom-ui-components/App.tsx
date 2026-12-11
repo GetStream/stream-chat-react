@@ -84,7 +84,9 @@ const CustomChannelListItem = ({
         display: 'flex',
         gap: '12px',
         border: 'none',
-        background: active ? '#d3f2ef' : 'transparent',
+        background: active
+          ? 'var(--str-chat__background-utility-selected)'
+          : 'transparent',
         textAlign: 'left',
         cursor: 'pointer',
         borderRadius: '20px',
@@ -115,6 +117,10 @@ const CustomChannelListItem = ({
 const CustomMessage = () => {
   const { message } = useMessageContext();
   const isOwnMessage = message.user?.id === userId;
+  // The theme's bubble colors from Step 5, so the custom bubble matches the rest of the app.
+  const color = isOwnMessage
+    ? 'var(--str-chat__chat-text-outgoing)'
+    : 'var(--str-chat__chat-text-incoming)';
 
   return (
     <div
@@ -126,17 +132,18 @@ const CustomMessage = () => {
     >
       <div
         style={{
-          background: isOwnMessage ? '#d3f2ef' : '#ffffff',
+          background: isOwnMessage
+            ? 'var(--str-chat__chat-bg-outgoing)'
+            : 'var(--str-chat__chat-bg-incoming)',
+          color,
           borderRadius: '20px',
           boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
           maxWidth: 'min(80%, 640px)',
           padding: '12px 16px',
         }}
       >
-        <div style={{ color: '#0f172a', fontSize: '13px', fontWeight: 700 }}>
-          {message.user?.name}
-        </div>
-        <div style={{ color: '#334155' }}>{message.text}</div>
+        <div style={{ fontSize: '13px', fontWeight: 700 }}>{message.user?.name}</div>
+        <div>{message.text}</div>
       </div>
     </div>
   );

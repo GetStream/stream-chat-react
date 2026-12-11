@@ -17,7 +17,7 @@ body {
   width: 100%;
 }
 /* A thread opened beside the channel takes 40% of the width. From Step 4 on, a thread opens
-   in a slot instead and fills it, so this rule doesn't apply there. */
+   in a slot instead and fills it, so Step 5 drops this rule. */
 .str-chat__chat-view__channels > .str-chat__thread {
   flex: 0 0 40%;
 }
