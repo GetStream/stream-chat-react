@@ -8,7 +8,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { SCHEDULED_MESSAGE_FAILURE_REASON, SCHEDULED_MESSAGE_STATUS } from 'stream-chat';
+import {
+  SCHEDULED_MESSAGE_FAILURE_REASON,
+  SCHEDULED_MESSAGE_STATUS,
+  ScheduledMessagePaginator,
+  ScheduledMessagesView,
+} from 'stream-chat';
 import type { PaginatorState, ScheduledMessageResponse, StreamChat } from 'stream-chat';
 
 import { axe } from '../../../../axe-helper';
@@ -211,6 +216,38 @@ describe('ScheduledMessageList', () => {
         "You can't schedule messages in this channel",
       );
       expect(screen.getByText('No scheduled messages')).toBeInTheDocument();
+    });
+
+    it('shows nothing before the channel capabilities load', async () => {
+      await renderList();
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('creates no channel for a list of a channel the client has not loaded', async () => {
+      const client = await getTestClientWithUser({ id: 'user-id' });
+      const unloadedCid = 'messaging:unloaded';
+      const paginator = new ScheduledMessagePaginator({
+        client,
+        filter: { cid: unloadedCid },
+      });
+      paginator.hydrate([]);
+      const { t, tDateTimeParser } = await new Streami18n({ language: 'en' }).init();
+
+      render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <TranslationProvider value={{ t, tDateTimeParser, userLanguage: 'en' }}>
+            <DialogManagerProvider id='scheduled-message-list-unloaded-channel'>
+              <ScheduledMessageList
+                scheduledMessages={new ScheduledMessagesView({ paginator })}
+              />
+            </DialogManagerProvider>
+          </TranslationProvider>
+        </ChatProvider>,
+      );
+
+      expect(client.channelManager.get(unloadedCid)).toBeUndefined();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('shows nothing while the channel can schedule', async () => {

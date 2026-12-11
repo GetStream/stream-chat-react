@@ -19,6 +19,7 @@ import {
   initClientWithChannels,
   mockChatContext,
 } from '../../../../../mock-builders';
+import type { GenerateChannelOptions } from '../../../../../mock-builders/generator/channel';
 import { defaultChannelDetailSections } from '../../../ChannelDetail';
 import { ChannelDetailProvider } from '../../../ChannelDetailContext';
 import { ScheduledMessagesView } from '../ScheduledMessagesView';
@@ -31,25 +32,35 @@ const isInChannel =
   ({ cid: scheduledMessageCid }: ScheduledMessageResponse) =>
     scheduledMessageCid === channelCid;
 
+type RenderViewOptions = {
+  channelData?: GenerateChannelOptions['channel'];
+  hasChannelQueryList?: boolean;
+};
+
 const renderView = async (
   scheduledMessages: ScheduledMessageResponse[] = [],
   components: Parameters<typeof WithComponents>[0]['overrides'] = {},
+  { channelData, hasChannelQueryList = true }: RenderViewOptions = {},
 ) => {
   const {
     channels: [channel],
     client,
   } = await initClientWithChannels({
-    channelsData: [generateChannel({ channel: { id: 'general', type: 'messaging' } })],
+    channelsData: [
+      generateChannel({ channel: { id: 'general', type: 'messaging', ...channelData } }),
+    ],
     customUser: generateUser({ id: 'user-id' }),
   });
   const scheduledMessageCids = new Set([cid, ...scheduledMessages.map(({ cid }) => cid)]);
-  scheduledMessageCids.forEach((scheduledMessageCid) =>
-    hydrateScheduledMessages(
-      client,
-      scheduledMessageCid,
-      scheduledMessages.filter(isInChannel(scheduledMessageCid)),
-    ),
-  );
+  if (hasChannelQueryList) {
+    scheduledMessageCids.forEach((scheduledMessageCid) =>
+      hydrateScheduledMessages(
+        client,
+        scheduledMessageCid,
+        scheduledMessages.filter(isInChannel(scheduledMessageCid)),
+      ),
+    );
+  }
 
   const close = vi.fn();
   const translators = await new Streami18n({ language: 'en' }).init();
@@ -109,6 +120,39 @@ describe('ScheduledMessagesView', () => {
 
     expect(screen.getByText('No scheduled messages')).toBeInTheDocument();
     expect(screen.queryByRole('searchbox', { name: 'Search' })).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state, not the loading state, when the app has scheduling off', async () => {
+    await renderView(
+      [],
+      {},
+      {
+        channelData: {
+          config: {
+            scheduled_messages_max_lead_time_seconds: undefined,
+            scheduled_messages_max_per_channel: undefined,
+            scheduled_messages_max_per_user: undefined,
+            scheduled_messages_min_lead_time_seconds: undefined,
+          },
+        },
+        hasChannelQueryList: false,
+      },
+    );
+
+    expect(await screen.findByText('No scheduled messages')).toBeInTheDocument();
+  });
+
+  it('shows the empty state, not the loading state, when the user cannot schedule and the channel query left the list out', async () => {
+    await renderView(
+      [],
+      {},
+      {
+        channelData: { own_capabilities: ['send-message'] },
+        hasChannelQueryList: false,
+      },
+    );
+
+    expect(await screen.findByText('No scheduled messages')).toBeInTheDocument();
   });
 
   it('filters the list by the search field', async () => {

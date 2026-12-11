@@ -1,21 +1,9 @@
 import { useEffect } from 'react';
-import type { ChannelConfig, ChannelStateData, ScheduledMessagesView } from 'stream-chat';
+import type { ScheduledMessagesView } from 'stream-chat';
 
 import { useChatContext } from '../../../context';
-import { useStateStore } from '../../../store';
+import { useChannelScheduledMessagesAvailability } from './useChannelScheduledMessagesAvailability';
 import { useScheduledMessages } from './useScheduledMessages';
-
-const selectLoadConditions = ({
-  initialized,
-  ownCapabilities,
-}: Pick<ChannelStateData, 'initialized' | 'ownCapabilities'>) => ({
-  initialized,
-  ownCapabilities,
-});
-
-const selectIsEnabledByConfig = ({ scheduledMessages }: ChannelConfig) => ({
-  isEnabledByConfig: scheduledMessages.enabled,
-});
 
 /**
  * The messages of a channel's scheduled-message view: `channel.scheduledMessages` or
@@ -27,15 +15,12 @@ export const useChannelScheduledMessages = (view: ScheduledMessagesView) => {
   const { client } = useChatContext();
   const { cid } = view.paginator;
   const channel = cid ? client.channelManager.get(cid) : undefined;
-  const { initialized, ownCapabilities } =
-    useStateStore(channel?.state, selectLoadConditions) ?? {};
-  const { isEnabledByConfig } =
-    useStateStore(channel?.configState, selectIsEnabledByConfig) ?? {};
+  const { initialized, isUnavailable } = useChannelScheduledMessagesAvailability(channel);
 
   useEffect(() => {
-    if (!channel || !initialized) return;
+    if (!channel || !initialized || isUnavailable) return;
     channel.ensureScheduledMessagesLoaded();
-  }, [channel, initialized, isEnabledByConfig, ownCapabilities]);
+  }, [channel, initialized, isUnavailable]);
 
   return useScheduledMessages(view);
 };

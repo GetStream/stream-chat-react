@@ -343,40 +343,48 @@ describe('ScheduleMessageButton', () => {
       ]);
     });
 
-    it('notifies when the picked preset fails to schedule', async () => {
-      const { channel, client } = await renderComposer();
-      const error = new Error('failed');
-      mockSchedule(channel).mockResolvedValue({ error, status: 'failed' });
+    it('reports a preset that fails to schedule once, from the composer', async () => {
+      const { client } = await renderComposer();
+      useMockedApis(client, [
+        erroredScheduledMessageApi(4, ScheduledMessageErrorReason.ChannelLimit),
+      ]);
 
       await openMenu();
       await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
 
-      await waitFor(() =>
-        expect(getNotifications(client)).toEqual([
-          expect.objectContaining({
-            originalError: error,
-            severity: 'error',
-            type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
-          }),
-        ]),
-      );
+      await waitFor(() => expect(getNotifications(client)).toHaveLength(1));
+      expect(getNotifications(client)).toEqual([
+        expect.objectContaining({
+          origin: expect.objectContaining({ emitter: 'MessageComposer' }),
+          severity: 'error',
+          type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
+        }),
+      ]);
     });
 
-    it('warns when the picked preset cannot be scheduled', async () => {
+    it('adds no warning of its own when the picked preset cannot be scheduled', async () => {
       const { channel, client } = await renderComposer();
-      mockSchedule(channel).mockResolvedValue({ status: 'blocked' });
+      const schedule = mockSchedule(channel).mockResolvedValue({ status: 'blocked' });
 
       await openMenu();
       await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
 
-      await waitFor(() =>
-        expect(getNotifications(client)).toEqual([
-          expect.objectContaining({
-            severity: 'warning',
-            type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
-          }),
-        ]),
-      );
+      await waitFor(() => expect(schedule).toHaveBeenCalled());
+      expect(getNotifications(client)).toEqual([]);
+    });
+
+    it('reports no failure for a preset whose request waits in the offline queue', async () => {
+      const { channel, client } = await renderComposer();
+      const schedule = mockSchedule(channel).mockResolvedValue({
+        error: new Error('queued'),
+        status: 'failed',
+      });
+
+      await openMenu();
+      await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
+
+      await waitFor(() => expect(schedule).toHaveBeenCalled());
+      expect(getNotifications(client)).toEqual([]);
     });
 
     it('adds no notification when the preset had nothing to send', async () => {

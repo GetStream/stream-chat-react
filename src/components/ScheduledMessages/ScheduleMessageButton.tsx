@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { MessageComposer } from 'stream-chat';
 
 import {
@@ -16,15 +16,9 @@ import {
 } from '../Dialog';
 import { useMessageComposerHasSendableData } from '../MessageComposer/hooks';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
-import { useNotificationApi } from '../Notifications';
 import { useChannelScheduledMessageLimit } from './hooks/useChannelScheduledMessageLimit';
 import { useScheduleComposition } from './hooks/useScheduleComposition';
-import {
-  getScheduleDialogId,
-  getScheduleFailureNotification,
-  getSchedulePresets,
-  getScheduleTimeBounds,
-} from './utils';
+import { getScheduleDialogId, getSchedulePresets, getScheduleTimeBounds } from './utils';
 
 const getScheduleMessageMenuId = ({ threadId }: Pick<MessageComposer, 'threadId'>) =>
   `schedule-message-menu${threadId ? '-thread' : ''}`;
@@ -63,7 +57,6 @@ export const ScheduleMessageButton = () => {
   const { t } = useTranslationContext();
   const { IconChevronUp, IconClock } = useComponentContextIcons();
   const { ContextMenu: ContextMenuComponent = ContextMenu } = useComponentContext();
-  const { addNotification } = useNotificationApi();
   const messageComposer = useMessageComposerController();
   const { scheduleMessage } = useScheduleComposition();
   const hasSendableData = useMessageComposerHasSendableData();
@@ -84,16 +77,6 @@ export const ScheduleMessageButton = () => {
   const isScheduleDialogOpen = useDialogIsOpen(scheduleDialogId, dialogManager?.id);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const openedScheduleDialogRef = useRef(false);
-
-  const scheduleAtPreset = useCallback(
-    async (scheduledAt: Date) => {
-      const failureNotification = getScheduleFailureNotification(
-        await scheduleMessage(scheduledAt),
-      );
-      if (failureNotification) addNotification(failureNotification);
-    },
-    [addNotification, scheduleMessage],
-  );
 
   const openDialog = () => {
     menu.close();
@@ -159,7 +142,7 @@ export const ScheduleMessageButton = () => {
               onClick={() => {
                 if (isLimitReached) return;
                 menu.close();
-                void scheduleAtPreset(scheduledAt);
+                void scheduleMessage(scheduledAt);
               }}
             >
               {t('timestamp.SchedulePreset', { timestamp: scheduledAt })}

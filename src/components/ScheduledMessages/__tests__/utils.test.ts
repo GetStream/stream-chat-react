@@ -1,4 +1,4 @@
-import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
+import { isQueuedRequestError, ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, MessageComposer } from 'stream-chat';
 
 import {
@@ -16,7 +16,6 @@ import {
   getDefaultScheduledAt,
   getFocusTargetAfterRowRemoval,
   getScheduleDialogId,
-  getScheduleFailureNotification,
   getSchedulePresets,
   getScheduleSubmitError,
   getScheduleTimeBounds,
@@ -24,6 +23,11 @@ import {
   isScheduledMessageEditSaved,
   isScheduledMessageRequestInFlight,
 } from '../utils';
+
+vi.mock('stream-chat', async (importOriginal) => {
+  const streamChat = await importOriginal<typeof import('stream-chat')>();
+  return { ...streamChat, isQueuedRequestError: vi.fn(streamChat.isQueuedRequestError) };
+});
 
 const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0);
 const withLimits = (minLeadTimeSeconds: number, maxLeadTimeSeconds: number) =>
@@ -203,6 +207,15 @@ describe('getScheduleSubmitError', () => {
     expect(getScheduleSubmitError({ error, status: 'failed' })).toBe(error);
   });
 
+  it('returns nothing for a request waiting in the offline queue', () => {
+    const queuedError = new Error('queued');
+    vi.mocked(isQueuedRequestError).mockImplementation((error) => error === queuedError);
+
+    expect(
+      getScheduleSubmitError({ error: queuedError, status: 'failed' }),
+    ).toBeUndefined();
+  });
+
   it.each(['blocked', 'nothing-to-send'] as const)(
     'returns an error naming the %s status',
     (status) => {
@@ -229,42 +242,6 @@ describe('isScheduledMessageEditSaved', () => {
     'does not count a %s message send or edit',
     (submitResult) => {
       expect(isScheduledMessageEditSaved(submitResult)).toBe(false);
-    },
-  );
-});
-
-describe('getScheduleFailureNotification', () => {
-  it('reports a failed request as an error carrying the original error', () => {
-    const error = new Error('failed');
-
-    expect(getScheduleFailureNotification({ error, status: 'failed' })).toEqual(
-      expect.objectContaining({
-        error,
-        severity: 'error',
-        type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
-      }),
-    );
-  });
-
-  it('leaves out an original error that is not an Error', () => {
-    expect(getScheduleFailureNotification({ error: 'failed', status: 'failed' })).toEqual(
-      expect.objectContaining({ error: undefined }),
-    );
-  });
-
-  it('reports a blocked message as a warning', () => {
-    expect(getScheduleFailureNotification({ status: 'blocked' })).toEqual(
-      expect.objectContaining({
-        severity: 'warning',
-        type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
-      }),
-    );
-  });
-
-  it.each(['scheduled', 'sent', 'nothing-to-send'] as const)(
-    'reports nothing when the message is %s',
-    (status) => {
-      expect(getScheduleFailureNotification({ status })).toBeUndefined();
     },
   );
 });
