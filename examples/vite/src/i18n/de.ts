@@ -157,6 +157,13 @@ export const deTranslations = {
   'attachment.modalGallery.openImageGallery.label': 'Bild in der Galerie öffnen',
   'attachment.unableRenderCard.text': 'dieser Inhalt konnte nicht angezeigt werden',
   'attachment.visibilityDisclaimer.onlyVisible.text': 'Nur für dich sichtbar',
+  'attachment.voiceRecording.transcript.language.text':
+    'Transkribiert auf {{ languages }}',
+  'attachment.voiceRecording.transcript.noSpeech.text': 'Keine Sprache erkannt',
+  'attachment.voiceRecording.transcript.title': 'Transkript',
+  'attachment.voiceRecording.transcript.unavailable.text': 'Transkript nicht verfügbar',
+  'attachment.voiceRecording.transcript.viewFull.label':
+    'Vollständiges Transkript anzeigen',
   'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label':
     'In der Aufnahme kann nicht gesucht werden',
   'audioPlayback.audioPlayerNotifications.failedPlayRecording.label':

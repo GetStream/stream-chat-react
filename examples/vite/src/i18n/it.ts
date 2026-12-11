@@ -150,6 +150,12 @@ export const itTranslations = {
   'attachment.modalGallery.openImageGallery.label': 'Apri l’immagine nella galleria',
   'attachment.unableRenderCard.text': 'questo contenuto non può essere visualizzato',
   'attachment.visibilityDisclaimer.onlyVisible.text': 'Visibile solo a te',
+  'attachment.voiceRecording.transcript.language.text': 'Trascritto in {{ languages }}',
+  'attachment.voiceRecording.transcript.noSpeech.text': 'Nessun parlato rilevato',
+  'attachment.voiceRecording.transcript.title': 'Trascrizione',
+  'attachment.voiceRecording.transcript.unavailable.text': 'Trascrizione non disponibile',
+  'attachment.voiceRecording.transcript.viewFull.label':
+    'Visualizza la trascrizione completa',
   'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label':
     'Impossibile spostarsi nella registrazione',
   'audioPlayback.audioPlayerNotifications.failedPlayRecording.label':
