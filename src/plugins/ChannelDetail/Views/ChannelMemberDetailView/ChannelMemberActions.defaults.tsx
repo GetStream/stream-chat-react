@@ -179,7 +179,7 @@ const useChannelMemberActionFilterState = () => {
   return {
     // Blocking is a personal, per-user action (`client.blockUser`), independent of channel
     // moderation capabilities like 'ban-channel-members'.
-    canBlockUser: isBlockableUser(targetUserId, client.user?.id),
+    canBlockUser: isBlockableUser(targetUserId, client.userId),
     canMuteUser: !isCurrentUser && !!targetUserId,
     canRemoveUser:
       !isCurrentUser &&
