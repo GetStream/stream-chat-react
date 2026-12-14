@@ -19,7 +19,6 @@
   justify-content: flex-end;
   flex-direction: row-reverse;
   width: var(--str-chat-message-options-size);
-  --str-chat-icon-color: var(--str-chat__message-options-color);
 
   .str-chat__message-actions-box-button,
   .str-chat__message-reply-in-thread-button,
@@ -30,14 +29,6 @@
     cursor: pointer;
     width: var(--str-chat__message-options-button-size);
     height: var(--str-chat__message-options-button-size);
-    border-radius: var(--str-chat__message-options-border-radius);
-    color: var(--str-chat__message-options-color);
-  }
-
-  .str-chat__message-actions-box-button:active,
-  .str-chat__message-reply-in-thread-button:active,
-  .str-chat__message-reactions-button:active {
-    color: var(--str-chat__message-options-active-color);
   }
 
   .str-chat__message-actions-box-button {

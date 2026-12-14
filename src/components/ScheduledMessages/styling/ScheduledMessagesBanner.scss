@@ -53,7 +53,7 @@ $composer-container-selector: '.str-chat__message-composer-container';
     > .str-chat__message-composer {
     .str-chat__message-composer-compose-area,
     > .str-chat__audio_recorder {
-      background-color: var(--composer-bg, var(--str-chat__background-core-elevation-1));
+      background-color: var(--str-chat__background-core-elevation-1);
     }
   }
 
