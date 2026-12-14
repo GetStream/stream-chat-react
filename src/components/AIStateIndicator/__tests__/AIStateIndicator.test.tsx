@@ -1,20 +1,30 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import { AIStates } from 'stream-chat';
-import type { AIState, Channel as ChannelType, StreamChat } from 'stream-chat';
+import { fromPartial } from '@total-typescript/shoehorn';
+import { AIStates, Thread } from 'stream-chat';
+import type { AIState, Channel as ChannelType, Event, StreamChat } from 'stream-chat';
 
 import { axe } from '../../../../axe-helper';
 import { AIStateIndicator } from '../AIStateIndicator';
 import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';
-import { initClientWithChannels } from '../../../mock-builders';
+import { ThreadProvider } from '../../Threads';
+import { generateMessage, initClientWithChannels } from '../../../mock-builders';
 
 const THINKING_LABEL = 'Thinking...';
 const GENERATING_LABEL = 'Generating...';
 
-const setAIState = (channel: ChannelType, aiState: AIState) =>
+const setAIState = (channel: ChannelType, ai_state: AIState) =>
   act(() => {
-    channel.state.partialNext({ aiState });
+    channel.getClient().dispatchEvent(
+      fromPartial<Event>({
+        ai_state,
+        channel_id: channel.id,
+        channel_type: channel.type,
+        cid: channel.cid,
+        type: 'ai_indicator.update',
+      }),
+    );
   });
 
 const renderInChat = (client: StreamChat, children: React.ReactNode) =>
@@ -83,6 +93,28 @@ describe('AIStateIndicator', () => {
 
     await setAIState(otherChannel, AIStates.Thinking);
     await setAIState(channel, AIStates.Generating);
+
+    expect(screen.getByText(GENERATING_LABEL)).toBeInTheDocument();
+    expect(screen.queryByText(THINKING_LABEL)).not.toBeInTheDocument();
+  });
+
+  it('follows the thread channel over the Channel one', async () => {
+    const thread = new Thread({
+      channel: otherChannel,
+      client,
+      parentMessage: generateMessage({ cid: otherChannel.cid }),
+    });
+    renderInChat(
+      client,
+      <Channel channel={channel}>
+        <ThreadProvider thread={thread}>
+          <AIStateIndicator />
+        </ThreadProvider>
+      </Channel>,
+    );
+
+    await setAIState(channel, AIStates.Thinking);
+    await setAIState(otherChannel, AIStates.Generating);
 
     expect(screen.getByText(GENERATING_LABEL)).toBeInTheDocument();
     expect(screen.queryByText(THINKING_LABEL)).not.toBeInTheDocument();
