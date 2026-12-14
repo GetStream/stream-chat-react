@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 
 import { ChatProvider, MessageProvider, TranslationProvider } from '../../../context';
 import { Streami18n } from '../../../i18n/Streami18n';

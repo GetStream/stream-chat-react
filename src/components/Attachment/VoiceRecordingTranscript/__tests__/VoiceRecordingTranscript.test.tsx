@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { AttachmentTranscriptResponse } from 'stream-chat';
 import { VOICE_TRANSCRIPT_SERVER_STATUS } from 'stream-chat';
 import { fireEvent, render, screen } from '@testing-library/react';

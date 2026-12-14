@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useSlotChannel } from './hooks';
 import { Channel as ChannelComponent, type ChannelProps } from '../../components/Channel';
 import { WorkspacePanelProvider } from '../../context/WorkspaceNavigationContext';

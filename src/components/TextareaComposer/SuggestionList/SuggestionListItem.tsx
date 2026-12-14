@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { type ComponentProps, useRef } from 'react';
-import React, { useCallback, useLayoutEffect } from 'react';
+import type React from 'react';
+import { useCallback, useLayoutEffect } from 'react';
 import { useMessageComposerController } from '../../MessageComposer/hooks/useMessageComposerController';
 import type { TextComposerSuggestion } from 'stream-chat';
 import type { CommandItemProps } from './CommandItem';

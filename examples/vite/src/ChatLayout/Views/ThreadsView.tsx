@@ -41,7 +41,7 @@ export const ThreadsView = ({
         'app-chat-view__threads-layout--thread-selected': isMainOpen || isSecondaryOpen,
       })}
       ref={threadsLayoutRef}
-      renderBetweenSlots={(previousSlot, nextSlot, { isNextSlotOccupied }) => (
+      renderBetweenSlots={(_previousSlot, _nextSlot, { isNextSlotOccupied }) => (
         <ThreadResizeHandle isOpen={isNextSlotOccupied} />
       )}
       sidebar={

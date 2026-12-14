@@ -1,5 +1,5 @@
 import type { ComponentProps, ComponentType } from 'react';
-import React, { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { Channel, ChannelPaginator, ChannelPaginatorState } from 'stream-chat';
 
 import { ChannelListItem } from '../ChannelListItem';

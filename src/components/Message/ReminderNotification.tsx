@@ -1,4 +1,3 @@
-import React from 'react';
 import { useComponentContextIcons, useTranslationContext } from '../../context';
 import { useStateStore } from '../../store';
 import type { Reminder, ReminderState } from 'stream-chat';
@@ -34,6 +33,8 @@ function RemindMeContent({ reminder }: { reminder: Reminder }) {
   if (timeLeftMs === null || reminder.remindAt == null) return null;
 
   const remindAtDate = nsToDate(reminder.remindAt);
+  // The reminder store ticks `timeLeftMs`, which re-renders this; each render reads the clock anew.
+  // eslint-disable-next-line react-hooks/purity
   const diffMs = remindAtDate.getTime() - Date.now();
   const isOverdue = diffMs <= 0;
   // Within 59 minutes of the deadline the time is relative ("5 minutes ago", "in 30 minutes"),

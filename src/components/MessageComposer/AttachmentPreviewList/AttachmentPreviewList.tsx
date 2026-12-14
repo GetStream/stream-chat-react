@@ -1,4 +1,4 @@
-import React, { type ComponentType, useCallback, useMemo, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react';
 import {
   isLocalAttachment,
   isLocalAudioAttachment,

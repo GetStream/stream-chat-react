@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { type ComponentPropsWithoutRef, useMemo } from 'react';
+import { type ComponentPropsWithoutRef, useMemo } from 'react';
 import { Avatar, type AvatarProps } from './Avatar';
 import { Badge, type BadgeSize } from '../Badge';
 

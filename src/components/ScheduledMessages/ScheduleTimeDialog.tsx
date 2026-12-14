@@ -1,4 +1,4 @@
-import React, { type MouseEvent, useEffect, useState } from 'react';
+import { type MouseEvent, useEffect, useState } from 'react';
 import { ScheduledMessageErrorReason } from 'stream-chat';
 import type { Channel, LocalMessage } from 'stream-chat';
 

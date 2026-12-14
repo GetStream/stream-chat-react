@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
-import React from 'react';
 import type { Channel, ChannelMemberResponse } from 'stream-chat';
 
 import {

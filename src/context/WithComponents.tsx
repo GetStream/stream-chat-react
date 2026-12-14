@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import type { PropsWithChildren } from 'react';
 
 import { ComponentContext } from './ComponentContext';

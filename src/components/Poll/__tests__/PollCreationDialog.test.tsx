@@ -1,7 +1,6 @@
 // Import the package barrel first: a deep component import first causes a partial circular
 // re-entry that leaves `useChannel` undefined under Vitest.
 import '../../..';
-import React from 'react';
 import {
   act,
   fireEvent,

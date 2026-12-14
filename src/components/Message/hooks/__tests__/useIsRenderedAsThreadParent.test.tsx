@@ -1,4 +1,3 @@
-import React from 'react';
 import type { PropsWithChildren } from 'react';
 import { renderHook } from '@testing-library/react';
 import type { LocalMessage, Thread } from 'stream-chat';

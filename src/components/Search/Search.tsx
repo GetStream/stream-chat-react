@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { useRef } from 'react';
+import type React from 'react';
+import { useRef } from 'react';
 import type { SearchControllerState } from 'stream-chat';
 
 import { SearchBar as DefaultSearchBar } from './SearchBar/SearchBar';

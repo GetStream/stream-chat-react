@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { PollVoteListing } from '../../PollVote';
 import { usePollOptionVotesPagination } from '../../hooks';
 import {

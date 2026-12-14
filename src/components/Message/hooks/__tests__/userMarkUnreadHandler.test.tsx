@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { renderHook } from '@testing-library/react';
 import { act } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';

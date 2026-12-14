@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { useTranslationContext } from '../../../context';
 import { VOICE_RECORDING_TRANSCRIPT_CLASS_NAME } from './constants';

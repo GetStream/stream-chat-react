@@ -2,7 +2,7 @@
 // the navigation layer reads: `persistent` (nav-rail lists that `hide` rather than `close`) and
 // `view` (the ChatView a newly opened kind belongs to).
 
-import React, { createContext, useContext } from 'react';
+import { createContext, useContext } from 'react';
 
 import { ChannelNavigation } from '../../components/ChannelList';
 import { ThreadList } from '../../components/Threads/ThreadList';

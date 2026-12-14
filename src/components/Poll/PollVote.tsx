@@ -1,5 +1,5 @@
 import { convertTimestampToDate } from 'stream-chat';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Avatar as DefaultAvatar } from '../Avatar';
 import { extractDisplayInfo as defaultExtractDisplayInfo } from '../Avatar/utils';
 import { PopperTooltip } from '../Tooltip';

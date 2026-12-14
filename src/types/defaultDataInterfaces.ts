@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type */
 /** The fields of `channel.data.custom` that the SDK renders a channel's name and image from. */
 export interface DefaultChannelData {
   image?: string;

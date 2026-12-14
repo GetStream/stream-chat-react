@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { GroupAvatar } from './';
 import type { AvatarProps, GroupAvatarProps } from './';

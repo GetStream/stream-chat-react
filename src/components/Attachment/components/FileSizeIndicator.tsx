@@ -1,4 +1,3 @@
-import React from 'react';
 import { prettifyFileSize } from '../../MessageComposer/hooks/utils';
 
 export type FileSizeIndicatorProps = {

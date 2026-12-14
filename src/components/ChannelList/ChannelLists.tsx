@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ChannelManagerState } from 'stream-chat';
 
 import { ChannelListContextProvider } from '../../context/ChannelListContext';

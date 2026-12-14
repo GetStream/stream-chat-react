@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { useAriaLiveOutletContext } from './AriaLiveOutletContext';
 import { Portal } from '../Portal/Portal';

@@ -1,4 +1,5 @@
-import React, { type ComponentType, forwardRef } from 'react';
+import type React from 'react';
+import { type ComponentType, forwardRef } from 'react';
 import clsx from 'clsx';
 import type { NotificationSeverity } from 'stream-chat';
 import { type Notification as NotificationType } from 'stream-chat';

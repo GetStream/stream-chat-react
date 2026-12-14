@@ -1,5 +1,5 @@
 import { type SearchSourceState, type UserResponse, UserSearchSource } from 'stream-chat';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   useChatContext,

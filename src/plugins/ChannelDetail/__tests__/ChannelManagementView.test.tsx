@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Channel, UserMuteResponse } from 'stream-chat';
 

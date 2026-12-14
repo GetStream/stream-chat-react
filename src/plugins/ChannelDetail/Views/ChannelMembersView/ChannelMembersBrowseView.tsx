@@ -1,6 +1,6 @@
 import { convertTimestampToDate } from 'stream-chat';
 import type { ChannelMemberResponse } from 'stream-chat';
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import {
   useChatContext,

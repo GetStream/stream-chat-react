@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import type { PollComposerState } from 'stream-chat';
 import { MultipleAnswersField } from './MultipleAnswersField';
 import { NameField } from './NameField';

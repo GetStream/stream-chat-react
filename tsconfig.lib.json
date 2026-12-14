@@ -1,30 +1,11 @@
 {
+  "extends": "@stream-io/js-config/tsconfig/library-web.json",
   "compilerOptions": {
-    "lib": ["es2022", "dom"],
-    "types": ["node"],
-    "jsx": "react-jsx",
-    "moduleResolution": "bundler",
-    "module": "es2022",
     "target": "es2022",
-    "allowSyntheticDefaultImports": true,
-    "isolatedModules": true,
+    "types": ["node"],
     "allowJs": true,
-    "resolveJsonModule": true,
-    "verbatimModuleSyntax": true,
-
-    "strict": true,
-    "allowUnreachableCode": false,
-    "forceConsistentCasingInFileNames": true,
-    "noImplicitReturns": true,
-    "noStrictGenericChecks": false,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-
-    "skipLibCheck": true,
     "noEmitOnError": true,
-    "declaration": true,
     "emitDeclarationOnly": true,
-    "declarationMap": true,
     "outDir": "./dist/types",
     "rootDir": "./src"
   },

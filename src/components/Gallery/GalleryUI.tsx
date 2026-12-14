@@ -1,4 +1,5 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { BaseImage as DefaultBaseImage } from '../BaseImage';
 import { GalleryHeader } from './GalleryHeader';

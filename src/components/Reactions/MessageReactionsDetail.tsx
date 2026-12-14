@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import type { SortParamRequest } from 'stream-chat';
 
 import type { ReactionSummary, ReactionType } from './types';

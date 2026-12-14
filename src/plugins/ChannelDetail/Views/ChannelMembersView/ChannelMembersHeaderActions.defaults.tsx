@@ -1,10 +1,6 @@
 import type { Channel } from 'stream-chat';
-import React, {
-  type ComponentPropsWithoutRef,
-  forwardRef,
-  useMemo,
-  useState,
-} from 'react';
+import type React from 'react';
+import { type ComponentPropsWithoutRef, forwardRef, useMemo, useState } from 'react';
 
 import {
   useComponentContext,

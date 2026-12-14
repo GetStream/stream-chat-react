@@ -1,4 +1,3 @@
-import React from 'react';
 import type { PropsWithChildrenOnly } from '../../../../types/types';
 
 export const Emoji = ({ children }: PropsWithChildrenOnly) => (

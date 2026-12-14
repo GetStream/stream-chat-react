@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Channel, MuteChannelResponse, StreamResponse } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';

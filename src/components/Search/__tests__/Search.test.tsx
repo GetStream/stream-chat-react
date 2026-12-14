@@ -223,7 +223,6 @@ describe('Search', () => {
   });
 
   it('uses default directMessagingChannelType when not provided', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { directMessagingChannelType, ...propsWithoutChannelType } = defaultProps;
 
     const { SearchContext } = await vi.importActual('../SearchContext');

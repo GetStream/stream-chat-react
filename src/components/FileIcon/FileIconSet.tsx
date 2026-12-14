@@ -1,5 +1,4 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
-import React from 'react';
 import clsx from 'clsx';
 
 export const BASE_FILE_ICON_CLASSNAME = 'str-chat__file-icon' as const;

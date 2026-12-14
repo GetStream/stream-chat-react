@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { Channel } from 'stream-chat';
 
 import { type ChannelAvatarProps, ChannelAvatar as DefaultAvatar } from '../Avatar';

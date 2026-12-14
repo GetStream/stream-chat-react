@@ -298,6 +298,8 @@ const getStoredDirection = (): ThemeSettingsState['direction'] | undefined => {
   } catch {
     return;
   }
+
+  return undefined;
 };
 
 const getStoredThemeMode = (): ThemeSettingsState['mode'] | undefined => {
@@ -314,6 +316,8 @@ const getStoredThemeMode = (): ThemeSettingsState['mode'] | undefined => {
   if (storedThemeMode === 'dark' || storedThemeMode === 'light') {
     return storedThemeMode;
   }
+
+  return undefined;
 };
 
 const normalizePanelLayoutSettings = (
@@ -377,6 +381,8 @@ const getThemeModeFromUrl = (): ThemeSettingsState['mode'] | undefined => {
   if (themeMode === 'dark' || themeMode === 'light') {
     return themeMode;
   }
+
+  return undefined;
 };
 
 const getLanguageFromUrl = (): string | undefined => {

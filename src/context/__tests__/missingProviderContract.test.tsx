@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import { useContext } from 'react';
 import { render, renderHook, screen } from '@testing-library/react';
 
 import {

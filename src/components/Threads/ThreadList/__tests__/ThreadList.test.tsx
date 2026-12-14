@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Thread } from 'stream-chat';
 import type { Channel, PaginatorState, StreamChat } from 'stream-chat';

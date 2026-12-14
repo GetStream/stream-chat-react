@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { axe } from '../../../../axe-helper';

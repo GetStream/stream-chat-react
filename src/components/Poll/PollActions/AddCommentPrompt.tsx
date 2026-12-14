@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStateStore } from '../../../store';
 import { useModalContext, usePollContext, useTranslationContext } from '../../../context';
 import type { PollState, PollVoteResponseData } from 'stream-chat';

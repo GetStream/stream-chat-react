@@ -1,4 +1,3 @@
-import React from 'react';
 import { asTimestampNS, Reminder } from 'stream-chat';
 import { act, render, type RenderResult } from '@testing-library/react';
 import { Chat } from '../../Chat';

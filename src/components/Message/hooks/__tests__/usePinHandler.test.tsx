@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, renderHook, type RenderHookResult } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { nowNs } from 'stream-chat';

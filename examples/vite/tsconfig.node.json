@@ -1,11 +1,7 @@
 {
+  "extends": "@stream-io/js-config/tsconfig/library-node.json",
   "compilerOptions": {
-    "composite": true,
-    "skipLibCheck": true,
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
-    "strict": true
+    "composite": true
   },
   "include": ["vite.config.ts", "mockCdnPlugin.ts", "devTokenPlugin.ts"]
 }

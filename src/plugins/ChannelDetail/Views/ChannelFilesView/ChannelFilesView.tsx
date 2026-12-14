@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import type { ComponentProps } from 'react';
-import React, { forwardRef, useCallback, useMemo } from 'react';
+import type React from 'react';
+import { forwardRef, useCallback, useMemo } from 'react';
 import { GroupedVirtuoso } from 'react-virtuoso';
 
 import { useComponentContext, useTranslationContext } from '../../../../context';

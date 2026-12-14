@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContext } from '../../context';
 import { CircularProgressIndicator as DefaultProgressIndicator } from './progress-indicators';
 import { LoadingIndicator as DefaultLoadingIndicator } from './LoadingIndicator';

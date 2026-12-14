@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo } from 'react';
+import type React from 'react';
+import { useCallback, useMemo } from 'react';
 import type { ComponentType } from 'react';
 import { convertTimestampToDate, formatMessage } from 'stream-chat';
 import type {
@@ -269,7 +270,6 @@ export const UserSearchResultItem = ({ item, onSelect }: UserSearchResultItemPro
   );
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type SearchResultItemComponents = Record<string, ComponentType<{ item: any }>>;
 
 export const DefaultSearchResultItems: SearchResultItemComponents = {

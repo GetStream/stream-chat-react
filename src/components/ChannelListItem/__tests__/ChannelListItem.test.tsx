@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { Channel, LocalMessage, StreamChat, UserResponse } from 'stream-chat';
 import { act, render, type RenderResult, screen, waitFor } from '@testing-library/react';

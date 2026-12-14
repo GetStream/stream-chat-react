@@ -1,4 +1,5 @@
-import React, { act } from 'react';
+import type React from 'react';
+import { act } from 'react';
 import { renderHook } from '@testing-library/react';
 import type { Channel, StreamChat } from 'stream-chat';
 import { usePruningSuspension } from '../usePruningSuspension';

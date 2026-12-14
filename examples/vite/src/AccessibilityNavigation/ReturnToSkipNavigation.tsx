@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef } from 'react';
-import React from 'react';
+import type React from 'react';
 
 import { CHAT_SKIP_NAVIGATION_TARGET_ID } from './ChatSkipNavigation.tsx';
 

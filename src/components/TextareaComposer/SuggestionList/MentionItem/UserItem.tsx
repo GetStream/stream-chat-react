@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { UserSuggestion } from 'stream-chat';
 import { Avatar as DefaultAvatar } from '../../../Avatar';
 import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';

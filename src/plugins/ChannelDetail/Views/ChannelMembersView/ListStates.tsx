@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useTranslationContext } from '../../../../context';
 import { ChannelDetailEmptyList } from '../../ChannelDetailEmptyList';
 

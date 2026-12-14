@@ -3,7 +3,6 @@
 // instance, while the channel subtree around it is re-rendered rather than rebuilt. These tests pin
 // both halves. Companion file: channelInstanceAxis.test.tsx, for why the identity is the instance.
 
-import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 
 import { Channel } from '../Channel';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { findAndReplace } from 'hast-util-find-and-replace';
 import { u } from 'unist-builder';
 import { render, screen } from '@testing-library/react';

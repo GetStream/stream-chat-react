@@ -6,7 +6,7 @@ import type {
   HTMLAttributes,
   ReactNode,
 } from 'react';
-import React from 'react';
+import type React from 'react';
 
 export type ListItemLayoutRootElement = Extract<
   keyof React.JSX.IntrinsicElements,

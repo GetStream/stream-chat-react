@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, {
+import type React from 'react';
+import {
   type ChangeEventHandler,
   type SyntheticEvent,
   type TextareaHTMLAttributes,

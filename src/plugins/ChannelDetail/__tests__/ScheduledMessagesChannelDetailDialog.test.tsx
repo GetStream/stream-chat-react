@@ -1,5 +1,4 @@
 import '../../..';
-import React from 'react';
 import type { PropsWithChildren } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';

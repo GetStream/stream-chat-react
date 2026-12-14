@@ -1,4 +1,3 @@
-import React from 'react';
 import { Alert } from '../../Dialog';
 import { useModalContext, usePollContext, useTranslationContext } from '../../../context';
 import { Button } from '../../Button';

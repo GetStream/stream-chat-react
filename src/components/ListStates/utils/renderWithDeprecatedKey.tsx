@@ -1,5 +1,4 @@
 import type { ComponentType, ReactNode } from 'react';
-import React from 'react';
 
 /**
  * Renders a list state through a deprecated, list-specific `ComponentContext` key or through the

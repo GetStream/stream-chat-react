@@ -1,5 +1,4 @@
 import type { ComponentType, PropsWithChildren } from 'react';
-import React from 'react';
 import { GlobalModal, type ModalProps } from '../Modal';
 import { MessageBounceProvider, useComponentContext } from '../../context';
 import type { MessageBouncePromptProps } from './MessageBouncePrompt';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { Channel as ChannelType, StreamChat } from 'stream-chat';
 import { MessageRepliesCountButton } from '../MessageRepliesCountButton';
@@ -22,7 +21,7 @@ const onClickMock = vi.fn();
 const defaultSingularText = '1 reply';
 const defaultPluralText = '2 replies';
 
-const i18nMock = ((key: string, { count }: { count: number }) =>
+const i18nMock = ((_key: string, { count }: { count: number }) =>
   count > 1 ? defaultPluralText : defaultSingularText) as TranslationContextValue['t'];
 
 let channel: ChannelType;

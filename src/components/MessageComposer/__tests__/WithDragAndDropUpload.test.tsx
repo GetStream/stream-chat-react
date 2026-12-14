@@ -1,7 +1,7 @@
 // Import the root barrel first so the module graph initializes in the app's order (see
 // MessageInput.test.tsx).
 import '../../..';
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
