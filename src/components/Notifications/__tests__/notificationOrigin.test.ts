@@ -66,6 +66,7 @@ describe('notificationOrigin helpers', () => {
     expect(isNotificationTargetPanel('channel-list')).toBe(true);
     expect(isNotificationTargetPanel('thread-list')).toBe(true);
     expect(isNotificationTargetPanel('modal')).toBe(true);
+    expect(isNotificationTargetPanel('search')).toBe(true);
     expect(isNotificationTargetPanel('unknown')).toBe(false);
   });
 
@@ -129,6 +130,15 @@ describe('notificationOrigin helpers', () => {
     expect(isNotificationForPanel(notificationWithMultipleTargets, 'channel')).toBe(
       false,
     );
+  });
+
+  it('shows a search notification in the search panel only', () => {
+    const searchNotification = taggedNotification('target:search');
+
+    expect(getNotificationTargetPanel(searchNotification)).toBe('search');
+    expect(isNotificationForPanel(searchNotification, 'search')).toBe(true);
+    expect(isNotificationForPanel(searchNotification, 'channel')).toBe(false);
+    expect(isNotificationForPanel(searchNotification, 'channel-list')).toBe(false);
   });
 });
 

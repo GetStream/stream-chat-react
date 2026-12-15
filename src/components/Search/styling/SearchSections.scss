@@ -1,0 +1,54 @@
+// The search sections view. Its rows are built on `ListItemLayout`; the row class sits on the
+// layout's interactive container.
+
+.str-chat__list-item-layout__container.str-chat__search-section-item {
+  .str-chat__avatar {
+    flex-shrink: 0;
+  }
+
+  .str-chat__search-section-item__title {
+    font: var(--str-chat__font-caption-default);
+    color: var(--str-chat__text-primary);
+  }
+
+  .str-chat__search-section-item__subtitle {
+    font: var(--str-chat__font-metadata-default);
+    color: var(--str-chat__text-tertiary);
+  }
+
+  // Channels and messages read as channel list rows; people are compact.
+  &.str-chat__search-section-item--channel,
+  &.str-chat__search-section-item--message {
+    --list-item-padding: var(--str-chat__spacing-sm);
+
+    .str-chat__search-section-item__title {
+      font: var(--str-chat__font-caption-emphasis);
+    }
+
+    .str-chat__search-section-item__subtitle {
+      font: var(--str-chat__font-caption-default);
+      color: var(--str-chat__text-secondary);
+    }
+  }
+
+  &.str-chat__search-section-item--user {
+    --list-item-padding: var(--str-chat__spacing-xxs) var(--str-chat__spacing-sm);
+  }
+
+  .str-chat__search-section-item__channel {
+    font: var(--str-chat__font-caption-default);
+    color: var(--str-chat__text-secondary);
+  }
+
+  .str-chat__search-section-item__timestamp {
+    font: var(--str-chat__font-metadata-default);
+    color: var(--str-chat__text-tertiary);
+  }
+
+  // The searched words: bold, without the browser's highlight.
+  .str-chat__search-section-item__match {
+    background: none;
+    color: inherit;
+    font-weight: var(--str-chat__font-weight-w600);
+  }
+}
