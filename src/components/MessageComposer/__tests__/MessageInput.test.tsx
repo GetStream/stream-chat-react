@@ -63,6 +63,7 @@ import {
   generateLocalAttachmentData,
   generateMember,
   generateMessage,
+  generateMessageDraft,
   generateScheduledMessage,
   generateScrapedDataAttachment,
   generateUser,
@@ -2290,6 +2291,82 @@ describe(`MessageInputFlat`, () => {
       expect(createDraft).toHaveBeenCalledTimes(1);
       expect(clearSupplied).not.toHaveBeenCalled();
       expect(clearChannel).not.toHaveBeenCalled();
+    });
+
+    // A draft that a channel query or the app (`composer.initState({ composition: draft })`) loads
+    // before the composer mounts. StrictMode's development remount runs the unmount cleanup over it
+    // straight away.
+    const loadDraft = (channel: ChannelType) => {
+      const draft = generateMessageDraft({
+        channel_cid: channel.cid,
+        created_at: convertDateToTimestamp(new Date(Date.now() - 60_000)),
+        message: { id: nanoid(), text: 'Saved before leaving' },
+      });
+      channel.messageComposer.updateConfig({ drafts: { enabled: true } });
+      channel.messageComposer.initState({ composition: draft });
+      return draft;
+    };
+
+    it('keeps a loaded draft through a StrictMode remount and leaves it on the server', async () => {
+      const { customChannel, customClient } = await setup();
+      const { messageComposer } = customChannel;
+      const draft = loadDraft(customChannel);
+      const createDraftRequest = vi.spyOn(customChannel, 'createDraft');
+      const deleteDraftRequest = vi.spyOn(customChannel, 'deleteDraft');
+      const clear = vi.spyOn(messageComposer, 'clear');
+
+      await renderComponent({ customChannel, customClient, strictMode: true });
+      await flushMicrotasks();
+
+      expect(clear).not.toHaveBeenCalled();
+      expect(messageComposer.draftId).toBe(draft.message.id);
+      expect(await screen.findByPlaceholderText(inputPlaceholder)).toHaveValue(
+        'Saved before leaving',
+      );
+      expect(createDraftRequest).not.toHaveBeenCalled();
+      expect(deleteDraftRequest).not.toHaveBeenCalled();
+    });
+
+    it('clears a loaded draft once the StrictMode-remounted composer unmounts', async () => {
+      const { customChannel, customClient } = await setup();
+      const { messageComposer } = customChannel;
+      loadDraft(customChannel);
+      const clear = vi.spyOn(messageComposer, 'clear');
+      const { unmount } = await renderComponent({
+        customChannel,
+        customClient,
+        strictMode: true,
+      });
+      await flushMicrotasks();
+
+      unmount();
+      await flushMicrotasks();
+
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(messageComposer.textComposer.text).toBe('');
+    });
+
+    it('saves and clears a loaded draft that was changed', async () => {
+      const { customChannel, customClient } = await setup();
+      const { messageComposer } = customChannel;
+      loadDraft(customChannel);
+      const createDraftRequest = vi
+        .spyOn(customChannel, 'createDraft')
+        .mockResolvedValue(fromPartial({}));
+      const clear = vi.spyOn(messageComposer, 'clear');
+      const { unmount } = await renderComponent({ customChannel, customClient });
+      await act(() =>
+        messageComposer.textComposer.setText('Saved before leaving, edited'),
+      );
+
+      unmount();
+      await flushMicrotasks();
+
+      expect(createDraftRequest).toHaveBeenCalledWith({
+        message: expect.objectContaining({ text: 'Saved before leaving, edited' }),
+      });
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(messageComposer.textComposer.text).toBe('');
     });
 
     // The case that made clearing a supplied composer a trap: an edit is loaded before the composer
