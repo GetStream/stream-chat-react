@@ -18,6 +18,7 @@ import {
 } from '../../context';
 import { useChannelMembershipState } from '../ChannelList';
 import { requireContext } from '../../context/requireContext';
+import { ChannelListItemContext } from '../../context/ChannelListItemContext';
 
 export type ChannelListItemUIProps = ChannelListItemProps & {
   /**
@@ -65,10 +66,6 @@ export type ChannelListItemProps = {
   /** Replaces the default click handler, which opens the channel in the workspace. */
   onSelect?: (event: React.MouseEvent) => void;
 };
-
-const ChannelListItemContext = React.createContext<{ channel: Channel } | undefined>(
-  undefined,
-);
 
 export const useChannelListItemContext = () =>
   requireContext(
