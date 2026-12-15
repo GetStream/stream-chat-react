@@ -50,11 +50,11 @@
     .str-chat__send-to-channel-checkbox__input:checked
       + .str-chat__send-to-channel-checkbox__visual {
       background-color: var(
-        --control-radiocheck-bg-selected,
+        --str-chat__control-radio-check-bg-selected,
         var(--str-chat__accent-primary)
       );
       border-color: var(
-        --control-radiocheck-bg-selected,
+        --str-chat__control-radio-check-bg-selected,
         var(--str-chat__accent-primary)
       );
     }

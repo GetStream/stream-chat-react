@@ -31,7 +31,7 @@
   }
 
   &.str-chat__avatar--with-border:has(.str-chat__avatar-image)::before {
-    border: 1px solid var(--border-core-opacity-10);
+    border: 1px solid var(--str-chat__border-core-opacity-subtle);
     content: '';
     width: 100%;
     height: 100%;

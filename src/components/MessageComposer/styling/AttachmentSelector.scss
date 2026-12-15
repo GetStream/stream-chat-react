@@ -1,6 +1,7 @@
 .str-chat {
-  // todo: find existing replacement for variable button-style-outline-text)
-  --str-chat__attachment-selector-button-icon-color: var(--button-style-outline-text);
+  --str-chat__attachment-selector-button-icon-color: var(
+    --str-chat__button-secondary-text
+  );
   --str-chat__attachment-selector-button-icon-color-hover: var(
     --str-chat__text-secondary
   );
@@ -53,8 +54,7 @@
   .str-chat__message-composer--floating {
     .str-chat__attachment-selector__menu-button {
       background-color: var(--str-chat__background-core-elevation-1);
-      // todo: variable exists only in Figma, not added to tokens repo
-      box-shadow: var(--shadow-web-light-elevation-2);
+      box-shadow: var(--str-chat__box-shadow-2);
     }
   }
 }

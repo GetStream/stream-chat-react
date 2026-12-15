@@ -86,14 +86,14 @@
         inset-inline-start: 10px;
         top: 10px;
         border-radius: var(--str-chat__radius-max);
-        background-color: var(--control-play-control-bg);
+        background-color: var(--str-chat__control-play-button-bg);
 
         .str-chat__icon--play-fill {
           height: 12px;
           width: 12px;
 
           path {
-            fill: var(--control-play-control-icon);
+            fill: var(--str-chat__control-play-button-icon);
           }
         }
       }
