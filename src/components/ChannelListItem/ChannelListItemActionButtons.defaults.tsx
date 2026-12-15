@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import type { Channel, ChannelConfig } from 'stream-chat';
+import { nowNs } from 'stream-chat';
 
 import {
   useChatContext,
@@ -304,6 +305,18 @@ const useMarkUnreadAction = (): ChannelActionBehavior & { hasUnread: boolean } =
         // The path `useMarkRead()` takes, so an app's `markReadRequest` handler and the local
         // unread count still apply.
         await channel.markReadViaReporter();
+        // Clears the snapshot the unread separator and banner render from, as `useMarkRead()`
+        // does on catch-up. Neither the LLC nor `Channel` clears a message marked unread, and
+        // `useMarkRead()` holds off while one is set, so the separator would outlive the read.
+        const { lastReadMessageId } =
+          channel.messagePaginator.unreadStateSnapshot.getLatestValue();
+        channel.messagePaginator.setUnreadSnapshot({
+          firstUnreadMessageId: null,
+          lastReadAt: nowNs(),
+          lastReadMessageId:
+            channel.messagePaginator.latestMessage?.id ?? lastReadMessageId,
+          unreadCount: 0,
+        });
       } catch (error) {
         addNotification({
           context: { channel },

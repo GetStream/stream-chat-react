@@ -6,6 +6,7 @@ import type {
   MuteChannelResponse,
   StreamResponse,
 } from 'stream-chat';
+import { asTimestampNS } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import { Chat } from '../../Chat';
@@ -1042,9 +1043,45 @@ describe('ChannelListItemActionButtons defaults', () => {
       });
     });
 
-    it('reports a failed mark read', async () => {
+    // A message marked unread leaves its id in the snapshot, which draws the separator. `Channel`
+    // doesn't re-seed it on reopen and `useMarkRead` holds off while it's set, so only this action
+    // can clear it.
+    const seedMessageMarkedUnread = (channel: Channel) =>
+      channel.messagePaginator.setUnreadSnapshot({
+        firstUnreadMessageId: 'first-unread',
+        lastReadAt: asTimestampNS(1),
+        lastReadMessageId: 'last-read',
+        unreadCount: 3,
+      });
+
+    it('clears the unread separator once the channel is marked read', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      seedOwnRead(channel, { unread_messages: 3 });
+      seedMessageMarkedUnread(channel);
+      vi.spyOn(channel, 'markReadViaReporter').mockResolvedValue(fromPartial({}));
+
+      act(() => {
+        renderWithAction(channel, client);
+      });
+      openDropdownMenu();
+      act(() => {
+        fireEvent.click(screen.getByTestId('dropdown-action-mark-unread'));
+      });
+
+      await waitFor(() => {
+        expect(channel.messagePaginator.unreadStateSnapshot.getLatestValue()).toEqual(
+          expect.objectContaining({ firstUnreadMessageId: null, unreadCount: 0 }),
+        );
+      });
+      expect(
+        channel.messagePaginator.unreadStateSnapshot.getLatestValue().lastReadAt,
+      ).toBeGreaterThan(1);
+    });
+
+    it('reports a failed mark read and keeps the unread separator', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();
       seedOwnRead(channel, { soft_unread: true, unread_messages: 0 });
+      const snapshot = seedMessageMarkedUnread(channel);
       vi.spyOn(channel, 'markReadViaReporter').mockRejectedValueOnce(
         new Error('network'),
       );
@@ -1069,6 +1106,9 @@ describe('ChannelListItemActionButtons defaults', () => {
           }),
         );
       });
+      expect(channel.messagePaginator.unreadStateSnapshot.getLatestValue()).toEqual(
+        snapshot,
+      );
     });
 
     it('is not offered to a user who is not a member', async () => {
