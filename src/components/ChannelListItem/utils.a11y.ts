@@ -34,6 +34,11 @@ export type ChannelListItemLabelData = {
    * same message.
    */
   latestMessage?: LocalMessage;
+  /**
+   * Whether the user marked the whole channel unread without picking a message. Announced only
+   * when there is no unread count.
+   */
+  softUnread?: boolean;
   /** Delivery/read status of the latest message when it is the current user's own. */
   messageDeliveryStatus?: MessageDeliveryStatus;
   t: TranslationContextValue['t'];
@@ -134,6 +139,11 @@ export const defaultChannelListItemLabelParts = {
       : t('channelListItem.sharedLink.ariaLabel', 'Shared a link');
   },
   name: ({ displayTitle }) => displayTitle || undefined,
+  // The dot's announcement. A row with a count announces the count instead, never both.
+  softUnread: ({ softUnread, t, unreadCount }) =>
+    softUnread && !(typeof unreadCount === 'number' && unreadCount > 0)
+      ? t('channelListItem.softUnread.ariaLabel', 'Marked as unread')
+      : undefined,
   time: ({ latestMessage, t, tDateTimeParser }) => {
     const createdAt = latestMessage?.created_at;
     if (createdAt == null) return undefined;
@@ -158,6 +168,7 @@ export const DEFAULT_CHANNEL_LIST_ITEM_LABEL_ORDER = [
   'name',
   'active',
   'unreadCount',
+  'softUnread',
   'lastMessage',
   'attachments',
   'linkPreview',

@@ -1,17 +1,23 @@
-import React, { type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 
 import clsx from 'clsx';
 import { ContextMenu, useDialogIsOpen, useDialogOnNearestManager } from '../Dialog';
 import { useComponentContext, useTranslationContext } from '../../context';
 import {
+  type ChannelActionSetItem,
   defaultChannelActionSet,
   useBaseChannelActionSetFilter,
 } from './ChannelListItemActionButtons.defaults';
 import { useSplitActionSet } from '../Chat/hooks/useSplitActionSet';
 import { useChannelListItemContext } from './ChannelListItem';
 
-/** No props. Spelled via `ComponentProps` because lint rejects an empty `{}` type. */
-export type ChannelListItemActionButtonsProps = ComponentProps<ComponentType>;
+export type ChannelListItemActionButtonsProps = {
+  /**
+   * The actions to offer, filtered by `useBaseChannelActionSetFilter`. Defaults to
+   * `defaultChannelActionSet`. Add `markUnreadChannelAction`, or your own items, to a copy of it.
+   */
+  channelActionSet?: ChannelActionSetItem[];
+};
 
 interface ChannelListItemActionButtonsInterface {
   (props: ChannelListItemActionButtonsProps): ReactNode;
@@ -19,7 +25,9 @@ interface ChannelListItemActionButtonsInterface {
   displayName: string;
 }
 
-export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface = () => {
+export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface = ({
+  channelActionSet = defaultChannelActionSet,
+}) => {
   const { ContextMenu: ContextMenuComponent = ContextMenu } = useComponentContext();
   const { t } = useTranslationContext();
   const { channel } = useChannelListItemContext();
@@ -53,7 +61,7 @@ export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface
     });
   }, [dialog, referenceElement]);
 
-  const filteredActionSet = useBaseChannelActionSetFilter(defaultChannelActionSet);
+  const filteredActionSet = useBaseChannelActionSetFilter(channelActionSet);
   const { dropdownActionSet, quickActionSet, quickDropdownToggleAction } =
     useSplitActionSet(filteredActionSet);
 
