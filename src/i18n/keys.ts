@@ -660,6 +660,15 @@ export type TranslationCatalog = {
   'search.resultsHeader.filterSource.messages': 'messages';
   'search.resultsHeader.filterSource.users': 'users';
   'search.resultsPresearch.startTypingSearch.text': 'Start typing to search';
+  'search.sections.channelMembers.text_one': '{{ count }} member';
+  'search.sections.channelMembers.text_other': '{{ count }} members';
+  'search.sections.channelRow.ariaLabel': '{{ name }}, {{ members }}';
+  'search.sections.channelRow.directMessage.text': 'Direct message';
+  'search.sections.directMessageRow.ariaLabel': '{{ sender }}: {{ text }}, {{ time }}';
+  'search.sections.messageRow.ariaLabel': '{{ sender }} in {{ channel }}: {{ text }}, {{ time }}';
+  'search.sections.openResultFailed.text': "Couldn't open";
+  'search.sections.openingResult.text': 'Opening…';
+  'search.sections.systemMessageRow.ariaLabel': '{{ channel }}: {{ text }}, {{ time }}';
   'search.sourceResults.noResultsFound.text': 'No results found';
   'search.sourceResults.searching.text': 'Searching for {{ searchSourceType }}...';
   'slotLayout.chatView.channels.text': 'Channels';
@@ -704,6 +713,7 @@ export type TranslationCatalog = {
   'timestamp.SchedulePreset': '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "[Today] [at] HH:mm", "nextDay": "[Tomorrow] [at] HH:mm", "lastDay": "[Yesterday] [at] HH:mm", "nextWeek": "dddd [at] HH:mm", "lastWeek": "[Last] dddd [at] HH:mm", "sameElse": "dddd [at] HH:mm" }) }}';
   'timestamp.ScheduledMessageConfirmation': '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "HH:mm", "nextDay": "ddd, MMM D [at] HH:mm", "lastDay": "ddd, MMM D [at] HH:mm", "nextWeek": "ddd, MMM D [at] HH:mm", "lastWeek": "ddd, MMM D [at] HH:mm", "sameElse": "ddd, MMM D [at] HH:mm" }) }}';
   'timestamp.ScheduledMessageSendTime': '{{ timestamp | timestampFormatter(format: ddd, MMM D [at] HH:mm) }}';
+  'timestamp.SearchResultTimestamp': '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "LT", "lastDay": "[Yesterday]", "lastWeek": "ddd", "sameElse": "D MMM" }) }}';
   'timestamp.SystemMessage': '{{ timestamp | timestampFormatter(format: dddd L) }}';
   'translationBuilderTopic.notification': '{{value, notification}}';
   'typing.manyUsers_one': '{{ count }} person is typing';
