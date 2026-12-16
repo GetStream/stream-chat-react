@@ -15,8 +15,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup-node
+      # Node only, no yarn install: commitlint 21 needs Node >= 22.12 and the runner
+      # image has Node 20.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
 
+      # Only commitlint and its preset, at the yarn.lock versions (bump them together);
+      # it reads commitlint.config.mjs from the checkout.
       - env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: echo "$PR_TITLE" | npx commitlint --verbose
+        run: |
+          echo "$PR_TITLE" | npx --yes -p @commitlint/cli@21.0.1 -p @commitlint/config-conventional@21.0.1 commitlint --verbose
