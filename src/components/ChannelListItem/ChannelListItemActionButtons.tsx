@@ -1,17 +1,24 @@
-import React, { type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 
 import clsx from 'clsx';
 import { ContextMenu, useDialogIsOpen, useDialogOnNearestManager } from '../Dialog';
 import { useComponentContext, useTranslationContext } from '../../context';
 import {
+  type ChannelActionSetItem,
   defaultChannelActionSet,
   useBaseChannelActionSetFilter,
 } from './ChannelListItemActionButtons.defaults';
 import { useSplitActionSet } from '../Chat/hooks/useSplitActionSet';
 import { useChannelListItemContext } from './ChannelListItem';
 
-/** No props. Spelled via `ComponentProps` because lint rejects an empty `{}` type. */
-export type ChannelListItemActionButtonsProps = ComponentProps<ComponentType>;
+export type ChannelListItemActionButtonsProps = {
+  /**
+   * The row's actions. Defaults to `defaultChannelActionSet`; filter, reorder or extend it.
+   * Filtered by `useBaseChannelActionSetFilter`. Quick and dropdown items render in set order; the
+   * first `quick-dropdown-toggle` renders before the quick actions.
+   */
+  channelActionSet?: ChannelActionSetItem[];
+};
 
 interface ChannelListItemActionButtonsInterface {
   (props: ChannelListItemActionButtonsProps): ReactNode;
@@ -19,7 +26,13 @@ interface ChannelListItemActionButtonsInterface {
   displayName: string;
 }
 
-export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface = () => {
+/**
+ * A channel-list row's quick actions and its actions menu, or nothing when it has no quick action
+ * and no menu with a toggle to open it.
+ */
+export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface = ({
+  channelActionSet = defaultChannelActionSet,
+}) => {
   const { ContextMenu: ContextMenuComponent = ContextMenu } = useComponentContext();
   const { t } = useTranslationContext();
   const { channel } = useChannelListItemContext();
@@ -53,13 +66,13 @@ export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface
     });
   }, [dialog, referenceElement]);
 
-  const filteredActionSet = useBaseChannelActionSetFilter(defaultChannelActionSet);
+  const filteredActionSet = useBaseChannelActionSetFilter(channelActionSet);
   const { dropdownActionSet, quickActionSet, quickDropdownToggleAction } =
     useSplitActionSet(filteredActionSet);
 
-  if (quickActionSet.length + dropdownActionSet.length === 0) {
-    return null;
-  }
+  const hasMenu = !!quickDropdownToggleAction && dropdownActionSet.length > 0;
+
+  if (!quickActionSet.length && !hasMenu) return null;
 
   return (
     <div
@@ -72,28 +85,28 @@ export const ChannelListItemActionButtons: ChannelListItemActionButtonsInterface
         setIsRestoringFocus(false);
       }}
     >
-      {quickDropdownToggleAction && dropdownActionSet.length > 0 && (
-        <quickDropdownToggleAction.Component ref={setReferenceElement} />
-      )}
+      {hasMenu && <quickDropdownToggleAction.Component ref={setReferenceElement} />}
       {quickActionSet.map(({ Component, type }) => (
         <Component key={type} />
       ))}
-      <ContextMenuComponent
-        aria-label={t('channelListItem.channelActions.ariaLabel', 'Channel Actions')}
-        className='str-chat__channel-list-item__action-buttons-context-menu'
-        data-testid='channel-list-item-context-menu'
-        dialogManagerId={dialogManager?.id}
-        id={dialog.id}
-        onClose={closeContextMenu}
-        placement='bottom-start'
-        referenceElement={referenceElement}
-        tabIndex={-1}
-        trapFocus
-      >
-        {dropdownActionSet.map(({ Component, type }) => (
-          <Component key={type} />
-        ))}
-      </ContextMenuComponent>
+      {hasMenu && (
+        <ContextMenuComponent
+          aria-label={t('channelListItem.channelActions.ariaLabel', 'Channel Actions')}
+          className='str-chat__channel-list-item__action-buttons-context-menu'
+          data-testid='channel-list-item-context-menu'
+          dialogManagerId={dialogManager?.id}
+          id={dialog.id}
+          onClose={closeContextMenu}
+          placement='bottom-start'
+          referenceElement={referenceElement}
+          tabIndex={-1}
+          trapFocus
+        >
+          {dropdownActionSet.map(({ Component, type }) => (
+            <Component key={type} />
+          ))}
+        </ContextMenuComponent>
+      )}
     </div>
   );
 };
