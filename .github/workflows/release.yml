@@ -43,7 +43,7 @@ jobs:
     needs: package_release
     if: ${{ !inputs.dry_run }}
     continue-on-error: true
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     permissions:
       contents: write # upload the SBOM to the GitHub release
     env:
