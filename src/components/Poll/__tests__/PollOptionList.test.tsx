@@ -47,8 +47,8 @@ const CHECKMARK_SELECTOR = '.str-chat__checkmark';
 const CHECKMARK_CHECKED_SELECTOR = '.str-chat__checkmark--checked';
 const VOTE_COUNT_SELECTOR = '.str-chat__poll-option-vote-count';
 
-// The component interpolates `options.length` (6 here), not the number of hidden options (3).
-const MORE_OPTIONS_ACTION_TEXT = '+6 more options';
+const MORE_OPTIONS_ACTION_TEXT = '+3 more options';
+const MORE_OPTIONS_ACTION_PATTERN = /more option/i;
 
 const pollWithNoVotes = generatePoll({
   answers_count: 1,
@@ -119,7 +119,7 @@ describe('PollOptionList', () => {
     expect(container.firstChild).toBeEmptyDOMElement();
   });
 
-  it('shows "+{{count}} more options" when options exceed optionsDisplayCount', () => {
+  it('shows the number of hidden options in "+{{count}} more options"', () => {
     const pollData = generatePoll({
       options: Array.from({ length: 6 }, (_, i) => ({
         id: `opt-${i}`,
@@ -133,6 +133,20 @@ describe('PollOptionList', () => {
     expect(screen.getByText(MORE_OPTIONS_ACTION_TEXT)).toBeInTheDocument();
   });
 
+  it('shows "+1 more option" when a single option exceeds optionsDisplayCount', () => {
+    const pollData = generatePoll({
+      options: Array.from({ length: 6 }, (_, i) => ({
+        id: `opt-${i}`,
+        text: `Option ${i}`,
+      })),
+    });
+    renderComponent({
+      poll: new Poll({ client: fromPartial<StreamChat>({}), poll: pollData }),
+      pollOptionListProps: { optionsDisplayCount: 5 },
+    });
+    expect(screen.getByText('+1 more option')).toBeInTheDocument();
+  });
+
   it('hides "+{{count}} more options" when options fit within optionsDisplayCount', () => {
     const pollData = generatePoll({
       options: Array.from({ length: 3 }, (_, i) => ({
@@ -144,7 +158,7 @@ describe('PollOptionList', () => {
       poll: new Poll({ client: fromPartial<StreamChat>({}), poll: pollData }),
       pollOptionListProps: { optionsDisplayCount: 3 },
     });
-    expect(screen.queryByText(MORE_OPTIONS_ACTION_TEXT)).not.toBeInTheDocument();
+    expect(screen.queryByText(MORE_OPTIONS_ACTION_PATTERN)).not.toBeInTheDocument();
   });
 
   it('hides "+{{count}} more options" when optionsDisplayCount is undefined', () => {
@@ -157,7 +171,7 @@ describe('PollOptionList', () => {
     renderComponent({
       poll: new Poll({ client: fromPartial<StreamChat>({}), poll: pollData }),
     });
-    expect(screen.queryByText(MORE_OPTIONS_ACTION_TEXT)).not.toBeInTheDocument();
+    expect(screen.queryByText(MORE_OPTIONS_ACTION_PATTERN)).not.toBeInTheDocument();
   });
 
   it('allows custom PollOptionsFullList override in the modal', async () => {

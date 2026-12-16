@@ -14,6 +14,7 @@ import type { ComponentContextValue } from '../../../../context/ComponentContext
 import type { ListLoadingNextPageUIProps } from '../../../ListStates';
 import {
   generatePoll,
+  generatePollVoteCastedEvent,
   generateUser,
   getTestClientWithUser,
   mockChatContext,
@@ -25,6 +26,7 @@ type QueryOptionVotesResult = Awaited<ReturnType<Poll['queryOptionVotes']>>;
 
 const pollData = generatePoll();
 const option = pollData.options[0];
+const otherOption = pollData.options[1];
 
 const vote = {
   created_at: '2024-10-22T15:58:27.756166Z',
@@ -137,6 +139,37 @@ describe('PollOptionWithVotesList', () => {
 
     expect(screen.getByText("Couldn't load the list")).toBeInTheDocument();
     expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
+  });
+
+  it('removes a vote moved to another option from the list', async () => {
+    const { client } = await renderVotesList({
+      queryOptionVotes: () => votesPage([vote]),
+    });
+    await screen.findByText('Voting User');
+
+    act(() => {
+      client.dispatchEvent({
+        ...generatePollVoteCastedEvent({
+          pollVote: { ...vote, option_id: otherOption.id },
+        }),
+        type: 'poll.vote_changed',
+      });
+    });
+
+    expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
+  });
+
+  it('lists a vote once when it arrives in realtime after the first page that contains it', async () => {
+    const { client } = await renderVotesList({
+      queryOptionVotes: () => votesPage([vote]),
+    });
+    await screen.findByText('Voting User');
+
+    act(() => {
+      client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: vote }));
+    });
+
+    expect(screen.getAllByText('Voting User')).toHaveLength(1);
   });
 
   it('queries the first page again on Try again and shows the loaded votes', async () => {

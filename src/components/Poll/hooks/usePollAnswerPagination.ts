@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useManagePollVotesRealtime } from './useManagePollVotesRealtime';
 import type {
   CursorPaginatorState,
@@ -9,6 +9,7 @@ import { usePollVotesFirstPageLoadRetry } from './usePollVotesFirstPageLoadRetry
 import { usePollContext, useTranslationContext } from '../../../context';
 
 import { useStateStore } from '../../../store';
+import { ManagedVoteType } from '../constants';
 import type { PollAnswersQueryParams, PollVoteResponseData } from 'stream-chat';
 
 const paginationStateSelector = (
@@ -23,29 +24,35 @@ type UsePollAnswerPaginationParams = {
   paginationParams?: PollAnswersQueryParams;
 };
 
+/**
+ * Pages through the comments of the poll in `PollContext`, newest first, and adds, updates and
+ * removes comments in realtime (realtime comments ignore `paginationParams.filter`). Every page
+ * uses the `paginationParams` the list mounted with; to start over with other params, give the
+ * component that calls the hook a new `key`.
+ */
 export const usePollAnswerPagination = ({
   paginationParams,
 }: UsePollAnswerPaginationParams = {}) => {
   const { poll } = usePollContext();
   const { t } = useTranslationContext();
 
+  const [queryParams] = useState(paginationParams);
+
   const paginationFn = useCallback<PaginationFn<PollVoteResponseData>>(
     async (next) => {
       const { next: newNext, votes } = await poll.queryAnswers({
-        filter: paginationParams?.filter,
-        options: !next
-          ? paginationParams?.options
-          : { ...paginationParams?.options, next },
-        sort: [{ direction: -1, field: 'created_at' }, ...(paginationParams?.sort ?? [])],
+        filter: queryParams?.filter,
+        options: !next ? queryParams?.options : { ...queryParams?.options, next },
+        sort: [{ direction: -1, field: 'created_at' }, ...(queryParams?.sort ?? [])],
       });
       return { items: votes, next: newNext };
     },
-    [paginationParams, poll],
+    [queryParams, poll],
   );
 
   const { cursorPaginatorState, loadMore } = useCursorPaginator(paginationFn, true);
   const answers = useManagePollVotesRealtime<PollVoteResponseData>(
-    'answer',
+    ManagedVoteType.Answer,
     cursorPaginatorState,
   );
   const [error, hasNextPage, loading] = useStateStore(

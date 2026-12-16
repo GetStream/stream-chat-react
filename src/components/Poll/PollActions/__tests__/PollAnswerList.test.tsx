@@ -14,6 +14,7 @@ import {
 import type { ComponentContextValue } from '../../../../context/ComponentContext';
 import {
   generatePoll,
+  generatePollVoteCastedEvent,
   generateUser,
   getTestClientWithUser,
   mockChatContext,
@@ -26,16 +27,25 @@ const LOAD_ERROR_TITLE = '.str-chat__list-load-error__title';
 
 type QueryAnswersResult = Awaited<ReturnType<Poll['queryAnswers']>>;
 
+const pollData = generatePoll();
+
 const answer = {
   answer_text: 'Pizza, obviously',
   created_at: '2024-10-22T15:58:27.756166Z',
   id: 'answer-1',
   is_answer: true,
-  poll_id: 'poll-1',
+  poll_id: pollData.id,
   updated_at: '2024-10-22T15:58:27.756166Z',
   user: { id: 'other-user', name: 'Other User' },
   user_id: 'other-user',
 } as unknown as PollVoteResponseData;
+
+const answerInOtherPoll = {
+  ...answer,
+  answer_text: 'Sushi, obviously',
+  id: 'answer-in-other-poll',
+  poll_id: 'other-poll',
+} as PollVoteResponseData;
 
 const answersPage = (
   votes: PollVoteResponseData[],
@@ -53,7 +63,7 @@ const renderAnswerList = async ({
   queryAnswers: Poll['queryAnswers'];
 }) => {
   const client = await getTestClientWithUser(generateUser());
-  const poll = new Poll({ client, poll: generatePoll() });
+  const poll = new Poll({ client, poll: pollData });
   const queryAnswersSpy = vi.spyOn(poll, 'queryAnswers').mockImplementation(queryAnswers);
 
   const result = render(
@@ -204,6 +214,24 @@ describe('PollAnswerList', () => {
 
     expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
     expect(screen.getAllByText('Pizza, obviously')).toHaveLength(1);
+  });
+
+  it('shows a comment cast in realtime in this poll but not one cast in another poll', async () => {
+    const { client } = await renderAnswerList({ queryAnswers: () => answersPage([]) });
+    await screen.findByText('No comments yet');
+
+    act(() => {
+      client.dispatchEvent(
+        generatePollVoteCastedEvent({
+          poll: { id: answerInOtherPoll.poll_id },
+          pollVote: answerInOtherPoll,
+        }),
+      );
+      client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
+    });
+
+    expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
+    expect(screen.queryByText('Sushi, obviously')).not.toBeInTheDocument();
   });
 
   it('renders the app ListLoadErrorUI when the first page fails', async () => {
