@@ -16,7 +16,10 @@ permissions:
 jobs:
   package_release:
     name: Release from "${{ github.ref_name }}" branch
-    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
+    # GitHub-hosted: npm trusted publishing and provenance accept only cloud-hosted runners
+    # (https://docs.npmjs.com/trusted-publishers), and semantic-release's signed-in GitHub
+    # calls need a runner the org IP allow list admits, which standard runners are not.
+    runs-on: { group: github-public-amd64 }
     # Only master and release-v* may use this environment, and the npm trusted publisher requires it.
     environment: npm-release
     # GH does not allow to limit branches in the workflow_dispatch settings so this here is a safety measure
