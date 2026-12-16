@@ -30,6 +30,8 @@ import { useNotificationApi } from '../Notifications';
 import { isBlockableUser, useUserBlock } from '../../hooks/useUserBlock';
 import { ChannelListItemActionButtons } from './ChannelListItemActionButtons';
 
+const CHANNEL_LIST_ITEM_ACTIONS_EMITTER = 'ChannelListItemActionButtons';
+
 type ChannelActionBehavior = {
   /** Toggle state of the action; omitted for one-shot actions such as leave. */
   'aria-pressed'?: boolean;
@@ -51,7 +53,7 @@ const useMuteAction = (): ChannelActionBehavior => {
         await channel.unmute();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('common.channelUnmuted.text', 'Channel unmuted'),
           severity: 'success',
           type: 'api:channel:unmute:success',
@@ -60,7 +62,7 @@ const useMuteAction = (): ChannelActionBehavior => {
         await channel.mute();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('common.channelMuted.text', 'Channel muted'),
           severity: 'success',
           type: 'api:channel:mute:success',
@@ -69,7 +71,7 @@ const useMuteAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelMute.text',
@@ -100,7 +102,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
         await channel.unarchive();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelUnarchived.text', 'Channel unarchived'),
           severity: 'success',
           type: 'api:channel:unarchive:success',
@@ -109,7 +111,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
         await channel.archive();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelArchived.text', 'Channel archived'),
           severity: 'success',
           type: 'api:channel:archive:success',
@@ -118,7 +120,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelArchive.text',
@@ -216,7 +218,7 @@ const useBlockUserAction = (): ChannelActionBehavior => {
   );
   const { isBlocked, toggleBlock } = useUserBlock({
     context: { channel },
-    emitter: ChannelListItemActionButtons.name,
+    emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
     errorMessages: {
       blockFailed: failedBlockUserMessage,
       unblockFailed: failedBlockUserMessage,
@@ -246,7 +248,7 @@ const useLeaveAction = (): ChannelActionBehavior => {
       await channel.removeMembers({ members: [client.userID!] });
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         message: t('common.leftChannel.text', 'Left channel'),
         severity: 'success',
         type: 'api:channel:leave:success',
@@ -254,7 +256,7 @@ const useLeaveAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t('common.failedLeaveChannel.text', 'Failed to leave channel'),
         severity: 'error',
@@ -320,7 +322,7 @@ const useMarkUnreadAction = (): ChannelActionBehavior & { hasUnread: boolean } =
       } catch (error) {
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           error: error instanceof Error ? error : new Error('An unknown error occurred'),
           message: t(
             'channelListItem.failedMarkRead.text',
@@ -339,7 +341,7 @@ const useMarkUnreadAction = (): ChannelActionBehavior & { hasUnread: boolean } =
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedMarkUnread.text',
@@ -372,7 +374,7 @@ const usePinAction = (): ChannelActionBehavior => {
         await channel.unpin();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelUnpinned.text', 'Channel unpinned'),
           severity: 'success',
           type: 'api:channel:unpin:success',
@@ -381,7 +383,7 @@ const usePinAction = (): ChannelActionBehavior => {
         await channel.pin();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelPinned.text', 'Channel pinned'),
           severity: 'success',
           type: 'api:channel:pin:success',
@@ -390,7 +392,7 @@ const usePinAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelPinned.text',
@@ -413,10 +415,11 @@ const usePinAction = (): ChannelActionBehavior => {
 };
 
 /**
- * An item of a channel action set, as `ChannelListItemActionButtons` takes it in `channelActionSet`.
- * `placement` decides where it renders: `'quick'` in the row's hover bar, `'dropdown'` in the menu,
- * `'quick-dropdown-toggle'` as the button that opens the menu. `type` names the action for
- * `useBaseChannelActionSetFilter` and the React key.
+ * An item of a channel-list row's action set: a `quick` button shown on the row, a `dropdown`
+ * item in the row's actions menu, or the `quick-dropdown-toggle` button that opens that menu.
+ * `type` is unique within the set and is what `useBaseChannelActionSetFilter` filters by. A
+ * `dropdown` item's `Component` should render a `ContextMenuButton`, so it gets the `menuitem`
+ * role and the menu's keyboard navigation reaches it.
  */
 export type ChannelActionSetItem =
   | (({ placement: 'quick' } | { placement: 'dropdown' }) & {
@@ -602,8 +605,9 @@ const defaultComponents = {
 defaultComponents.QuickDropdownToggle.displayName = 'QuickDropdownToggle';
 
 /**
- * The channel actions `ChannelListItemActionButtons` renders by default. Pass a copy with items
- * added, removed or reordered as its `channelActionSet`.
+ * The channel-list row's default actions: the menu toggle, Mute as a quick action, and Archive,
+ * Block User, Pin and Leave in the menu. Start from it to filter, reorder or extend the set passed to
+ * `ChannelListItemActionButtons` as `channelActionSet`.
  */
 export const defaultChannelActionSet: ChannelActionSetItem[] = [
   {
@@ -665,8 +669,11 @@ export const markUnreadChannelAction: ChannelActionSetItem = {
 };
 
 /**
- * Drops the actions the current user cannot take on the channel: each known `type` has its rule
- * (membership, capabilities, read events); unknown types pass.
+ * Drops the items of the default types that the connected user cannot perform on the row's
+ * channel: `mute` and `leave` without the matching capability, `archive` and `pin` for a
+ * non-member, `blockUser` unless the user is a member of a two-member channel whose other member
+ * can be blocked, and `markUnread` for a non-member or a channel with read events off. The toggle
+ * and items of any other `type` are kept.
  */
 export const useBaseChannelActionSetFilter = (
   channelActionSet: ChannelActionSetItem[],

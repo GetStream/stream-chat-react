@@ -14,11 +14,13 @@ $attachment-preview-row-height: 72px;
   );
   --str-chat__attachment-preview-retry-icon-color: var(--str-chat__accent-primary);
   --str-chat__attachment-preview-download-icon-color: var(--str-chat__text-secondary);
-  --str-chat__attachment-preview-overlay-color: var(--background-core-overlay);
+  --str-chat__attachment-preview-overlay-color: var(
+    --str-chat__background-core-overlay-dark
+  );
 
   /* React-specific preview variants (classes diverged from v2 theme) */
   --str-chat__attachment-preview-media-video-indicator-background-color: var(
-    --chat-bg-typing-indicator
+    --str-chat__badge-bg-overlay
   );
   --str-chat__attachment-preview-media-video-indicator-color: var(--str-chat__badge-text);
   --str-chat__attachment-preview-media-video-indicator-border-radius: var(
@@ -33,7 +35,7 @@ $attachment-preview-row-height: 72px;
   );
 
   --str-chat__attachment-preview-media-upload-error-overlay-background-color: var(
-    --background-core-overlay
+    --str-chat__background-core-overlay-dark
   );
 
   .str-chat__message-composer-voice-preview-slot {
@@ -209,8 +211,8 @@ $attachment-preview-row-height: 72px;
     .str-chat__attachment-preview-media__overlay {
       background: linear-gradient(
         180deg,
-        var(--str-chat__base-white) 0%,
-        var(--str-chat__slate-100) 100%
+        var(--str-chat__background-core-elevation-0) 0%,
+        var(--str-chat__background-core-surface-default) 100%
       );
     }
   }
@@ -255,7 +257,7 @@ $attachment-preview-row-height: 72px;
         display: flex;
         align-items: center;
         gap: var(--str-chat__spacing-xxs);
-        color: var(--color-accent-error);
+        color: var(--str-chat__accent-error);
       }
 
       .str-chat__attachment-preview-file__retriable-error {
@@ -282,6 +284,6 @@ $attachment-preview-row-height: 72px;
   .str-chat__button-play {
     height: var(--str-chat__button-visual-height-md);
     width: var(--str-chat__button-visual-height-md);
-    border: 1px solid var(--control-play-control-border);
+    border: 1px solid var(--str-chat__control-playback-toggle-border);
   }
 }
