@@ -60,13 +60,15 @@ const answer = {
   user: { id: 'commenter', name: 'Commenter' },
 };
 
-const makePoll = () => {
-  const poll = new Poll({ client: fromPartial<StreamChat>({}), poll: pollData });
-  vi.spyOn(poll, 'queryAnswers').mockResolvedValue(
-    fromPartial({ next: undefined, votes: [answer] }),
-  );
-  return poll;
-};
+const makePoll = () =>
+  new Poll({
+    client: fromPartial<StreamChat>({
+      queryPollVotes: vi
+        .fn<StreamChat['queryPollVotes']>()
+        .mockResolvedValue(fromPartial({ next: undefined, votes: [answer] })),
+    }),
+    poll: pollData,
+  });
 
 const channel = fromPartial<Channel>({
   cid: 'messaging:poll-translation-test',

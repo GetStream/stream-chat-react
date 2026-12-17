@@ -1,34 +1,20 @@
-import { useCallback, useState } from 'react';
-import { useManagePollVotesRealtime } from './useManagePollVotesRealtime';
-import type {
-  CursorPaginatorState,
-  PaginationFn,
-} from '../../InfiniteScrollPaginator/hooks/useCursorPaginator';
-import { useCursorPaginator } from '../../InfiniteScrollPaginator/hooks/useCursorPaginator';
-import { usePollVotesFirstPageLoadRetry } from './usePollVotesFirstPageLoadRetry';
+import { useMemo, useState } from 'react';
+import type { PollAnswersQueryParams } from 'stream-chat';
+
+import { usePollVotesPaginator } from './usePollVotesPaginator';
 import { usePollContext, useTranslationContext } from '../../../context';
-
-import { useStateStore } from '../../../store';
-import { ManagedVoteType } from '../constants';
-import type { PollAnswersQueryParams, PollVoteResponseData } from 'stream-chat';
-
-const paginationStateSelector = (
-  state: CursorPaginatorState<PollVoteResponseData>,
-): [Error | undefined, boolean, boolean] => [
-  state.error,
-  state.hasNextPage,
-  state.loading,
-];
 
 type UsePollAnswerPaginationParams = {
   paginationParams?: PollAnswersQueryParams;
 };
 
 /**
- * Pages through the comments of the poll in `PollContext`, newest first, and adds, updates and
- * removes comments in realtime (realtime comments ignore `paginationParams.filter`). Every page
- * uses the `paginationParams` the list mounted with; to start over with other params, give the
- * component that calls the hook a new `key`.
+ * Pages through the comments of the poll in `PollContext`, the most recently written or edited
+ * first (`paginationParams.sort` breaks ties), and adds, updates and removes the comments that
+ * match `paginationParams.filter` in realtime. The list starts at the newest page: of
+ * `paginationParams.options` only `limit` is read. Every page uses the `paginationParams` the list
+ * mounted with; to start over with other params, give the component that calls the hook a new
+ * `key`.
  */
 export const usePollAnswerPagination = ({
   paginationParams,
@@ -38,39 +24,20 @@ export const usePollAnswerPagination = ({
 
   const [queryParams] = useState(paginationParams);
 
-  const paginationFn = useCallback<PaginationFn<PollVoteResponseData>>(
-    async (next) => {
-      const { next: newNext, votes } = await poll.queryAnswers({
+  const paginator = useMemo(
+    () =>
+      poll.createAnswersPaginator({
         filter: queryParams?.filter,
-        options: !next ? queryParams?.options : { ...queryParams?.options, next },
-        sort: [{ direction: -1, field: 'created_at' }, ...(queryParams?.sort ?? [])],
-      });
-      return { items: votes, next: newNext };
-    },
-    [queryParams, poll],
+        paginatorOptions: { pageSize: queryParams?.options?.limit },
+        sort: queryParams?.sort,
+      }),
+    [poll, queryParams],
   );
 
-  const { cursorPaginatorState, loadMore } = useCursorPaginator(paginationFn, true);
-  const answers = useManagePollVotesRealtime<PollVoteResponseData>(
-    ManagedVoteType.Answer,
-    cursorPaginatorState,
+  const { votes: answers, ...pagination } = usePollVotesPaginator(
+    paginator,
+    t('poll.answerList.loaded.text', 'Comments loaded'),
   );
-  const [error, hasNextPage, loading] = useStateStore(
-    cursorPaginatorState,
-    paginationStateSelector,
-  );
-  const firstPageLoadRetry = usePollVotesFirstPageLoadRetry({
-    cursorPaginatorState,
-    loadedMessage: t('poll.answerList.loaded.text', 'Comments loaded'),
-    loadMore,
-  });
 
-  return {
-    answers,
-    error,
-    firstPageLoadRetry,
-    hasNextPage,
-    loading,
-    loadMore,
-  };
+  return { answers, ...pagination };
 };
