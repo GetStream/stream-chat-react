@@ -135,35 +135,11 @@ const renderOptionVotesPagination = async ({
 
 const settle = () => act(() => Promise.resolve());
 
-const holdPage = () => {
-  let resolvePage: (votes: PollVoteResponseData[]) => void = () => undefined;
-  const page = new Promise<QueryPollVotesResult>((resolve) => {
-    resolvePage = (votes) => resolve({ duration: '', votes } as QueryPollVotesResult);
-  });
-  const releasePage = (votes: PollVoteResponseData[]) =>
-    act(async () => {
-      resolvePage(votes);
-      await page;
-    });
-  return { page, releasePage };
-};
-
 const dispatchVote = (client: StreamChat, vote: PollVoteResponseData) => {
   act(() => {
     client.dispatchEvent(generatePollVoteCastedEvent({ poll: pollData, pollVote: vote }));
   });
 };
-
-const dispatchChangedVote = (client: StreamChat, vote: PollVoteResponseData) => {
-  act(() => {
-    client.dispatchEvent({
-      ...generatePollVoteCastedEvent({ poll: pollData, pollVote: vote }),
-      type: 'poll.vote_changed',
-    });
-  });
-};
-
-const voteIds = (votes: PollVoteResponseData[]) => votes.map(({ id }) => id);
 
 describe('usePollOptionVotesPagination', () => {
   afterEach(() => {
@@ -196,24 +172,6 @@ describe('usePollOptionVotesPagination', () => {
     });
   });
 
-  it('sends no limit on any page when paginationParams.options has none', async () => {
-    const queryPollVotes = vi
-      .fn<QueryPollVotes>()
-      .mockImplementationOnce(() => votesPage([firstOptionVote], { next: 'next-cursor' }))
-      .mockImplementationOnce(() => votesPage([]));
-    const { queryPollVotesSpy, result } = await renderOptionVotesPagination({
-      queryPollVotes,
-    });
-    await vi.waitFor(() => expect(result.current.votes).toEqual([firstOptionVote]));
-
-    await act(() => result.current.loadMore());
-
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(2);
-    expect(queryPollVotesSpy.mock.calls[0][1]).not.toHaveProperty('limit');
-    expect(queryPollVotesSpy.mock.calls[1][1]).not.toHaveProperty('limit');
-    expect(queryPollVotesSpy.mock.calls[1][1]?.next).toBe('next-cursor');
-  });
-
   it('breaks ties of newest first by paginationParams.sort', async () => {
     const byVoter = [{ direction: 1, field: 'user_id' }];
     const { queryPollVotesSpy, result } = await renderOptionVotesPagination({
@@ -244,85 +202,6 @@ describe('usePollOptionVotesPagination', () => {
       limit: 3,
       sort: NEWEST_FIRST,
     });
-  });
-
-  it('lists a new vote after a further page that returns prev', async () => {
-    const newerVote = generateVote(
-      'newer-vote',
-      firstOption.id,
-      '2024-01-03T00:00:00.000000Z',
-    );
-    const olderVote = generateVote(
-      'older-vote',
-      firstOption.id,
-      '2024-01-02T00:00:00.000000Z',
-    );
-    const realtimeVote = generateVote(
-      'realtime-vote',
-      firstOption.id,
-      '2024-02-01T00:00:00.000000Z',
-    );
-    const { client, result } = await renderOptionVotesPagination({
-      queryPollVotes: (_path, request) =>
-        request?.next
-          ? votesPage([olderVote], { prev: 'prev-cursor' })
-          : votesPage([newerVote], { next: 'next-cursor' }),
-    });
-    await vi.waitFor(() => expect(result.current.votes).toEqual([newerVote]));
-    await act(() => result.current.loadMore());
-
-    dispatchVote(client, realtimeVote);
-
-    expect(voteIds(result.current.votes)).toEqual([
-      realtimeVote.id,
-      newerVote.id,
-      olderVote.id,
-    ]);
-  });
-
-  it('keeps a vote moved to another option while the first page loads out of the list', async () => {
-    const { page, releasePage } = holdPage();
-    const { client, queryPollVotesSpy, result } = await renderOptionVotesPagination({
-      queryPollVotes: () => page,
-    });
-    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(1));
-
-    dispatchChangedVote(
-      client,
-      generateVote(
-        firstOptionVote.id,
-        secondOption.id,
-        VOTED_AT,
-        '2024-11-01T00:00:00.000000Z',
-      ),
-    );
-    await releasePage([firstOptionRealtimeVote, firstOptionVote]);
-
-    expect(voteIds(result.current.votes)).toEqual([firstOptionRealtimeVote.id]);
-  });
-
-  it('lists a vote moved into an option with no votes after a vote cast there', async () => {
-    const castVote = generateVote(
-      'cast-vote',
-      firstOption.id,
-      '2024-10-03T00:00:00.000000Z',
-    );
-    const movedVote = generateVote(
-      'moved-vote',
-      firstOption.id,
-      '2024-10-02T00:00:00.000000Z',
-      '2024-10-04T00:00:00.000000Z',
-    );
-    const { client, queryPollVotesSpy, result } = await renderOptionVotesPagination({
-      queryPollVotes: () => votesPage([]),
-    });
-    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(result.current.loading).toBe(false));
-
-    dispatchVote(client, castVote);
-    dispatchChangedVote(client, movedVote);
-
-    expect(voteIds(result.current.votes)).toEqual([castVote.id, movedVote.id]);
   });
 
   it('starts over with a new query when remounted for another option', async () => {

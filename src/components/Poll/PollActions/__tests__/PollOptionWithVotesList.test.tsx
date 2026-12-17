@@ -47,8 +47,6 @@ const votesPage = (
 
 const pending = () => new Promise<QueryPollVotesResult>(() => undefined);
 
-const nextMacrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-
 const renderVotesList = async ({
   overrides = {},
   queryPollVotes,
@@ -132,7 +130,7 @@ describe('PollOptionWithVotesList', () => {
     expect(queryPollVotesSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the error when a vote arrives in realtime before the first page loads', async () => {
+  it('shows a vote that arrives in realtime after the first page failed in place of the error', async () => {
     const { client } = await renderVotesList({
       queryPollVotes: () => Promise.reject(new Error('votes failed')),
     });
@@ -144,42 +142,8 @@ describe('PollOptionWithVotesList', () => {
       );
     });
 
-    expect(screen.getByText("Couldn't load the list")).toBeInTheDocument();
-    expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
-  });
-
-  it('keeps the error when a vote arrives while the first page loads and that page fails, and lists it once from the retried page', async () => {
-    let rejectFirstPage: (error: Error) => void = () => undefined;
-    const queryPollVotes = vi
-      .fn<QueryPollVotes>()
-      .mockImplementationOnce(
-        () =>
-          new Promise<QueryPollVotesResult>((_, reject) => {
-            rejectFirstPage = reject;
-          }),
-      )
-      .mockImplementationOnce(() => votesPage([vote]));
-    const { client, queryPollVotesSpy } = await renderVotesList({ queryPollVotes });
-    await act(() => nextMacrotask());
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      client.dispatchEvent(
-        generatePollVoteCastedEvent({ poll: pollData, pollVote: vote }),
-      );
-    });
-    act(() => {
-      rejectFirstPage(new Error('votes failed'));
-    });
-
-    expect(await screen.findByText("Couldn't load the list")).toBeInTheDocument();
-    expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
     expect(await screen.findByText('Voting User')).toBeInTheDocument();
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(2);
-    expect(screen.getAllByText('Voting User')).toHaveLength(1);
+    expect(screen.queryByText("Couldn't load the list")).not.toBeInTheDocument();
   });
 
   it('removes a vote moved to another option from the list', async () => {

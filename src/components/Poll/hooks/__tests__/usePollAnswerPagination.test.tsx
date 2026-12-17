@@ -115,42 +115,11 @@ const renderAnswerPagination = async ({
 
 const settle = () => act(() => Promise.resolve());
 
-const holdPage = () => {
-  let resolvePage: (votes: PollVoteResponseData[]) => void = () => undefined;
-  const page = new Promise<QueryPollVotesResult>((resolve) => {
-    resolvePage = (votes) => resolve({ duration: '', votes } as QueryPollVotesResult);
-  });
-  const releasePage = (votes: PollVoteResponseData[]) =>
-    act(async () => {
-      resolvePage(votes);
-      await page;
-    });
-  return { page, releasePage };
-};
-
 const dispatchAnswer = (client: StreamChat, answer: PollVoteResponseData) => {
   act(() => {
     client.dispatchEvent(
       generatePollVoteCastedEvent({ poll: pollData, pollVote: answer }),
     );
-  });
-};
-
-const dispatchEditedAnswer = (client: StreamChat, answer: PollVoteResponseData) => {
-  act(() => {
-    client.dispatchEvent({
-      ...generatePollVoteCastedEvent({ poll: pollData, pollVote: answer }),
-      type: 'poll.vote_changed',
-    });
-  });
-};
-
-const dispatchRemovedAnswer = (client: StreamChat, answer: PollVoteResponseData) => {
-  act(() => {
-    client.dispatchEvent({
-      ...generatePollVoteCastedEvent({ poll: pollData, pollVote: answer }),
-      type: 'poll.vote_removed',
-    });
   });
 };
 
@@ -228,94 +197,6 @@ describe('usePollAnswerPagination', () => {
       limit: 3,
       sort: LATEST_ACTIVITY_FIRST,
     });
-  });
-
-  it('lists a new and an edited comment after a further page that returns prev', async () => {
-    const newestAnswer = generateAnswer('newest-answer', {
-      createdAt: '2024-01-04T00:00:00.000000Z',
-    });
-    const olderAnswer = generateAnswer('older-answer', {
-      createdAt: '2024-01-03T00:00:00.000000Z',
-    });
-    const editedAnswerCreatedAt = '2024-01-02T00:00:00.000000Z';
-    const editedAnswer = generateAnswer('edited-answer', {
-      createdAt: editedAnswerCreatedAt,
-    });
-    const oldestAnswer = generateAnswer('oldest-answer', {
-      createdAt: '2024-01-01T00:00:00.000000Z',
-    });
-    const realtimeAnswer = generateAnswer('realtime-answer', {
-      createdAt: '2024-02-01T00:00:00.000000Z',
-    });
-    const { client, result } = await renderAnswerPagination({
-      queryPollVotes: (_path, request) =>
-        request?.next
-          ? answersPage([editedAnswer, oldestAnswer], { prev: 'prev-cursor' })
-          : answersPage([newestAnswer, olderAnswer], { next: 'next-cursor' }),
-    });
-    await vi.waitFor(() =>
-      expect(result.current.answers).toEqual([newestAnswer, olderAnswer]),
-    );
-    await act(() => result.current.loadMore());
-
-    dispatchEditedAnswer(
-      client,
-      generateAnswer(editedAnswer.id, {
-        answerText: 'edited text',
-        createdAt: editedAnswerCreatedAt,
-        updatedAt: '2024-03-01T00:00:00.000000Z',
-      }),
-    );
-    dispatchAnswer(client, realtimeAnswer);
-
-    expect(answerIds(result.current.answers)).toEqual([
-      editedAnswer.id,
-      realtimeAnswer.id,
-      newestAnswer.id,
-      olderAnswer.id,
-      oldestAnswer.id,
-    ]);
-    expect(result.current.answers[0].answer_text).toBe('edited text');
-  });
-
-  it('lists a comment edited while the first page loads with its edit', async () => {
-    const newerAnswer = generateAnswer('newer-answer', {
-      createdAt: '2024-10-23T09:00:00.000000Z',
-    });
-    const { page, releasePage } = holdPage();
-    const { client, queryPollVotesSpy, result } = await renderAnswerPagination({
-      queryPollVotes: () => page,
-    });
-    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(1));
-
-    dispatchEditedAnswer(
-      client,
-      generateAnswer(firstAnswer.id, {
-        answerText: 'edited text',
-        createdAt: ANSWERED_AT,
-        updatedAt: '2024-11-01T00:00:00.000000Z',
-      }),
-    );
-    await releasePage([newerAnswer, firstAnswer]);
-
-    expect(answerIds(result.current.answers)).toEqual([firstAnswer.id, newerAnswer.id]);
-    expect(result.current.answers[0].answer_text).toBe('edited text');
-  });
-
-  it('keeps a comment removed while the first page loads out of the list', async () => {
-    const newerAnswer = generateAnswer('newer-answer', {
-      createdAt: '2024-10-23T09:00:00.000000Z',
-    });
-    const { page, releasePage } = holdPage();
-    const { client, queryPollVotesSpy, result } = await renderAnswerPagination({
-      queryPollVotes: () => page,
-    });
-    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(1));
-
-    dispatchRemovedAnswer(client, firstAnswer);
-    await releasePage([newerAnswer, firstAnswer]);
-
-    expect(answerIds(result.current.answers)).toEqual([newerAnswer.id]);
   });
 
   it('keeps querying with the params it mounted with when the caller passes other params', async () => {

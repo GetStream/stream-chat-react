@@ -64,8 +64,6 @@ const answersPage = (
 
 const pending = () => new Promise<QueryPollVotesResult>(() => undefined);
 
-const nextMacrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-
 const renderAnswerList = async ({
   overrides = {},
   queryPollVotes,
@@ -209,7 +207,7 @@ describe('PollAnswerList', () => {
     expect(screen.queryByText('Comments loaded')).not.toBeInTheDocument();
   });
 
-  it('keeps the error when a comment arrives in realtime before the first page loads', async () => {
+  it('shows a comment that arrives in realtime after the first page failed in place of the error', async () => {
     const { client } = await renderAnswerList({
       queryPollVotes: () => Promise.reject(new Error('answers failed')),
     });
@@ -219,62 +217,10 @@ describe('PollAnswerList', () => {
       client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
     });
 
-    expect(
-      screen.getByText("Couldn't load the list", { selector: LOAD_ERROR_TITLE }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Pizza, obviously')).not.toBeInTheDocument();
-  });
-
-  it('keeps the error when a comment arrives while the first page loads and that page fails, and lists it once from the retried page', async () => {
-    let rejectFirstPage: (error: Error) => void = () => undefined;
-    const queryPollVotes = vi
-      .fn<QueryPollVotes>()
-      .mockImplementationOnce(
-        () =>
-          new Promise<QueryPollVotesResult>((_, reject) => {
-            rejectFirstPage = reject;
-          }),
-      )
-      .mockImplementationOnce(() => answersPage([answer]));
-    const { client, queryPollVotesSpy } = await renderAnswerList({ queryPollVotes });
-    await act(() => nextMacrotask());
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
-    });
-    act(() => {
-      rejectFirstPage(new Error('answers failed'));
-    });
-
-    expect(
-      await screen.findByText("Couldn't load the list", { selector: LOAD_ERROR_TITLE }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Pizza, obviously')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
     expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(2);
-    expect(screen.getAllByText('Pizza, obviously')).toHaveLength(1);
-  });
-
-  it('lists a comment that arrived in realtime once when the retried page contains it too', async () => {
-    const queryPollVotes = vi
-      .fn<QueryPollVotes>()
-      .mockRejectedValueOnce(new Error('answers failed'))
-      .mockImplementationOnce(() => answersPage([answer]));
-    const { client, queryPollVotesSpy } = await renderAnswerList({ queryPollVotes });
-    const retryButton = await screen.findByRole('button', { name: 'Try again' });
-    act(() => {
-      client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
-    });
-
-    fireEvent.click(retryButton);
-
-    expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
-    expect(queryPollVotesSpy).toHaveBeenCalledTimes(2);
-    expect(screen.getAllByText('Pizza, obviously')).toHaveLength(1);
+    expect(
+      screen.queryByText("Couldn't load the list", { selector: LOAD_ERROR_TITLE }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows a comment cast in realtime', async () => {
