@@ -835,8 +835,8 @@ describe('<MessageSimple />', () => {
     expect(results).toHaveNoViolations();
   });
 
-  // Grouped messages keep their metadata in the DOM; the default CSS hides it on `top` and `middle`
-  // list items, so an app can show it again with CSS alone.
+  // Grouped messages keep their metadata in the DOM; on `top` and `middle` list items the default CSS
+  // shows only a played mark, or hides the row, so an app can change that with CSS alone.
   it.each([['top'], ['middle'], ['bottom'], ['single']] as const)(
     'should render the metadata of a %s group message',
     async (groupStyle) => {
