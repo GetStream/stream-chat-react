@@ -6,8 +6,9 @@ export type PlaybackStartedParams = {
   /** The attachment whose audio started playing. */
   attachment: Attachment;
   /**
-   * Marks the message played for the current user. Sends nothing when the channel type has no
-   * `played` mark, for the user's own message or for a message the user already marked.
+   * Marks the message played for the current user. The mark belongs to the whole message, so the
+   * message's other audio counts as played too. Sends nothing when the channel type has no `played`
+   * mark, for the user's own message or for a message the user already marked.
    */
   markPlayed: () => void;
   /** The message the attachment belongs to. */

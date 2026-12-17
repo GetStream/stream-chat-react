@@ -92,7 +92,9 @@ export type ChatProps = {
   /**
    * Decides what starting a voice recording or audio attachment does, for instance to mark the
    * message played only after a minimum listening time. Called as playback advances until it
-   * returns `true`. Defaults to marking the message played as soon as playback starts.
+   * returns `true`. Defaults to marking the message played as soon as playback starts, whichever of
+   * the message's audio attachments started: the `played` mark belongs to the message. To count only
+   * some attachments, for instance only voice recordings, check `attachment.type`.
    */
   handlePlaybackStarted?: HandlePlaybackStarted;
   /** Translation instance. */

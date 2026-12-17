@@ -58,7 +58,9 @@ const PlayedMark = ({
 /**
  * The played state of the current user's message, once another user played its audio: "Played" in
  * a direct message, "Played by" and the count (capped at 99+) in any other channel. Renders nothing
- * until someone played it, or when the channel type has no `played` mark.
+ * until someone played it, or when the channel type has no `played` mark. The mark belongs to the
+ * message, not to an attachment: with several voice recordings or audio files in one message,
+ * playing any of them counts, and the count is of users, not of plays.
  */
 export const MessageMark = ({ onClick }: MessageMarkProps) => {
   const { isMyMessage, message } = useMessageContext();
