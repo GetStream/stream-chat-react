@@ -33,6 +33,7 @@ import { CHANNEL_CONTAINER_ID } from '../../Channel/constants';
 import { MESSAGE_LIST_MAIN_PANEL_CLASS } from '../MessageListMainPanel';
 import { Thread as ThreadComponent } from '../../Thread';
 import { ThreadProvider } from '../../Threads';
+import { NotificationTargetProvider, useNotificationApi } from '../../Notifications';
 import { useChannel, useMessageContext, WithComponents } from '../../../context';
 import { EventComponent } from '../../EventComponent';
 import type { EventComponentProps } from '../../EventComponent';
@@ -161,6 +162,12 @@ vi.mock('../../ChatView', async (importOriginal) => {
   };
 });
 
+declare module '../../Notifications/notificationTarget' {
+  interface CustomNotificationTargetPanels {
+    'side-panel': true;
+  }
+}
+
 const UNREAD_MESSAGES_SEPARATOR_TEST_ID = 'unread-messages-separator';
 
 const user1 = generateUser();
@@ -237,6 +244,69 @@ describe('MessageList', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       value: originalMatchMedia,
+    });
+  });
+
+  it('shows notifications emitted beside it when a thread provider wraps its channel', async () => {
+    seedPaginator(channel, [message1 as unknown as LocalMessage]);
+    const FailingAction = () => {
+      const { addNotification } = useNotificationApi();
+      useEffect(() => {
+        addNotification({
+          emitter: 'Test',
+          message: 'Thread action failed',
+          severity: 'error',
+        });
+      }, [addNotification]);
+      return null;
+    };
+
+    const { container } = render(
+      <Chat client={chatClient}>
+        <ThreadProvider
+          thread={makeThreadStub(channel, message1 as unknown as LocalMessage)}
+        >
+          <Channel channel={channel}>
+            <MessageList />
+            <FailingAction />
+          </Channel>
+        </ThreadProvider>
+      </Chat>,
+    );
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('.str-chat__notification-list--thread'),
+      ).toHaveTextContent('Thread action failed');
+    });
+  });
+
+  it('shows its channel composer notifications when an app panel provider wraps it', async () => {
+    seedPaginator(channel, []);
+    const { container } = render(
+      <Chat client={chatClient}>
+        <Channel channel={channel}>
+          <NotificationTargetProvider panel='side-panel'>
+            <MessageList />
+          </NotificationTargetProvider>
+        </Channel>
+      </Chat>,
+    );
+
+    act(() => {
+      chatClient.notifications.addError({
+        message: 'Composer failed',
+        origin: {
+          context: { composer: channel.messageComposer },
+          emitter: 'MessageComposer',
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('.str-chat__notification-list--channel'),
+      ).toHaveTextContent('Composer failed');
     });
   });
 

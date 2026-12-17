@@ -16,6 +16,7 @@ import {
 import { useOpenedDialogCount } from '../Dialog';
 import {
   getNotificationTargetPanels,
+  hasSystemNotificationTag,
   NotificationConfigurationProvider,
   type NotificationDisplayFilter,
 } from '../Notifications';
@@ -43,6 +44,8 @@ const NetworkConnectionNotificationReporter = () => {
 const createDefaultNotificationDisplayFilter =
   (modalManagerHasOpenDialog: boolean): NotificationDisplayFilter =>
   ({ notification, panel }) => {
+    if (hasSystemNotificationTag(notification)) return true;
+
     const targetPanels = getNotificationTargetPanels(notification);
 
     if (targetPanels.includes('modal')) {
@@ -69,12 +72,14 @@ const ModalNotificationConfiguration = ({
     dialogManagerId: modalDialogManagerId,
   });
   const modalManagerHasOpenDialog = openedModalDialogCount > 0;
-  const displayFilter = useMemo<NotificationDisplayFilter>(
-    () =>
-      notificationDisplayFilter ??
-      createDefaultNotificationDisplayFilter(modalManagerHasOpenDialog),
-    [modalManagerHasOpenDialog, notificationDisplayFilter],
-  );
+  const displayFilter = useMemo<NotificationDisplayFilter>(() => {
+    const defaultDisplayFilter = createDefaultNotificationDisplayFilter(
+      modalManagerHasOpenDialog,
+    );
+    if (!notificationDisplayFilter) return defaultDisplayFilter;
+
+    return (params) => notificationDisplayFilter({ ...params, defaultDisplayFilter });
+  }, [modalManagerHasOpenDialog, notificationDisplayFilter]);
 
   return (
     <NotificationConfigurationProvider displayFilter={displayFilter}>
@@ -92,7 +97,12 @@ export type ChatProps = {
   i18nInstance?: Streami18n;
   /** Search controller. Defaults to one that searches channels, users and messages. */
   searchController?: SearchController;
-  /** Controls whether a notification can be displayed by a `NotificationList`. */
+  /**
+   * Controls whether a notification can be displayed by a `NotificationList`. Replaces the default
+   * filter, which keeps notifications inside an open modal and system banners visible; call
+   * `defaultDisplayFilter` from the params to keep that handling, e.g.
+   * `({ defaultDisplayFilter, ...params }) => !!defaultDisplayFilter?.(params) && params.notification.severity !== 'success'`.
+   */
   notificationDisplayFilter?: NotificationDisplayFilter;
   /** Class names added to root elements such as `Channel`. Defaults to `messaging light`. */
   theme?: string;

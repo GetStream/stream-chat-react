@@ -7,6 +7,8 @@ import { InfiniteScrollWithComponents } from '../InfiniteScrollPaginator/Infinit
 import { getFirstPageLoadError } from '../ListStates/utils';
 import { useFirstPageLoadRetry } from '../ListStates/hooks';
 import { useAddNotificationOnError } from '../Notifications/hooks/useAddNotificationOnError';
+import { NotificationTargetProvider } from '../Notifications/NotificationTargetContext';
+import { useChannelListContext } from '../../context/ChannelListContext';
 import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';
 import { useTranslationContext } from '../../context/TranslationContext';
@@ -67,6 +69,8 @@ const createChannelPaginatorStateSelector =
  * Channel list driven by a single `ChannelPaginator`: it renders the paginator's state and drives
  * pagination. Selecting a channel is up to the `ListItem`; the default `ChannelListItem` opens it
  * through workspace navigation.
+ *
+ * Under `ChannelLists`, its rows' notifications target the `channel-list` panel.
  */
 export const ChannelList = ({
   listboxProps,
@@ -75,6 +79,7 @@ export const ChannelList = ({
   paginator,
 }: ChannelListProps) => {
   const { channelManager } = useChatContext();
+  const { paginator: navigationPaginator } = useChannelListContext();
   const { t } = useTranslationContext();
   const channelPaginatorStateSelector = useMemo(
     () => createChannelPaginatorStateSelector(paginator),
@@ -119,45 +124,43 @@ export const ChannelList = ({
     reload: paginator.reload,
   });
 
-  if (firstPageLoadRetry.error) {
-    return (
-      <ThemeScope>
-        <ChannelListLoadErrorUI
-          error={firstPageLoadRetry.error}
-          isRetrying={firstPageLoadRetry.isRetrying}
-          retry={firstPageLoadRetry.retry}
-        />
-      </ThemeScope>
-    );
-  }
+  const content = firstPageLoadRetry.error ? (
+    <ChannelListLoadErrorUI
+      error={firstPageLoadRetry.error}
+      isRetrying={firstPageLoadRetry.isRetrying}
+      retry={firstPageLoadRetry.retry}
+    />
+  ) : (
+    <InfiniteScrollWithComponents<Channel>
+      aria-label={
+        listboxProps?.['aria-label'] ??
+        (listboxProps?.['aria-labelledby']
+          ? undefined
+          : t('channelList.channelList.ariaLabel', 'Channel list'))
+      }
+      aria-labelledby={listboxProps?.['aria-labelledby']}
+      contentProps={{ role: 'presentation' }}
+      ListEmptyUI={ChannelListEmptyUI}
+      ListEndReachedUI={ChannelListEndReachedUI}
+      ListFirstPageLoadingUI={ChannelListFirstPageLoadingUI}
+      ListItem={ListItem as ComponentType<{ item: Channel }>}
+      ListLoadingNextPageUI={ChannelListLoadingNextPageUI}
+      loadNextDebounceMs={loadMoreDebounceMs}
+      loadNextOnScrollToBottom={paginator.toTail}
+      onClickCapture={onClickCapture}
+      onKeyDown={onKeyDown}
+      paginator={paginator}
+      ref={listboxRef}
+      role='listbox'
+      threshold={loadMoreThresholdPx}
+    />
+  );
 
   // Rendered without `ChannelNavigation` or `ChatView` above it, the list brings the theme scope.
   return (
-    <ThemeScope>
-      <InfiniteScrollWithComponents<Channel>
-        aria-label={
-          listboxProps?.['aria-label'] ??
-          (listboxProps?.['aria-labelledby']
-            ? undefined
-            : t('channelList.channelList.ariaLabel', 'Channel list'))
-        }
-        aria-labelledby={listboxProps?.['aria-labelledby']}
-        contentProps={{ role: 'presentation' }}
-        ListEmptyUI={ChannelListEmptyUI}
-        ListEndReachedUI={ChannelListEndReachedUI}
-        ListFirstPageLoadingUI={ChannelListFirstPageLoadingUI}
-        ListItem={ListItem as ComponentType<{ item: Channel }>}
-        ListLoadingNextPageUI={ChannelListLoadingNextPageUI}
-        loadNextDebounceMs={loadMoreDebounceMs}
-        loadNextOnScrollToBottom={paginator.toTail}
-        onClickCapture={onClickCapture}
-        onKeyDown={onKeyDown}
-        paginator={paginator}
-        ref={listboxRef}
-        role='listbox'
-        threshold={loadMoreThresholdPx}
-      />
-    </ThemeScope>
+    <NotificationTargetProvider panel={navigationPaginator ? 'channel-list' : undefined}>
+      <ThemeScope>{content}</ThemeScope>
+    </NotificationTargetProvider>
   );
 };
 

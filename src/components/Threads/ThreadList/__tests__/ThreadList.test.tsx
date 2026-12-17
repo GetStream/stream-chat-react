@@ -7,6 +7,7 @@ import type { Channel, PaginatorState, StreamChat } from 'stream-chat';
 import { ThreadList } from '../ThreadList';
 import { generateMessage, initClientWithChannels } from '../../../../mock-builders';
 import { mockT } from '../../../../mock-builders/translator';
+import { useNotificationTarget } from '../../../Notifications/hooks/useNotificationTarget';
 
 const mockUseChatContext = vi.fn();
 const mockUseComponentContext = vi.fn();
@@ -269,6 +270,22 @@ describe('ThreadList', () => {
     expect(
       container.querySelector('.str-chat__loading-channels'),
     ).not.toBeInTheDocument();
+  });
+
+  it('names the thread-list panel for notifications emitted inside it, outside the threads view', () => {
+    const NotificationTargetHeader = () => (
+      <div data-panel={useNotificationTarget()} data-testid='notification-target' />
+    );
+    mockUseComponentContext.mockReturnValue({
+      ThreadListHeader: NotificationTargetHeader,
+    });
+
+    render(<ThreadList />);
+
+    expect(screen.getByTestId('notification-target')).toHaveAttribute(
+      'data-panel',
+      'thread-list',
+    );
   });
 
   it('renders the ThreadListHeader override instead of the default header', () => {

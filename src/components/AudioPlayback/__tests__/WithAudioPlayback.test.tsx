@@ -385,7 +385,7 @@ describe('WithAudioPlayback + useAudioPlayer', () => {
     expect(call.message).toBe('Cannot seek in the recording');
   });
 
-  it('registerError uses raw Error message if provided', () => {
+  it('registerError reports the generic message and keeps a provided Error as the original error', () => {
     let player: AudioPlayer;
     renderWithProvider({
       ui: (
@@ -396,12 +396,14 @@ describe('WithAudioPlayback + useAudioPlayer', () => {
       ),
     });
 
+    const browserError = new Error('Boom!');
     act(() => {
-      player.registerError({ error: new Error('Boom!') });
+      player.registerError({ error: browserError });
     });
 
     const call = mockAddNotification.mock.calls[0][0];
-    expect(call.message).toBe('Boom!');
+    expect(call.message).toBe('Error reproducing the recording');
+    expect(call.error).toBe(browserError);
   });
 
   it('unmounting WithAudioPlayback clears pool: element src is cleared and load() called', () => {

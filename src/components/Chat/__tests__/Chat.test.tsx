@@ -9,6 +9,7 @@ import { Chat } from '..';
 import { ChatContext, ComponentProvider, TranslationContext } from '../../../context';
 import type { ChatContextValue } from '../../../context';
 import { useNotificationConfigurationContext } from '../../Notifications';
+import type { NotificationDisplayFilter } from '../../Notifications';
 import { GlobalModal } from '../../Modal';
 import { Streami18n } from '../../../i18n';
 import type { Notification } from 'stream-chat';
@@ -159,6 +160,102 @@ describe('Chat', () => {
       expect(displayFilter({ notification: channelNotification, panel: 'modal' })).toBe(
         true,
       );
+    });
+  });
+
+  describe('display filter', () => {
+    const renderDisplayFilter = async ({
+      modalOpen,
+      notificationDisplayFilter,
+    }: {
+      modalOpen: boolean;
+      notificationDisplayFilter?: NotificationDisplayFilter;
+    }) => {
+      let displayFilter: NotificationDisplayFilter = () => false;
+
+      await act(() => {
+        render(
+          <Chat client={chatClient} notificationDisplayFilter={notificationDisplayFilter}>
+            <ComponentProvider value={{ NotificationList: () => null }}>
+              <GlobalModal aria-label='Test modal' open={modalOpen}>
+                Modal content
+              </GlobalModal>
+            </ComponentProvider>
+            <NotificationDisplayFilterConsumer
+              fn={(filter: NotificationDisplayFilter) => {
+                displayFilter = filter;
+              }}
+            />
+          </Chat>,
+        );
+      });
+
+      return (params: Parameters<NotificationDisplayFilter>[0]) => displayFilter(params);
+    };
+
+    const composedWithDefault: NotificationDisplayFilter = ({
+      defaultDisplayFilter,
+      ...params
+    }) => !!defaultDisplayFilter?.(params);
+
+    it('passes the default filter to a custom filter, which keeps notifications inside an open modal', async () => {
+      const displayFilter = await renderDisplayFilter({
+        modalOpen: true,
+        notificationDisplayFilter: composedWithDefault,
+      });
+
+      await waitFor(() => {
+        const channelNotification = notification(['target:channel']);
+
+        expect(
+          displayFilter({ notification: channelNotification, panel: 'channel' }),
+        ).toBe(false);
+        expect(displayFilter({ notification: channelNotification, panel: 'modal' })).toBe(
+          true,
+        );
+      });
+    });
+
+    it('passes a custom filter the default for the current modal state', async () => {
+      const displayFilter = await renderDisplayFilter({
+        modalOpen: false,
+        notificationDisplayFilter: composedWithDefault,
+      });
+
+      await waitFor(() => {
+        const modalNotification = notification(['target:modal', 'target:channel']);
+
+        expect(displayFilter({ notification: modalNotification, panel: 'channel' })).toBe(
+          true,
+        );
+        expect(displayFilter({ notification: modalNotification, panel: 'modal' })).toBe(
+          false,
+        );
+      });
+    });
+
+    it('lets a custom filter that ignores the default replace it', async () => {
+      const displayFilter = await renderDisplayFilter({
+        modalOpen: true,
+        notificationDisplayFilter: () => true,
+      });
+
+      await waitFor(() => {
+        expect(
+          displayFilter({
+            notification: notification(['target:channel']),
+            panel: 'channel',
+          }),
+        ).toBe(true);
+      });
+    });
+
+    it('keeps system notifications visible while a modal is open', async () => {
+      const displayFilter = await renderDisplayFilter({ modalOpen: true });
+
+      await waitFor(() => {
+        expect(displayFilter({ notification: notification(['system']) })).toBe(true);
+      });
     });
   });
 

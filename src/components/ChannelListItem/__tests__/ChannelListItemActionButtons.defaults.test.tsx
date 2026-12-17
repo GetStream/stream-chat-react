@@ -150,7 +150,10 @@ describe('ChannelListItemActionButtons defaults', () => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'Failed to update channel mute status',
-            options: expect.objectContaining({ severity: 'error' }),
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:mute:failed',
+            }),
           }),
         );
       });
@@ -213,7 +216,10 @@ describe('ChannelListItemActionButtons defaults', () => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'Failed to update channel mute status',
-            options: expect.objectContaining({ severity: 'error' }),
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:unmute:failed',
+            }),
           }),
         );
       });
@@ -698,7 +704,46 @@ describe('ChannelListItemActionButtons defaults', () => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'Failed to update channel archive status',
-            options: expect.objectContaining({ severity: 'error' }),
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:archive:failed',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('shows an unarchive error notification when unarchive fails', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      channel.state.membership = fromPartial({
+        ...channel.state.membership,
+        archived_at: convertDateToTimestamp('2024-01-01T00:00:00Z'),
+      });
+      vi.spyOn(channel, 'unarchive').mockRejectedValueOnce(new Error('unarchive failed'));
+      const addSpy = vi.spyOn(client.notifications, 'add');
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('dropdown-action-archive'));
+      });
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to update channel archive status',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:unarchive:failed',
+            }),
           }),
         );
       });
@@ -800,7 +845,46 @@ describe('ChannelListItemActionButtons defaults', () => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'Failed to update channel pinned status',
-            options: expect.objectContaining({ severity: 'error' }),
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:pin:failed',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('shows an unpin error notification when unpin fails', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      channel.state.membership = fromPartial({
+        ...channel.state.membership,
+        pinned_at: convertDateToTimestamp('2024-01-01T00:00:00Z'),
+      });
+      vi.spyOn(channel, 'unpin').mockRejectedValueOnce(new Error('unpin failed'));
+      const addSpy = vi.spyOn(client.notifications, 'add');
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('dropdown-action-pin'));
+      });
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to update channel pinned status',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:channel:unpin:failed',
+            }),
           }),
         );
       });

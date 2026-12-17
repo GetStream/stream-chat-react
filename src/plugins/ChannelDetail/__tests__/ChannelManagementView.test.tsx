@@ -413,6 +413,7 @@ describe('ChannelManagementView', () => {
           expect.objectContaining({
             message: 'Changes saved',
             severity: 'success',
+            type: 'api:channel:update:success',
           }),
         ),
       );
@@ -432,6 +433,7 @@ describe('ChannelManagementView', () => {
             error: expect.any(Error),
             message: 'Failed to save changes',
             severity: 'error',
+            type: 'api:channel:update:failed',
           }),
         ),
       );

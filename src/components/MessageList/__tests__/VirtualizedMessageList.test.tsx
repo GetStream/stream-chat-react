@@ -1,5 +1,11 @@
 import React, { act } from 'react';
-import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  type RenderResult,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { nanoid } from 'nanoid';
 
 import {
@@ -22,6 +28,7 @@ import { Channel } from '../../Channel';
 import { useComponentContext, WithComponents } from '../../../context';
 import { Thread as ThreadComponent } from '../../Thread';
 import { ThreadProvider } from '../../Threads';
+import { NotificationTargetProvider } from '../../Notifications';
 
 import { StateStore } from '@stream-io/state-store';
 import { fromPartial } from '@total-typescript/shoehorn';
@@ -126,6 +133,12 @@ vi.mock('../../ChatView', async (importOriginal) => {
 vi.mock('nanoid', () => ({
   nanoid: vi.fn(),
 }));
+
+declare module '../../Notifications/notificationTarget' {
+  interface CustomNotificationTargetPanels {
+    'side-panel': true;
+  }
+}
 
 async function createChannel(empty = false) {
   const user1 = generateUser();
@@ -861,6 +874,100 @@ describe('VirtualizedMessageList', () => {
       expect(scheduleClear).toHaveBeenCalledWith({ token });
       expect(scrollToIndexSpy).not.toHaveBeenCalledWith(
         expect.objectContaining({ align: 'center' }),
+      );
+    });
+  });
+
+  describe('notification panel', () => {
+    const renderList = async ({ inThread }: { inThread: boolean }) => {
+      const { channel, client } = await createChannel(true);
+      vi.mocked(nanoid).mockReturnValue('mockedId');
+      const list = <VirtualizedMessageList />;
+
+      let result!: RenderResult;
+      await act(() => {
+        result = render(
+          <Chat client={client}>
+            <Channel channel={channel}>
+              {inThread ? (
+                <ThreadProvider thread={threadWithParentMessage()}>{list}</ThreadProvider>
+              ) : (
+                list
+              )}
+            </Channel>
+          </Chat>,
+        );
+      });
+
+      return { client, container: result.container };
+    };
+
+    it('shows thread notifications beside the list in a thread', async () => {
+      const { client, container } = await renderList({ inThread: true });
+
+      act(() => {
+        client.notifications.addError({
+          message: 'Thread action failed',
+          options: { tags: ['target:thread'] },
+          origin: { emitter: 'Test' },
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          container.querySelector('.str-chat__notification-list--thread'),
+        ).toHaveTextContent('Thread action failed'),
+      );
+    });
+
+    it('shows its channel composer notifications when an app panel provider wraps it', async () => {
+      const { channel, client } = await createChannel(true);
+      vi.mocked(nanoid).mockReturnValue('mockedId');
+
+      let result!: RenderResult;
+      await act(() => {
+        result = render(
+          <Chat client={client}>
+            <Channel channel={channel}>
+              <NotificationTargetProvider panel='side-panel'>
+                <VirtualizedMessageList />
+              </NotificationTargetProvider>
+            </Channel>
+          </Chat>,
+        );
+      });
+
+      act(() => {
+        client.notifications.addError({
+          message: 'Composer failed',
+          origin: {
+            context: { composer: channel.messageComposer },
+            emitter: 'MessageComposer',
+          },
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          result.container.querySelector('.str-chat__notification-list--channel'),
+        ).toHaveTextContent('Composer failed'),
+      );
+    });
+
+    it('shows untargeted notifications beside the list in a channel', async () => {
+      const { client, container } = await renderList({ inThread: false });
+
+      act(() => {
+        client.notifications.addError({
+          message: 'Channel action failed',
+          origin: { emitter: 'Test' },
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          container.querySelector('.str-chat__notification-list--channel'),
+        ).toHaveTextContent('Channel action failed'),
       );
     });
   });

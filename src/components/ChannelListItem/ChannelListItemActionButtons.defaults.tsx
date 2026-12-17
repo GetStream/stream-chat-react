@@ -74,7 +74,7 @@ const useMuteAction = (): ChannelActionBehavior => {
           'Failed to update channel mute status',
         ),
         severity: 'error',
-        type: 'api:channel:mute:failed',
+        type: isMuted ? 'api:channel:unmute:failed' : 'api:channel:mute:failed',
       });
     }
   };
@@ -92,9 +92,11 @@ const useArchiveAction = (): ChannelActionBehavior => {
   const membership = useChannelMembershipState(channel);
   const { t } = useTranslationContext();
 
+  const isArchived = membership.archived_at != null;
+
   const toggle = async () => {
     try {
-      if (membership.archived_at != null) {
+      if (isArchived) {
         await channel.unarchive();
         addNotification({
           context: { channel },
@@ -123,17 +125,16 @@ const useArchiveAction = (): ChannelActionBehavior => {
           'Failed to update channel archive status',
         ),
         severity: 'error',
-        type: 'api:channel:archive:failed',
+        type: isArchived ? 'api:channel:unarchive:failed' : 'api:channel:archive:failed',
       });
     }
   };
 
   return {
-    'aria-pressed': membership.archived_at != null,
-    title:
-      membership.archived_at != null
-        ? t('channelListItem.unarchive.title', 'Unarchive')
-        : t('channelListItem.archive.title', 'Archive'),
+    'aria-pressed': isArchived,
+    title: isArchived
+      ? t('channelListItem.unarchive.title', 'Unarchive')
+      : t('channelListItem.archive.title', 'Archive'),
     toggle,
   };
 };
@@ -270,9 +271,11 @@ const usePinAction = (): ChannelActionBehavior => {
   const { channel } = useChannelListItemContext();
   const membership = useChannelMembershipState(channel);
 
+  const isPinned = membership.pinned_at != null;
+
   const toggle = async () => {
     try {
-      if (membership.pinned_at != null) {
+      if (isPinned) {
         await channel.unpin();
         addNotification({
           context: { channel },
@@ -301,17 +304,14 @@ const usePinAction = (): ChannelActionBehavior => {
           'Failed to update channel pinned status',
         ),
         severity: 'error',
-        type: 'api:channel:pin:failed',
+        type: isPinned ? 'api:channel:unpin:failed' : 'api:channel:pin:failed',
       });
     }
   };
 
   return {
-    'aria-pressed': membership.pinned_at != null,
-    title:
-      membership.pinned_at != null
-        ? t('common.unpin.title', 'Unpin')
-        : t('common.pin.title', 'Pin'),
+    'aria-pressed': isPinned,
+    title: isPinned ? t('common.unpin.title', 'Unpin') : t('common.pin.title', 'Pin'),
     toggle,
   };
 };
