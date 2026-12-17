@@ -44,7 +44,10 @@ import { PinIndicator as DefaultPinIndicator } from './PinIndicator';
 import { MessageBubble } from './MessageBubble';
 import { MessageBubbleContent as DefaultMessageBubbleContent } from './MessageBubbleContent';
 import { ErrorBadge } from '../Badge';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../Avatar/utils';
 
 type MessageUIWithContextProps = MessageContextValue;
 
@@ -181,7 +184,7 @@ const MessageUIWithContext = ({
         <MessageTranslationIndicator message={message} />
         {message.user && (
           <Avatar
-            {...extractDisplayInfo({ user: message.user ?? undefined })}
+            {...toAvatarProps(extractDisplayInfo({ user: message.user ?? undefined }))}
             className='str-chat__avatar--with-border'
             onClick={onUserClick}
             onMouseOver={onUserHover}

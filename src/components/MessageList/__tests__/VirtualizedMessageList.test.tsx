@@ -1,8 +1,10 @@
 import React, { act } from 'react';
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import { nanoid } from 'nanoid';
+import { AIStates } from 'stream-chat';
 
 import {
+  dispatchConnectionRecoveredEvent,
   dispatchMessageNewEvent,
   dispatchMessageUpdatedEvent,
   generateChannel,
@@ -1278,5 +1280,110 @@ describe('usePrependedMessagesCount', () => {
 
   it('calculates the prepended messages count for the messages of status undefined', async () => {
     await testPrependCount(undefined, 0, 2, 4);
+  });
+});
+
+describe('VirtualizedMessageList AI answer announcements', () => {
+  const aiAssistant = generateUser({ id: 'ai-assistant', name: 'AI Assistant' });
+  const isMessageAIGenerated = (message: LocalMessage) =>
+    message.user?.id === aiAssistant.id;
+
+  let client: StreamChat;
+  let channel: StreamChannel;
+  let aiAnswer: ReturnType<typeof generateMessage>;
+
+  const getPoliteLiveRegion = () =>
+    screen.getByTestId('str-chat__aria-live-region--polite');
+
+  const dispatchChannelEvent = (event: Record<string, unknown>) =>
+    act(() => {
+      client.dispatchEvent({ cid: channel.cid, ...event } as never);
+    });
+
+  const renderMessageList = () =>
+    act(() => {
+      render(
+        <Chat client={client} isMessageAIGenerated={isMessageAIGenerated}>
+          <Channel channel={channel}>
+            <VirtualizedMessageList />
+          </Channel>
+        </Chat>,
+      );
+    });
+
+  beforeEach(async () => {
+    ({ channel, client } = await createChannel(true));
+    aiAnswer = generateMessage({
+      id: 'ai-answer',
+      text: '',
+      user: aiAssistant,
+    });
+
+    await renderMessageList();
+
+    act(() => {
+      dispatchMessageNewEvent(client, aiAnswer, channel);
+    });
+  });
+
+  afterEach(cleanup);
+
+  it('announces an empty AI-generated message once its answer is cleared', () => {
+    expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
+
+    dispatchChannelEvent({ ai_state: AIStates.Generating, type: 'ai_indicator.update' });
+
+    expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
+
+    dispatchChannelEvent({ type: 'ai_indicator.clear' });
+
+    expect(getPoliteLiveRegion()).toHaveTextContent('Answer from AI Assistant is ready');
+  });
+
+  it('announces a held AI answer as a new message when the connection recovers', () => {
+    act(() => dispatchConnectionRecoveredEvent(client));
+
+    expect(getPoliteLiveRegion()).toHaveTextContent('New message from AI Assistant');
+  });
+
+  it.each([AIStates.Thinking, AIStates.Generating])(
+    'announces an answer that was in the %s state when the list mounted again, once it is cleared',
+    async (aiState) => {
+      dispatchChannelEvent({ ai_state: aiState, type: 'ai_indicator.update' });
+      cleanup();
+      await renderMessageList();
+
+      dispatchChannelEvent({
+        ai_state: AIStates.Generating,
+        type: 'ai_indicator.update',
+      });
+      act(() => {
+        dispatchMessageUpdatedEvent(
+          client,
+          { ...aiAnswer, text: 'The final answer' },
+          channel,
+        );
+      });
+
+      expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
+
+      dispatchChannelEvent({ type: 'ai_indicator.clear' });
+
+      expect(getPoliteLiveRegion()).toHaveTextContent(
+        'Answer from AI Assistant is ready',
+      );
+    },
+  );
+
+  it('does not hold the newest AI-generated message when the list mounts while no answer runs', async () => {
+    cleanup();
+    await renderMessageList();
+
+    act(() => {
+      dispatchMessageUpdatedEvent(client, { ...aiAnswer, text: 'Edited' }, channel);
+    });
+    dispatchChannelEvent({ type: 'ai_indicator.clear' });
+
+    expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
   });
 });

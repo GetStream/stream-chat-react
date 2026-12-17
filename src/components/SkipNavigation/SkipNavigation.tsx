@@ -1,8 +1,13 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import React, { useEffect, useRef } from 'react';
 
+import { useTranslationContext } from '../../context';
+
 export type SkipNavigationProps = Omit<ComponentPropsWithoutRef<'a'>, 'href'> & {
-  /** Label of each link, given the target ID without `#`. Defaults to `Skip to {targetId}`. */
+  /**
+   * Label of each link, given the target ID without `#`. Defaults to the translated
+   * `skipNavigation.link.skipToTarget.label` ("Skip to {{ targetId }}").
+   */
   getLinkLabel?: (targetId: string, index: number) => ReactNode;
   /** IDs of the elements that receive focus, by keyboard priority. A leading `#` is ignored. */
   targetIds: string[];
@@ -59,14 +64,18 @@ const focusTargetElement = (
  * A target without a `tabindex` attribute gets a temporary `tabindex="-1"` until it blurs. An
  * `onClick` or `onKeyDown` that calls `event.preventDefault()` skips the focus move.
  *
+ * The default label names the raw target ID, so pass `getLinkLabel` with readable labels in the
+ * app's language. A target it returns `undefined` for keeps the default label.
+ *
  * @example
  * ```tsx
+ * const skipLinkLabels: Record<string, string> = {
+ *   'my-channel-root': 'Skip to channel messages',
+ *   'my-message-composer-textarea': 'Skip to message composer',
+ * };
+ *
  * <SkipNavigation
- *   getLinkLabel={(targetId) =>
- *     targetId === 'my-message-composer-textarea'
- *       ? 'Skip to message composer'
- *       : 'Skip to channel messages'
- *   }
+ *   getLinkLabel={(targetId) => skipLinkLabels[targetId]}
  *   targetIds={['my-message-composer-textarea', 'my-channel-root']}
  * />
  * ```
@@ -79,6 +88,8 @@ export const SkipNavigation = ({
   targetIds,
   ...anchorProps
 }: SkipNavigationProps) => {
+  const { t } = useTranslationContext();
+
   const focusCleanupRegistry = useRef<Map<HTMLElement, FocusCleanupState>>(new Map());
 
   useEffect(
@@ -122,7 +133,10 @@ export const SkipNavigation = ({
       {targetIds.map((targetId, index) => {
         const normalizedTargetId = normalizeTargetId(targetId);
         const linkLabel =
-          getLinkLabel?.(normalizedTargetId, index) ?? `Skip to ${normalizedTargetId}`;
+          getLinkLabel?.(normalizedTargetId, index) ??
+          t('skipNavigation.link.skipToTarget.label', 'Skip to {{ targetId }}', {
+            targetId: normalizedTargetId,
+          });
 
         return (
           <a

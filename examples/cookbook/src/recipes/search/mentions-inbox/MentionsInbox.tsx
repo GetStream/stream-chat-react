@@ -132,7 +132,7 @@ export const MentionsInbox = () => {
   const { client } = useChatContext();
   const [source] = useState(() => createMentionsSource(client));
   const state = useStateStore(source.state, sourceSelector);
-  // The index of the first item Load more fetches, which takes focus from the button it disables.
+  // The index of the first item Load more fetches; that item takes focus from the button when it renders.
   const [focusIndex, setFocusIndex] = useState<number>();
 
   useEffect(() => {

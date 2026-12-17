@@ -4,13 +4,17 @@ import type { SearchSourceState, SearchSourceType } from 'stream-chat';
 
 import { DefaultSearchResultItems } from './SearchResultItem';
 import { SearchSourceResultListFooter as DefaultSearchSourceResultListFooter } from './SearchSourceResultListFooter';
+import { useSearchSourceLabel } from '../hooks';
 import { useSearchSourceResultsContext } from '../SearchSourceResultsContext';
 import { InfiniteScrollPaginator } from '../../../components/InfiniteScrollPaginator/InfiniteScrollPaginator';
-import { useComponentContext } from '../../../context';
+import { useComponentContext, useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
 import type { SearchResultItemComponents } from './SearchResultItem';
 
+const LISTBOX_CONTENT_PROPS = { role: 'presentation' };
+
 const searchSourceStateSelector = (nextValue: SearchSourceState) => ({
+  isLoading: nextValue.isLoading,
   items: nextValue.items,
 });
 
@@ -21,19 +25,34 @@ export type SearchSourceResultListProps = {
    */
   loadMoreDebounceMs?: number;
   loadMoreThresholdPx?: number;
+  /**
+   * The result item component for each search source type. Defaults to `DefaultSearchResultItems`.
+   * Each result renders inside a `role="listbox"`, so a custom item needs a `role="option"`
+   * element, as the default items' buttons have; ArrowUp, ArrowDown, Home and End only reach
+   * `[role="option"]`.
+   */
   SearchResultItems?: SearchResultItemComponents;
 };
 
+/**
+ * Lists the results of one search source (from `SearchSourceResultsContext`; one list per active
+ * source) in a `role="listbox"` named after the source, and loads the next page on scroll.
+ */
 export const SearchSourceResultList = ({
   loadMoreDebounceMs = 100,
   loadMoreThresholdPx = 80,
   SearchResultItems = DefaultSearchResultItems,
 }: SearchSourceResultListProps) => {
+  const { t } = useTranslationContext();
   const { SearchSourceResultListFooter = DefaultSearchSourceResultListFooter } =
     useComponentContext();
 
   const { searchSource } = useSearchSourceResultsContext();
-  const { items } = useStateStore(searchSource.state, searchSourceStateSelector);
+  const { isLoading, items } = useStateStore(
+    searchSource.state,
+    searchSourceStateSelector,
+  );
+  const sourceLabel = useSearchSourceLabel(searchSource.type);
 
   const SearchResultItem = SearchResultItems[
     searchSource.type as SearchSourceType
@@ -47,8 +66,18 @@ export const SearchSourceResultList = ({
       data-testid='search-source-result-list'
     >
       <InfiniteScrollPaginator
+        aria-busy={isLoading || undefined}
+        aria-label={t(
+          'search.sourceResultList.ariaLabel',
+          'Search results: {{ source }}',
+          {
+            source: sourceLabel,
+          },
+        )}
+        contentProps={LISTBOX_CONTENT_PROPS}
         loadNextDebounceMs={loadMoreDebounceMs}
         loadNextOnScrollToBottom={searchSource.search}
+        role='listbox'
         threshold={loadMoreThresholdPx}
       >
         {items?.map((item, i) => (

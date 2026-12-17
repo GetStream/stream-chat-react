@@ -69,7 +69,11 @@ export type MessageContextValue = {
   groupStyles?: GroupStyle[];
   /** Whether to highlight the message. The message lists set it on the focused message. */
   highlighted?: boolean;
-  /** Whether a message is AI generated. */
+  /**
+   * Whether a message is AI generated. The message lists also use it to hold the screen-reader
+   * announcement of an AI answer that arrives empty until the answer ends, or gets content while no
+   * AI indicator runs, instead of announcing it when it is created.
+   */
   isMessageAIGenerated?: (message: LocalMessage) => boolean;
   /** Latest own message in the currently displayed message set. */
   lastOwnMessage?: LocalMessage;

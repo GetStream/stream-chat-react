@@ -1,17 +1,13 @@
 import React from 'react';
 
 import { useComponentContext, useTranslationContext } from '../../context';
-import { CHANNEL_CONTAINER_ID } from '../Channel/constants';
 import { Prompt } from '../Dialog';
 import { SearchInput } from '../Form';
 import { GlobalModal } from '../Modal';
-import { Portal } from '../Portal/Portal';
 import { useChannelScheduledMessages, useScheduledMessagesSearch } from './hooks';
 import type { ScheduledMessagesView } from 'stream-chat';
 import type { ScheduledMessageItemProps } from './ScheduledMessageItem';
 import { ScheduledMessageList as DefaultScheduledMessageList } from './ScheduledMessageList';
-
-const getChannelContainer = () => document.getElementById(CHANNEL_CONTAINER_ID);
 
 export type ScheduledMessageListDialogProps = Pick<
   ScheduledMessageItemProps,
@@ -64,32 +60,26 @@ export const ScheduledMessageListDialog = ({
   const { Modal = GlobalModal } = useComponentContext();
 
   return (
-    <Portal getPortalDestination={getChannelContainer} isOpen={open}>
-      <Modal
-        className='str-chat__scheduled-message-list-modal'
-        onClose={close}
-        open={open}
-      >
-        {open && (
-          <Prompt.Root
-            className='str-chat__scheduled-message-list-dialog'
-            data-testid='scheduled-message-list-dialog'
-          >
-            <Prompt.Header
-              close={close}
-              title={
-                scheduledMessages.parentId
-                  ? t('scheduledMessages.scheduledReplies', 'Scheduled replies')
-                  : t('scheduledMessages.scheduledMessages', 'Scheduled messages')
-              }
-            />
-            <ScheduledMessageListDialogBody
-              openInComposer={openInComposer}
-              scheduledMessages={scheduledMessages}
-            />
-          </Prompt.Root>
-        )}
-      </Modal>
-    </Portal>
+    <Modal className='str-chat__scheduled-message-list-modal' onClose={close} open={open}>
+      {open && (
+        <Prompt.Root
+          className='str-chat__scheduled-message-list-dialog'
+          data-testid='scheduled-message-list-dialog'
+        >
+          <Prompt.Header
+            close={close}
+            title={
+              scheduledMessages.parentId
+                ? t('scheduledMessages.scheduledReplies', 'Scheduled replies')
+                : t('scheduledMessages.scheduledMessages', 'Scheduled messages')
+            }
+          />
+          <ScheduledMessageListDialogBody
+            openInComposer={openInComposer}
+            scheduledMessages={scheduledMessages}
+          />
+        </Prompt.Root>
+      )}
+    </Modal>
   );
 };

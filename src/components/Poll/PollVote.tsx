@@ -1,7 +1,10 @@
 import { convertTimestampToDate } from 'stream-chat';
 import React, { useState } from 'react';
 import { Avatar as DefaultAvatar } from '../Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../Avatar/utils';
 import { PopperTooltip } from '../Tooltip';
 import { useEnterLeaveHandlers } from '../Tooltip/hooks';
 import {
@@ -58,7 +61,7 @@ const PollVoteAuthor = ({ vote }: PollVoteAuthor) => {
     <div className='str-chat__poll-vote__author'>
       {vote.user && (
         <Avatar
-          {...extractDisplayInfo({ user: vote.user })}
+          {...toAvatarProps(extractDisplayInfo({ user: vote.user }))}
           className='str-chat__avatar--poll-vote-author'
           key={`poll-vote-${vote.id}-avatar-${vote.user.id}`}
           size='md'

@@ -2,34 +2,15 @@ import clsx from 'clsx';
 import React from 'react';
 import type { SearchSource, SearchSourceState } from 'stream-chat';
 
+import { useSearchSourceLabel } from '../hooks';
 import { useSearchContext } from '../SearchContext';
 import { useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
 import { Button } from '../../../components';
-import { asDynamicKey } from '../../../i18n/utils';
 
 const searchSourceStateSelector = (nextValue: SearchSourceState) => ({
   isActive: nextValue.isActive,
 });
-
-/** The tab label of a search source: bundled copy for the built-in sources, else the source's type. */
-const useSourceLabel = (type: SearchSource['type']) => {
-  const { t } = useTranslationContext();
-  switch (type) {
-    case 'channels':
-      return t('search.resultsHeader.filterSource.channels', 'channels');
-    case 'messages':
-      return t('search.resultsHeader.filterSource.messages', 'messages');
-    case 'users':
-      return t('search.resultsHeader.filterSource.users', 'users');
-    default:
-      // An app names a custom source by translating its label key.
-      return t(
-        asDynamicKey(`search-results-header-filter-source-button-label--${type}`),
-        type,
-      );
-  }
-};
 
 type SearchSourceFilterButtonProps = {
   source: SearchSource;
@@ -39,7 +20,7 @@ const SearchSourceFilterButton = ({ source }: SearchSourceFilterButtonProps) => 
   const { t } = useTranslationContext();
   const { searchController } = useSearchContext();
   const { isActive } = useStateStore(source.state, searchSourceStateSelector);
-  const buttonContent = useSourceLabel(source.type);
+  const buttonContent = useSearchSourceLabel(source.type);
   return (
     <Button
       appearance='outline'

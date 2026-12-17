@@ -4,13 +4,16 @@
 import '../../..';
 import React from 'react';
 import type {
+  ChannelMentionSuggestion,
   Channel as ChannelType,
   Command,
   CooldownTimerState,
+  HereMentionSuggestion,
   LinkPreview,
   LinkPreviewsManagerState,
   LocalAttachment,
   LocalMessage,
+  RoleMentionSuggestion,
   SearchSourceState,
   StreamChat,
   StreamResponse,
@@ -1570,6 +1573,233 @@ describe(`MessageInputFlat`, () => {
     });
 
     Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  describe('Suggestion list Home and End', () => {
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+
+    const suggestionsEndingWithHere: TextComposerSuggestion<
+      ChannelMentionSuggestion | HereMentionSuggestion | RoleMentionSuggestion
+    >[] = [
+      {
+        id: 'admin',
+        mentionType: 'role',
+        name: 'admin',
+        tokenizedDisplayName: { parts: ['admin'], token: '' },
+      },
+      {
+        id: 'channel',
+        mentionType: 'channel',
+        name: 'channel',
+        tokenizedDisplayName: { parts: ['channel'], token: '' },
+      },
+      {
+        id: 'here',
+        mentionType: 'here',
+        name: 'here',
+        tokenizedDisplayName: { parts: ['here'], token: '' },
+      },
+    ];
+
+    const showSuggestionsEndingWithHere = (channel: ChannelType) => {
+      const searchSource = channel.messageComposer.textComposer.suggestions?.searchSource;
+      searchSource?.cancelScheduledQuery();
+      searchSource?.state.partialNext({
+        hasNext: false,
+        items: suggestionsEndingWithHere,
+      } satisfies Partial<SearchSourceState<TextComposerSuggestion>>);
+    };
+
+    const openSuggestionList = async () => {
+      const { customChannel, customClient } = await setup();
+      vi.spyOn(customClient, 'searchRoles').mockResolvedValue(fromPartial({ roles: [] }));
+      await renderComponent({
+        customChannel,
+        customClient,
+        customUser: generateUser(),
+      });
+
+      const textarea = await screen.findByPlaceholderText(inputPlaceholder);
+      await act(async () => {
+        await fireEvent.change(textarea, {
+          target: { selectionEnd: 1, selectionStart: 1, value: '@' },
+        });
+      });
+
+      await act(() => {
+        showSuggestionsEndingWithHere(customChannel);
+      });
+
+      await waitFor(() => {
+        expect(screen.getAllByRole('option')).toHaveLength(
+          suggestionsEndingWithHere.length,
+        );
+      });
+
+      const listboxId = screen.getByRole('listbox').getAttribute('id');
+
+      return { customChannel, listboxId, textarea };
+    };
+
+    beforeEach(() => {
+      // eslint-disable-next-line vitest/prefer-spy-on
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    afterEach(() => {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    });
+
+    it('moves the active option to the last and first suggestion with End and Home after arrow navigation', async () => {
+      const { listboxId, textarea } = await openSuggestionList();
+      const lastOptionId = `${listboxId}-option-${suggestionsEndingWithHere.length - 1}`;
+      const firstOptionId = `${listboxId}-option-0`;
+
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+      });
+      const endKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'End' });
+
+      expect(endKeyDefaultAllowed).toBe(false);
+      await waitFor(() => {
+        expect(textarea).toHaveAttribute('aria-activedescendant', lastOptionId);
+      });
+      expect(document.getElementById(lastOptionId)).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'Home' });
+      });
+
+      await waitFor(() => {
+        expect(textarea).toHaveAttribute('aria-activedescendant', firstOptionId);
+      });
+      expect(document.getElementById(firstOptionId)).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+
+    it('inserts the last suggestion on Enter after End', async () => {
+      const { textarea } = await openSuggestionList();
+
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+      });
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'End' });
+      });
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'Enter' });
+      });
+
+      await waitFor(() => {
+        expect(textarea).toHaveValue('@here ');
+      });
+    });
+
+    it('leaves Home and End to the caret until an arrow key is used', async () => {
+      const { textarea } = await openSuggestionList();
+
+      const homeKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'Home' });
+      const endKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'End' });
+
+      expect(homeKeyDefaultAllowed).toBe(true);
+      expect(endKeyDefaultAllowed).toBe(true);
+      expect(textarea).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it.each([['altKey'], ['ctrlKey'], ['metaKey'], ['shiftKey']])(
+      'leaves %s with Home and End to text selection after arrow navigation',
+      async (modifier) => {
+        const { listboxId, textarea } = await openSuggestionList();
+        const secondOptionId = `${listboxId}-option-1`;
+
+        await act(async () => {
+          await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+        });
+        const homeKeyDefaultAllowed = fireEvent.keyDown(textarea, {
+          key: 'Home',
+          [modifier]: true,
+        });
+        const endKeyDefaultAllowed = fireEvent.keyDown(textarea, {
+          key: 'End',
+          [modifier]: true,
+        });
+
+        expect(homeKeyDefaultAllowed).toBe(true);
+        expect(endKeyDefaultAllowed).toBe(true);
+        await waitFor(() => {
+          expect(textarea).toHaveAttribute('aria-activedescendant', secondOptionId);
+        });
+      },
+    );
+
+    it('gives Home and End back to the caret once the user types after arrow navigation', async () => {
+      const { customChannel, textarea } = await openSuggestionList();
+
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+      });
+      await act(async () => {
+        await fireEvent.change(textarea, {
+          target: { selectionEnd: 2, selectionStart: 2, value: '@h' },
+        });
+      });
+      await act(() => {
+        showSuggestionsEndingWithHere(customChannel);
+      });
+      await waitFor(() => {
+        expect(screen.getAllByRole('option')).toHaveLength(
+          suggestionsEndingWithHere.length,
+        );
+      });
+
+      const homeKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'Home' });
+      const endKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'End' });
+
+      expect(homeKeyDefaultAllowed).toBe(true);
+      expect(endKeyDefaultAllowed).toBe(true);
+      expect(textarea).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it.each([['ArrowLeft'], ['ArrowRight']])(
+      'leaves Home and End to the caret after %s',
+      async (caretKey) => {
+        const { textarea } = await openSuggestionList();
+
+        await act(async () => {
+          await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+        });
+        await act(async () => {
+          await fireEvent.keyDown(textarea, { key: caretKey });
+        });
+        const homeKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'Home' });
+        const endKeyDefaultAllowed = fireEvent.keyDown(textarea, { key: 'End' });
+
+        expect(homeKeyDefaultAllowed).toBe(true);
+        expect(endKeyDefaultAllowed).toBe(true);
+        expect(textarea).not.toHaveAttribute('aria-activedescendant');
+      },
+    );
+
+    it('moves to the next suggestion with ArrowDown while Shift is held', async () => {
+      const { listboxId, textarea } = await openSuggestionList();
+      const thirdOptionId = `${listboxId}-option-2`;
+
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+      });
+      await act(async () => {
+        await fireEvent.keyDown(textarea, { key: 'ArrowDown', shiftKey: true });
+      });
+
+      await waitFor(() => {
+        expect(textarea).toHaveAttribute('aria-activedescendant', thirdOptionId);
+      });
+    });
   });
 
   it('should override the default List component when SuggestionList is provided as a prop', async () => {

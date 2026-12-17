@@ -15,6 +15,9 @@
 
   /* Default mobile overlay width of the channel list. Override to match custom layouts. */
   --str-chat__channel-list-mobile-width: 100%;
+
+  /* Horizontal alignment of the channel list's Load more button within its row */
+  --str-chat__channel-list-load-more-button-justify-content: center;
 }
 
 .str-chat__channel-list {
@@ -47,7 +50,7 @@
 
   .str-chat__load-more-button {
     display: flex;
-    justify-content: center;
+    justify-content: var(--str-chat__channel-list-load-more-button-justify-content);
     margin: var(--str-chat__space-8) 0;
   }
 

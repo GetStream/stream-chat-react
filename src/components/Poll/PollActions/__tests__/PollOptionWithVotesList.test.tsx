@@ -161,6 +161,33 @@ describe('PollOptionWithVotesList', () => {
     expect(queryOptionVotesSpy.mock.calls[1][0]?.options?.next).toBeUndefined();
   });
 
+  it("does not use the voter's id as the avatar's DOM id", async () => {
+    const { container } = await renderVotesList({
+      queryOptionVotes: () => votesPage([vote]),
+    });
+
+    expect(await screen.findByText('Voting User')).toBeInTheDocument();
+    expect(container.querySelector('[id="voter"]')).toBeNull();
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
+  it('passes the extra fields of a custom extractDisplayInfo to the avatar', async () => {
+    await renderVotesList({
+      overrides: {
+        extractDisplayInfo: ({ user }) => ({
+          id: user?.id,
+          initials: 'QZ',
+          userName: user?.name,
+        }),
+      },
+      queryOptionVotes: () => votesPage([vote]),
+    });
+
+    expect(await screen.findByTestId('avatar-fallback')).toHaveTextContent('QZ');
+  });
+
   it('keeps the loaded votes without an error when a further page fails', async () => {
     const queryOptionVotes = vi
       .fn<Poll['queryOptionVotes']>()

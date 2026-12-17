@@ -30,6 +30,7 @@ import { useStableId } from '../UtilityComponents/useStableId';
 import { SuggestionList as DefaultSuggestionList } from './SuggestionList';
 import { useSuggestionsOpen } from './hooks/useSuggestionsOpen';
 import { useTextareaPlaceholder } from './hooks/useTextareaPlaceholder';
+import { getNextRovingFocusIndex } from '../../a11y/a11yUtils';
 import { useAriaLiveAnnouncer, useInteractionAnnouncements } from '../Accessibility';
 import { useMessageComposerHasSendableData } from '../MessageComposer/hooks/useMessageComposerHasSendableData';
 import { useSubmitOrScheduleAgain } from '../ScheduledMessages/hooks/useSubmitOrScheduleAgain';
@@ -63,6 +64,18 @@ const attachmentManagerStateSelector = (state: AttachmentManagerState) => ({
  */
 const defaultShouldSubmit = (event: React.KeyboardEvent<HTMLTextAreaElement>) =>
   event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing;
+
+const isHomeOrEndKey = (key: string) => key === 'Home' || key === 'End';
+
+const isCaretArrowKey = (key: string) => key === 'ArrowLeft' || key === 'ArrowRight';
+
+const hasModifierKey = (event: React.KeyboardEvent<HTMLTextAreaElement>) =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+
+const leavesKeyToCaret = (
+  event: React.KeyboardEvent<HTMLTextAreaElement>,
+  activeOptionFromKeyboard: boolean,
+) => isHomeOrEndKey(event.key) && (!activeOptionFromKeyboard || hasModifierKey(event));
 
 export const shouldBackspaceExitCommandMode = (text: string) => text.length === 0;
 
@@ -244,28 +257,18 @@ const TextareaComposerWithLiveAnnouncements = ({
             textComposer.handleSelect(selectedItem);
           }
         }
-        if (event.key === 'ArrowUp') {
+        if (isCaretArrowKey(event.key)) setActiveOptionFromKeyboard(false);
+        const nextIndex = leavesKeyToCaret(event, activeOptionFromKeyboard)
+          ? null
+          : getNextRovingFocusIndex({
+              activeIndex: focusedItemIndex,
+              itemCount: loadedItems.length,
+              key: event.key,
+            });
+        if (nextIndex !== null) {
           event.preventDefault();
           setActiveOptionFromKeyboard(true);
-          setFocusedItemIndex((prev) => {
-            let nextIndex = prev - 1;
-            if (nextIndex < 0) {
-              nextIndex = loadedItems.length - 1;
-            }
-            return nextIndex;
-          });
-        }
-        if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          setActiveOptionFromKeyboard(true);
-          setFocusedItemIndex((prev) => {
-            let nextIndex = prev + 1;
-            if (nextIndex >= loadedItems.length) {
-              nextIndex = 0;
-            }
-
-            return nextIndex;
-          });
+          setFocusedItemIndex(nextIndex);
         }
       } else if (
         textComposer.command &&
@@ -283,6 +286,7 @@ const TextareaComposerWithLiveAnnouncements = ({
       }
     },
     [
+      activeOptionFromKeyboard,
       focusedItemIndex,
       hasSendableData,
       onKeyDown,

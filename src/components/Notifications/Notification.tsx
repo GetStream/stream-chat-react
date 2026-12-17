@@ -7,6 +7,7 @@ import { useComponentContextIcons } from '../../context';
 import { useTranslationContext } from '../../context/TranslationContext';
 import { Button } from '../Button';
 import { useNotificationApi } from './hooks/useNotificationApi';
+import { getNotificationAriaLivePriority } from './utils';
 
 type NotificationEntryDirection = 'bottom' | 'left' | 'right' | 'top';
 type NotificationTransitionState = 'enter' | 'exit';
@@ -89,15 +90,7 @@ export const Notification = forwardRef<HTMLDivElement, NotificationProps>(
     const isPersistent = !notification.duration;
 
     const severity = notification.severity;
-    // The priority follows severity (errors are assertive, the rest polite) unless
-    // `metadata.ariaLive` overrides it (see the `ariaLive` option of `addNotification`).
-    const ariaLiveOverride = notification.metadata?.ariaLive;
-    const livePriority: 'assertive' | 'polite' =
-      ariaLiveOverride === 'assertive' || ariaLiveOverride === 'polite'
-        ? ariaLiveOverride
-        : severity === 'error'
-          ? 'assertive'
-          : 'polite';
+    const livePriority = getNotificationAriaLivePriority(notification);
 
     return (
       <div

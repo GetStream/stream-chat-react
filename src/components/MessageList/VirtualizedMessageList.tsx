@@ -295,7 +295,7 @@ const VirtualizedMessageListWithContext = (
     [VirtualMessage],
   );
 
-  const { client, customClasses } = useChatContext();
+  const { client, customClasses, isMessageAIGenerated } = useChatContext();
   const messagePaginator = useMessagePaginator();
 
   const { hasMoreNewer, isLoading, loadingEdge, messages } = useStateStore(
@@ -472,6 +472,8 @@ const VirtualizedMessageListWithContext = (
   useIncomingMessageAnnouncements({
     activeThreadId: thread?.id,
     channel,
+    isMessageAIGenerated,
+    messagePaginator,
     ownUserId: client.user?.id,
     threadList: isThreadList,
   });

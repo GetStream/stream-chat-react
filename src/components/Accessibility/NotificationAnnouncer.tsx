@@ -3,9 +3,10 @@ import type { Notification } from 'stream-chat';
 
 import { useAnnouncementQueue } from './scheduling';
 import { useAriaLiveAnnouncer } from './useAriaLiveAnnouncer';
-import type { AriaLivePriority } from './useAriaLiveAnnouncer';
 import { useNotifications } from '../Notifications';
+import { getNotificationAriaLivePriority } from '../Notifications/utils';
 import { useTranslationContext } from '../../context';
+import type { StreamTFunction } from '../../i18n/types';
 
 export type NotificationAnnouncementBuilderParams = {
   defaultMessage: string;
@@ -18,22 +19,43 @@ export type NotificationAnnouncementBuilder = (
 ) => string;
 export type NotificationAnnouncementFilter = (notification: Notification) => boolean;
 
-const getAnnouncementPriority = (notification: Notification): AriaLivePriority =>
-  notification.severity === 'error' ? 'assertive' : 'polite';
-
-const getSeverityLabel = (notification: Notification) => {
-  if (!notification.severity) return null;
-  return `${notification.severity[0].toUpperCase()}${notification.severity.slice(1)}`;
-};
-
-const getDefaultAnnouncementMessage = (notification: Notification, message: string) => {
-  const severityLabel = getSeverityLabel(notification);
-
-  if (severityLabel) {
-    return `${severityLabel} notification: ${message}`;
+const getDefaultAnnouncementMessage = (
+  t: StreamTFunction,
+  notification: Notification,
+  message: string,
+) => {
+  switch (notification.severity) {
+    case 'error':
+      return t(
+        'a11y.notificationAnnouncements.error.ariaLabel',
+        'Error notification: {{ message }}',
+        { message },
+      );
+    case 'info':
+      return t(
+        'a11y.notificationAnnouncements.info.ariaLabel',
+        'Info notification: {{ message }}',
+        { message },
+      );
+    case 'success':
+      return t(
+        'a11y.notificationAnnouncements.success.ariaLabel',
+        'Success notification: {{ message }}',
+        { message },
+      );
+    case 'warning':
+      return t(
+        'a11y.notificationAnnouncements.warning.ariaLabel',
+        'Warning notification: {{ message }}',
+        { message },
+      );
+    default:
+      return t(
+        'a11y.notificationAnnouncements.notification.ariaLabel',
+        'Notification: {{ message }}',
+        { message },
+      );
   }
-
-  return `Notification: ${message}`;
 };
 
 export type NotificationAnnouncerProps = {
@@ -92,7 +114,7 @@ export const NotificationAnnouncer = ({
 
       if (!message) return;
 
-      const defaultMessage = getDefaultAnnouncementMessage(notification, message);
+      const defaultMessage = getDefaultAnnouncementMessage(t, notification, message);
       const announcementMessage = buildNotificationAnnouncement({
         defaultMessage,
         notification,
@@ -103,7 +125,7 @@ export const NotificationAnnouncer = ({
 
       enqueue({
         message: announcementMessage,
-        priority: getAnnouncementPriority(notification),
+        priority: getNotificationAriaLivePriority(notification),
       });
     });
   }, [buildNotificationAnnouncement, enqueue, notificationFilter, notifications, t]);
