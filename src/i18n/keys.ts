@@ -333,6 +333,8 @@ export type TranslationCatalog = {
   'message.and.withCommaSeparatedUsersAndLastUser.label': '{{ commaSeparatedUsers }}, and {{ lastUser }}';
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} and {{ secondUser }}';
   'message.blocked.text': 'Message was blocked by moderation policies';
+  'message.deleteWindowExpired.text': 'You can no longer delete this message';
+  'message.editWindowExpired.text': 'You can no longer edit this message';
   'message.editedIndicator.edited.text': 'Edited';
   'message.more.label': '{{ commaSeparatedUsers }} and {{ moreCount }} more';
   'message.pinIndicator.pinned.label': 'Pinned by You';

@@ -2,7 +2,13 @@
 import React, { forwardRef, useState } from 'react';
 
 import { GlobalModal } from '../Modal';
-import { isMessageDeleted, isUserMuted } from '../Message/utils';
+import {
+  isMessageDeleted,
+  isOwnMessageWindowExpired,
+  isUserMuted,
+  type OwnMessageWindowAction,
+} from '../Message/utils';
+import { isMessageWindowExpiredError } from '../Message/messageWindowExpiredError';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import { savePreEditSnapshot } from '../MessageComposer/preEditSnapshot';
 import { useNotificationApi } from '../Notifications';
@@ -11,6 +17,7 @@ import { useMessageReminder } from '../Message/hooks/useMessageReminder';
 import { ReactionSelector as DefaultReactionSelector } from '../Reactions';
 import { ReactionSelectorWithButton } from '../Reactions/ReactionSelectorWithButton';
 import {
+  useChannel,
   useChatContext,
   useComponentContext,
   useComponentContextIcons,
@@ -51,6 +58,31 @@ const getNotificationError = (error: unknown): Error | undefined => {
     if (typeof message === 'string') return new Error(message);
   }
   return undefined;
+};
+
+/**
+ * The notification shown instead of editing or deleting a message once the channel type's edit or
+ * delete window (`message_edit_window` / `message_delete_window`) has passed: on click, and when the
+ * server rejects the request for that reason (error code 142).
+ */
+const useNotifyMessageWindowExpired = () => {
+  const { addNotification } = useNotificationApi();
+  const { t } = useTranslationContext();
+
+  return (message: LocalMessage, action: OwnMessageWindowAction) =>
+    addNotification({
+      context: { message },
+      emitter: 'MessageActions',
+      message:
+        action === 'edit'
+          ? t('message.editWindowExpired.text', 'You can no longer edit this message')
+          : t(
+              'message.deleteWindowExpired.text',
+              'You can no longer delete this message',
+            ),
+      severity: 'info',
+      type: `validation:message:${action}:window-expired`,
+    });
 };
 
 const COMPOSER_TEXTAREA_SELECTOR = '.str-chat__textarea__textarea';
@@ -344,10 +376,12 @@ const DefaultMessageActionComponents = {
     },
     Edit() {
       const { IconEdit } = useComponentContextIcons();
+      const channel = useChannel();
       const messageComposer = useMessageComposerController();
       const { message } = useMessageContext();
       const { t } = useTranslationContext();
       const { anchorReferenceElement, closeMenu } = useContextMenuContext();
+      const notifyMessageWindowExpired = useNotifyMessageWindowExpired();
 
       return (
         <MessageActionsMenuItemButton
@@ -355,6 +389,11 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={IconEdit}
           onClick={() => {
+            if (isOwnMessageWindowExpired(channel, message, 'edit')) {
+              closeMenu();
+              notifyMessageWindowExpired(message, 'edit');
+              return;
+            }
             savePreEditSnapshot(messageComposer);
             messageComposer.initState({ composition: message });
             focusComposerTextarea(anchorReferenceElement, message, { caretAtEnd: true });
@@ -683,11 +722,13 @@ const DefaultMessageActionComponents = {
     },
     Delete() {
       const { IconDelete } = useComponentContextIcons();
+      const channel = useChannel();
       const { closeMenu } = useContextMenuContext();
       const { addNotification } = useNotificationApi();
       const { Modal = GlobalModal } = useComponentContext();
       const { handleDelete, message } = useMessageContext();
       const { t } = useTranslationContext();
+      const notifyMessageWindowExpired = useNotifyMessageWindowExpired();
       const [openModal, setOpenModal] = useState(false);
 
       if (isMessageDeleted(message)) return null;
@@ -699,6 +740,11 @@ const DefaultMessageActionComponents = {
             className={msgActionsBoxButtonClassName}
             Icon={IconDelete}
             onClick={() => {
+              if (isOwnMessageWindowExpired(channel, message, 'delete')) {
+                closeMenu();
+                notifyMessageWindowExpired(message, 'delete');
+                return;
+              }
               setOpenModal(true);
             }}
             variant='destructive'
@@ -724,6 +770,12 @@ const DefaultMessageActionComponents = {
                     type: 'api:message:delete:success',
                   });
                 } catch (error) {
+                  // The window passed between the click check and the server, which keeps the
+                  // message: the device clock differs, or the channel type's window changed.
+                  if (isMessageWindowExpiredError(error)) {
+                    notifyMessageWindowExpired(message, 'delete');
+                    return;
+                  }
                   addNotification({
                     context: {
                       message,
