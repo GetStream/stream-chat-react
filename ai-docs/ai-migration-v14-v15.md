@@ -2683,7 +2683,7 @@ const { canReply } = useMessagePermissions(message);
 
 ### `useUserRole` no longer returns `isAdmin`, `isModerator` or `isOwner`
 
-The three flags read the user's role, which is not what decides what they may do in a channel. Gate on a permission instead: `useMessagePermissions(message)` returns `canDelete`, `canEdit`, `canFlag`, `canMarkUnread`, `canMute`, `canPin`, `canQuote`, `canReact`, `canReply`, `canSendMessage`, `canBlockUser` and `isMyMessage`, all built from the channel's capabilities. For any other capability, read `useChannelCapabilities({ cid: channel.cid })`, a `Set` of capability names. Where the role itself is needed, read `client.user?.role` or `channel.state.membership`. In untyped code the removed flags are `undefined`, so UI gated on them never shows.
+The three flags read the user's role, which is not what decides what they may do in a channel. Gate on a permission instead: `useMessagePermissions(message)` returns `canDelete`, `canEdit`, `canFlag`, `canMarkUnread`, `canMute`, `canPin`, `canQuote`, `canReact`, `canReply`, `canSendMessage`, `canBlockUser` and `isMyMessage`, all built from the channel's capabilities. `canMarkUnread` needs the `mark-read` capability (not `read-events`) and follows `channel.markReadEnabled`, so it is also false while `readEvents.enabled` is off in the client configuration. For any other capability, read `useChannelCapabilities({ cid: channel.cid })`, a `Set` of capability names. Where the role itself is needed, read `client.user?.role` or `channel.state.membership`. In untyped code the removed flags are `undefined`, so UI gated on them never shows.
 
 ```tsx
 // v14

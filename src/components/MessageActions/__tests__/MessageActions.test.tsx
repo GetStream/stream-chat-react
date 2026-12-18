@@ -965,6 +965,7 @@ describe('<MessageActions />', () => {
       'delete-any-message',
       'delete-own-message',
       'flag-message',
+      'mark-read',
       'mute-channel',
       'pin-message',
       'quote-message',
@@ -997,7 +998,8 @@ describe('<MessageActions />', () => {
 
     afterEach(vi.restoreAllMocks);
 
-    it('should not be displayed without "read-events" capability', async () => {
+    // A non-member or anonymous user: `read-events` without `mark-read`.
+    it('should not be displayed without "mark-read" capability', async () => {
       const {
         channels: [channel],
         client,
@@ -1005,7 +1007,7 @@ describe('<MessageActions />', () => {
         channelsData: [
           {
             channel: {
-              own_capabilities: own_capabilities.filter((c) => c !== 'read-events'),
+              own_capabilities: own_capabilities.filter((c) => c !== 'mark-read'),
             },
             messages: [message],
             read,
@@ -1047,6 +1049,39 @@ describe('<MessageActions />', () => {
       await toggleOpenMessageActions();
 
       expect(screen.queryByText(ACTION_TEXT)).toBeInTheDocument();
+    });
+
+    // `markUnread()` throws while `channel.markReadEnabled` is false.
+    it('should be removed from the open menu once read events are switched off in the channel config', async () => {
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [
+          {
+            channel: { own_capabilities },
+            messages: [message],
+            read,
+          },
+        ],
+        customUser: me,
+      });
+
+      await renderMarkUnreadUI({
+        channelProps: { channel },
+        chatProps: { client },
+        messageProps: { message },
+      });
+      await toggleOpenMessageActions();
+      expect(screen.queryByText(ACTION_TEXT)).toBeInTheDocument();
+
+      await act(() => {
+        channel.configState.partialNext({
+          readEvents: { ...channel.config.readEvents, enabled: false },
+        });
+      });
+
+      expect(screen.queryByText(ACTION_TEXT)).not.toBeInTheDocument();
     });
 
     it('should not be displayed for own messages', async () => {
