@@ -229,6 +229,48 @@ describe('Channel', () => {
     expect(await findByText('children')).toBeInTheDocument();
   });
 
+  it('gives the containers of two channels on one page no shared id', async () => {
+    const {
+      channels: [first, second],
+      client,
+    } = await initClientWithChannels({
+      channelsData: [
+        { channel: { id: 'first', type: channelType } },
+        { channel: { id: 'second', type: channelType } },
+      ],
+    });
+
+    await act(() => {
+      render(
+        <Chat client={client}>
+          <Channel channel={first}>
+            <div />
+          </Channel>
+          <Channel channel={second}>
+            <div />
+          </Channel>
+        </Chat>,
+      );
+    });
+
+    const containers = document.querySelectorAll('.str-chat__channel');
+    expect(containers).toHaveLength(2);
+    containers.forEach((container) => expect(container).not.toHaveAttribute('id'));
+  });
+
+  it('keeps an id given to ChannelPlaceholder', () => {
+    render(
+      <ChatProvider value={fromPartial<ChatContextValue>({})}>
+        <ChannelPlaceholder id='custom-channel-column' />
+      </ChatProvider>,
+    );
+
+    expect(document.querySelector('.str-chat__channel')).toHaveAttribute(
+      'id',
+      'custom-channel-column',
+    );
+  });
+
   it('releases every subscription it opened when the channel goes away', async () => {
     // Checks the invariant rather than the wiring: every subscription the component opens is
     // released. Fails if a subscription is added without a release.

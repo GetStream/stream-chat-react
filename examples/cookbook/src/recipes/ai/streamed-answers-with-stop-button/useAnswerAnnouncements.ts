@@ -12,16 +12,15 @@ const isAnswering = (aiState: AIState) =>
 /** What to say when an answer ends in each state that isn't answering. */
 const endings: Partial<Record<AIState, string>> = {
   [AIStates.Error]: 'The assistant couldn’t finish the answer',
-  [AIStates.Idle]: 'The assistant finished answering',
   [AIStates.Stop]: 'Answer stopped',
 };
 
 /**
  * Tells a screen reader how the assistant's answer goes, without reading every streamed word:
- * that it started, and that it finished, stopped or failed. The finished answer is then one
- * message the user reads like any other. Each change is announced once: a repeated state, such as
- * StrictMode running the effect twice, says nothing, and an ending is announced only after an
- * answer, so mounting on an earlier error stays quiet.
+ * that it started, and that it stopped or failed. The message list announces a finished answer
+ * itself ("Answer from … is ready"), which the user then reads like any other message. Each change
+ * is announced once: a repeated state, such as StrictMode running the effect twice, says nothing,
+ * and an ending is announced only after an answer, so mounting on an earlier error stays quiet.
  */
 export const useAnswerAnnouncements = (aiState: AIState) => {
   const announce = useAriaLiveAnnouncer();

@@ -13,6 +13,7 @@ export type TranslationCatalog = {
   'a11y.accessibleLabel.active.ariaLabel': 'Active';
   'a11y.accessibleLabel.unreadMessage.ariaLabel_one': '{{ count }} unread message';
   'a11y.accessibleLabel.unreadMessage.ariaLabel_other': '{{ count }} unread messages';
+  'a11y.incomingMessageAnnouncements.aiAnswerReady.label': 'Answer from {{user}} is ready';
   'a11y.incomingMessageAnnouncements.newMessage.label': 'New message from {{user}}';
   'a11y.interactionAnnouncements.commandActivated.ariaLabel': 'Command activated: {{ command }}';
   'a11y.interactionAnnouncements.droppedPosition.ariaLabel': 'Dropped "{{ option }}" at position {{ position }}.';
@@ -41,6 +42,11 @@ export type TranslationCatalog = {
   'a11y.interactionAnnouncements.userSelected.ariaLabel': 'User selected: {{ user }}';
   'a11y.interactionAnnouncements.voiceMessageSent.ariaLabel': 'Voice message sent';
   'a11y.interactionAnnouncements.voiceRecordingAttached.ariaLabel': 'Voice recording attached';
+  'a11y.notificationAnnouncements.error.ariaLabel': 'Error notification: {{ message }}';
+  'a11y.notificationAnnouncements.info.ariaLabel': 'Info notification: {{ message }}';
+  'a11y.notificationAnnouncements.notification.ariaLabel': 'Notification: {{ message }}';
+  'a11y.notificationAnnouncements.success.ariaLabel': 'Success notification: {{ message }}';
+  'a11y.notificationAnnouncements.warning.ariaLabel': 'Warning notification: {{ message }}';
   'aiState.indicator.generating.label': 'Generating...';
   'aiState.indicator.thinking.label': 'Thinking...';
   'attachment.actions.giphyActions.ariaLabel': 'Giphy actions';
@@ -660,8 +666,10 @@ export type TranslationCatalog = {
   'search.resultsHeader.filterSource.messages': 'messages';
   'search.resultsHeader.filterSource.users': 'users';
   'search.resultsPresearch.startTypingSearch.text': 'Start typing to search';
+  'search.sourceResultList.ariaLabel': 'Search results: {{ source }}';
   'search.sourceResults.noResultsFound.text': 'No results found';
   'search.sourceResults.searching.text': 'Searching for {{ searchSourceType }}...';
+  'skipNavigation.link.skipToTarget.label': 'Skip to {{ targetId }}';
   'slotLayout.chatView.channels.text': 'Channels';
   'slotLayout.chatView.chatViewControls.ariaLabel': 'Chat view controls';
   'slotLayout.chatView.empty.channels.text': 'No chat selected';

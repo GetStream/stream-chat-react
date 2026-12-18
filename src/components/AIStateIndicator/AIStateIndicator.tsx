@@ -16,9 +16,9 @@ export type AIStateIndicatorProps = {
 };
 
 /**
- * Shows "Thinking..." or "Generating..." while the channel's AI state is thinking or generating,
- * and nothing otherwise. Throws when it gets no `channel` and has no surrounding `Thread` or
- * `Channel`.
+ * Shows "Thinking..." or "Generating..." while the channel's AI state is thinking or generating, in
+ * a polite status region of its own that stays mounted and is empty otherwise. Throws when it gets
+ * no `channel` and has no surrounding `Thread` or `Channel`.
  */
 export const AIStateIndicator = ({
   channel: channelFromProps,
@@ -31,9 +31,15 @@ export const AIStateIndicator = ({
     [AIStates.Generating]: t('aiState.indicator.generating.label', 'Generating...'),
   };
 
-  return aiState in allowedStates ? (
-    <div className='str-chat__ai-state-indicator-container'>
-      <p className='str-chat__ai-state-indicator-text'>{allowedStates[aiState]}</p>
+  const label = allowedStates[aiState];
+
+  return (
+    <div aria-atomic='true' aria-live='polite' role='status'>
+      {label && (
+        <div className='str-chat__ai-state-indicator-container'>
+          <p className='str-chat__ai-state-indicator-text'>{label}</p>
+        </div>
+      )}
     </div>
-  ) : null;
+  );
 };

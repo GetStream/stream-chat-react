@@ -153,6 +153,33 @@ describe('ChannelMembersBrowseView', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not use the member's id as the avatar's DOM id", () => {
+    renderWithChannel(<ChannelMembersBrowseView />);
+
+    expect(screen.getAllByTestId('avatar')).toHaveLength(2);
+    expect(document.querySelector('[id="user-1"]')).toBeNull();
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
+  it('passes the extra fields of a custom extractDisplayInfo to the avatar', () => {
+    vi.mocked(useComponentContext).mockReturnValue({
+      extractDisplayInfo: ({ user }) => ({
+        id: user?.id,
+        initials: 'QZ',
+        userName: user?.name,
+      }),
+    } as ReturnType<typeof useComponentContext>);
+
+    renderWithChannel(<ChannelMembersBrowseView />);
+
+    expect(screen.getAllByTestId('avatar-fallback')).toHaveLength(2);
+    screen.getAllByTestId('avatar-fallback').forEach((fallback) => {
+      expect(fallback).toHaveTextContent('QZ');
+    });
+  });
+
   it('keeps current results while a new member search query is loading', () => {
     renderWithChannel(<ChannelMembersBrowseView />);
 

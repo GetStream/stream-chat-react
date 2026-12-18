@@ -8,7 +8,10 @@ import {
 } from '../../../../context';
 import { formatTime } from '../../../../components/AudioPlayback';
 import { Avatar as DefaultAvatar } from '../../../../components/Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../../components/Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../../components/Avatar/utils';
 import { Badge } from '../../../../components/Badge';
 import {
   type BaseImageProps,
@@ -93,7 +96,7 @@ const ChannelMediaGridItem = ({
         </div>
       )}
       <Avatar
-        {...extractDisplayInfo({ user: item.user })}
+        {...toAvatarProps(extractDisplayInfo({ user: item.user }))}
         aria-hidden='true'
         className='str-chat__channel-detail__media-view__item__avatar'
         size='sm'

@@ -318,6 +318,36 @@ describe('PinnedMessagesView', () => {
     expect(screen.getByText('Roadmap.pdf')).toBeInTheDocument();
   });
 
+  it("does not use the author's id as the avatar's DOM id", () => {
+    mockSearchSourceState({ messages: pinnedMessages });
+
+    const { container } = renderWithChannel(<PinnedMessagesView layout='tabs' />);
+
+    expect(screen.getAllByTestId('avatar')).toHaveLength(2);
+    expect(container.querySelector('[id="user-1"]')).toBeNull();
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
+  it('passes the extra fields of a custom extractDisplayInfo to the avatar', () => {
+    vi.mocked(useComponentContext).mockReturnValue({
+      extractDisplayInfo: ({ user }) => ({
+        id: user?.id,
+        initials: 'QZ',
+        userName: user?.name,
+      }),
+    } as ReturnType<typeof useComponentContext>);
+    mockSearchSourceState({ messages: pinnedMessages });
+
+    renderWithChannel(<PinnedMessagesView layout='tabs' />);
+
+    expect(screen.getAllByTestId('avatar-fallback')).toHaveLength(2);
+    screen.getAllByTestId('avatar-fallback').forEach((fallback) => {
+      expect(fallback).toHaveTextContent('QZ');
+    });
+  });
+
   it('renders each message at its real instant, not the epoch', () => {
     // Fixtures must model the wire: a `Date` through `fromPartial` type-checks but renders as 1970.
     mockSearchSourceState({ messages: pinnedMessages });

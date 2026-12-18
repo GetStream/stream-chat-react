@@ -4,7 +4,6 @@ exports[`VirtualizedMessageList > should render the list without any message 1`]
 <div>
   <div
     class="str-chat messaging light str-chat__channel"
-    id="str-chat__channel"
   >
     <div
       class="str-chat__main-panel-inner str-chat__message-list-main-panel"

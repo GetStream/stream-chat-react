@@ -4,7 +4,6 @@ exports[`Channel > renders the channel column with no channel bound, for the slo
 <DocumentFragment>
   <div
     class="str-chat str-chat__channel"
-    id="str-chat__channel"
   >
     empty
   </div>

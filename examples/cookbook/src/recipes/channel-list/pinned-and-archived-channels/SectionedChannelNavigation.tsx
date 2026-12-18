@@ -84,16 +84,17 @@ const useSectionState = (paginator: ChannelPaginator, enabled = true) => {
   return state;
 };
 
-/** Nothing has focus: the page body holds it, as after the focused button turned disabled. */
+/** Nothing has focus: the page body holds it, as after the focused button was removed. */
 const hasLostFocus = () =>
   document.activeElement === null || document.activeElement === document.body;
 
 /**
- * Returns the load-more click handler, which loads the paginator's next page. The button is
- * disabled while the page loads, which takes focus off it. The keyboard hook then moves focus to
- * the first row the page adds; when it adds none, this puts focus back on the button, or on the
- * last row once the button is gone. One of them is always there: with neither, the section shows
- * its empty state instead of the rows.
+ * Returns the load-more click handler, which loads the paginator's next page. The button keeps
+ * focus while the page loads. The keyboard hook then moves focus to the first row the page adds.
+ * When nothing has focus after a requested page ends (the last page removed the button, or a
+ * mouse click never focused it), this focuses the button if it is still there, else the last row.
+ * One of them is always there: with neither, the section shows its empty state instead of the
+ * rows.
  */
 const useRestoreFocusAfterPage = (
   navigationRef: RefObject<HTMLElement | null>,

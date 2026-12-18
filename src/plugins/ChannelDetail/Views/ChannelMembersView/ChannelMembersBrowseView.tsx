@@ -9,7 +9,10 @@ import {
   useTranslationContext,
 } from '../../../../context';
 import { Avatar as DefaultAvatar } from '../../../../components/Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../../components/Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../../components/Avatar/utils';
 import { ListItemLayout } from '../../../../components/ListItemLayout';
 import { VirtualizedList } from '../../VirtualizedList';
 import { Prompt } from '../../../../components/Dialog';
@@ -83,7 +86,9 @@ const ChannelMembersBrowseViewItem = ({
   const LeadingSlot = useMemo(
     () =>
       function MemberAvatar() {
-        const displayInfo = extractDisplayInfo({ user: user ?? undefined });
+        const displayInfo = toAvatarProps(
+          extractDisplayInfo({ user: user ?? undefined }),
+        );
 
         return <Avatar {...displayInfo} isOnline={isOnline} size='md' />;
       },

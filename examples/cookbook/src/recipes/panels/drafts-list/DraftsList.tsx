@@ -232,7 +232,7 @@ const Draft = ({ autoFocus, draft, onDeleted }: DraftProps) => {
  */
 export const DraftsList = () => {
   const { drafts, error, isLoading, load, next, remove } = useDrafts();
-  // The index of the first item Load more fetches, which takes focus from the button it disables.
+  // The index of the first item Load more fetches; that item takes focus from the button when it renders.
   const [focusIndex, setFocusIndex] = useState<number>();
 
   if (error && !drafts?.length) {

@@ -1,9 +1,12 @@
 import React from 'react';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { LoadMoreButton } from '../LoadMoreButton';
 import { TranslationProvider, WithComponents } from '../../../context';
 import { mockTranslationContextValue } from '../../../mock-builders';
+import { axe } from '../../../../axe-helper';
+
+const CUSTOM_LABEL = 'Show older drafts';
 
 describe('LoadMoreButton', () => {
   afterEach(cleanup);
@@ -20,7 +23,8 @@ describe('LoadMoreButton', () => {
     const button = getByTestId('load-more-button');
     expect(button).toBeInTheDocument();
     expect(button).toHaveClass('str-chat__button');
-    expect(button).toHaveAttribute('aria-label', 'Load more');
+    expect(screen.getByRole('button', { name: 'Load more' })).toBe(button);
+    expect(button).not.toHaveAttribute('aria-label');
     expect(button.textContent).toContain('Load more');
   });
 
@@ -35,17 +39,79 @@ describe('LoadMoreButton', () => {
     expect(onClickMock).toHaveBeenCalledTimes(1);
   });
 
-  it('should be disabled and show loading indicator when isLoading is true', () => {
+  it('should mark the button busy and show the loading indicator while loading', () => {
+    const { getByTestId } = render(
+      <LoadMoreButton isLoading={true} onClick={() => null} />,
+    );
+    const button = getByTestId('load-more-button');
+
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button.querySelector('.str-chat__loading-indicator')).toBeInTheDocument();
+  });
+
+  it('should not call onClick while loading', () => {
     const onClickMock = vi.fn();
     const { getByTestId } = render(
       <LoadMoreButton isLoading={true} onClick={onClickMock} />,
     );
+
     fireEvent.click(getByTestId('load-more-button'));
-    expect(onClickMock).not.toHaveBeenCalledTimes(1);
-    const loadingIndicator = getByTestId('load-more-button').querySelector(
-      '.str-chat__loading-indicator',
+
+    expect(onClickMock).not.toHaveBeenCalled();
+  });
+
+  it('should keep focus on the button when loading starts', () => {
+    const { rerender } = render(
+      <LoadMoreButton isLoading={false} onClick={() => null} />,
     );
-    expect(loadingIndicator).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Load more' });
+    button.focus();
+
+    rerender(<LoadMoreButton isLoading={true} onClick={() => null} />);
+
+    expect(button).toHaveFocus();
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('should not mark the button busy or disabled while idle', () => {
+    render(<LoadMoreButton isLoading={false} onClick={() => null} />);
+    const button = screen.getByRole('button', { name: 'Load more' });
+
+    expect(button).not.toHaveAttribute('aria-busy');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('should name the button after custom children', () => {
+    render(
+      <LoadMoreButton isLoading={false} onClick={() => null}>
+        {CUSTOM_LABEL}
+      </LoadMoreButton>,
+    );
+    const button = screen.getByRole('button', { name: CUSTOM_LABEL });
+
+    expect(button).not.toHaveAttribute('aria-label');
+  });
+
+  it('should keep the default accessible name while loading', () => {
+    render(<LoadMoreButton isLoading={true} onClick={() => null} />);
+
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('load-more-button')).getByText('Load more'),
+    ).toHaveStyle({ clip: 'rect(0, 0, 0, 0)', position: 'absolute' });
+  });
+
+  it('should keep the custom children as the accessible name while loading', () => {
+    render(
+      <LoadMoreButton isLoading={true} onClick={() => null}>
+        {CUSTOM_LABEL}
+      </LoadMoreButton>,
+    );
+
+    expect(screen.getByRole('button', { name: CUSTOM_LABEL })).toBeInTheDocument();
   });
 
   it('should render the LoadingIndicator from ComponentContext while loading', () => {
@@ -63,12 +129,27 @@ describe('LoadMoreButton', () => {
 
   it('should display children', () => {
     const { getByText } = render(
-      <LoadMoreButton isLoading={true} onClick={() => null}>
+      <LoadMoreButton isLoading={false} onClick={() => null}>
         Test Button
       </LoadMoreButton>,
     );
-    waitFor(() => {
-      expect(getByText('Test Button')).toBeInTheDocument();
-    });
+
+    expect(getByText('Test Button')).toBeInTheDocument();
+  });
+
+  it('should have no axe violations while idle', async () => {
+    const { container } = render(
+      <LoadMoreButton isLoading={false} onClick={() => null} />,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('should have no axe violations while loading', async () => {
+    const { container } = render(
+      <LoadMoreButton isLoading={true} onClick={() => null} />,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

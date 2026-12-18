@@ -2,7 +2,10 @@ import clsx from 'clsx';
 import React, { useMemo } from 'react';
 import type { UserSuggestion } from 'stream-chat';
 import { Avatar as DefaultAvatar } from '../../../Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../Avatar/utils';
 import { ListItemLayout } from '../../../ListItemLayout';
 import { useComponentContext } from '../../../../context';
 import type { MentionItemComponentProps } from './types';
@@ -31,7 +34,7 @@ export const UserItem = ({ entity, focused, ...buttonProps }: UserItemProps) => 
 
   const titleAttribute = entity.name || entity.id || '';
   const LeadingSlot = useMemo(() => {
-    const displayInfo = extractDisplayInfo({ user: entity });
+    const displayInfo = toAvatarProps(extractDisplayInfo({ user: entity }));
 
     return function UserItemAvatar() {
       // Decorative: the option's accessible name already carries the user's name.
