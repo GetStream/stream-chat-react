@@ -1,4 +1,5 @@
 import React from 'react';
+import { fromPartial } from '@total-typescript/shoehorn';
 import {
   act,
   cleanup,
@@ -25,7 +26,7 @@ vi.mock('../../MessageComposer/hooks/useMessageComposerController', () => ({
       initState: vi.fn(),
       setData: vi.fn(),
     },
-    sendLocation: vi.fn(),
+    sendLocation: vi.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -194,11 +195,11 @@ describe('ShareLocationDialog', () => {
       justRerender();
     });
 
-    waitFor(() => {
+    await waitFor(() => {
       expect(geolocationMap.dataset.latitude).toBeUndefined();
       expect(geolocationMap.dataset.longitude).toBeUndefined();
       expect(geolocationMap.dataset.loading).toBe('false');
-      expect(geolocationMap.dataset.error).toEqual(error);
+      expect(geolocationMap.dataset.error).toBe(String(error));
     });
 
     const coords = { latitude: 1, longitude: 10 };
@@ -207,9 +208,9 @@ describe('ShareLocationDialog', () => {
       justRerender();
     });
 
-    waitFor(() => {
-      expect(geolocationMap.dataset.latitude).toBe(coords.latitude);
-      expect(geolocationMap.dataset.longitude).toBe(coords.longitude);
+    await waitFor(() => {
+      expect(geolocationMap.dataset.latitude).toBe(String(coords.latitude));
+      expect(geolocationMap.dataset.longitude).toBe(String(coords.longitude));
       expect(geolocationMap.dataset.loading).toBe('false');
       expect(geolocationMap.dataset.error).toBeUndefined();
     });
@@ -439,7 +440,7 @@ describe('ShareLocationDialog', () => {
       callbacks.onSuccess({ coords });
       justRerender();
     });
-    waitFor(() => {
+    await waitFor(() => {
       expect(screen.getByText('Attach')).toBeEnabled();
     });
     await act(async () => {
@@ -468,7 +469,7 @@ describe('ShareLocationDialog', () => {
       callbacks.onSuccess({ coords });
       justRerender();
     });
-    waitFor(() => {
+    await waitFor(() => {
       expect(screen.getByText('Share')).toBeEnabled();
     });
     await act(async () => {
@@ -480,5 +481,32 @@ describe('ShareLocationDialog', () => {
       expect.objectContaining({ ...coords, durationMs: undefined }),
     );
     expect(messageComposer.sendLocation).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the dialog open while the location is being sent', async () => {
+    let reportPosition: PositionCallback = () => undefined;
+    vi.mocked(window.navigator.geolocation.watchPosition).mockImplementation(
+      (onSuccess) => {
+        reportPosition = onSuccess;
+        return 0;
+      },
+    );
+    const { justRerender } = await renderComponent({ props: { close } });
+    const messageComposer = useMessageComposerController();
+    vi.mocked(messageComposer.sendLocation).mockImplementationOnce(
+      () => new Promise(() => undefined),
+    );
+    await act(() => {
+      reportPosition(
+        fromPartial<GeolocationPosition>({ coords: { latitude: 1, longitude: 10 } }),
+      );
+      justRerender();
+    });
+    await act(async () => {
+      await fireEvent.click(screen.getByText('Share'));
+    });
+
+    expect(messageComposer.sendLocation).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
   });
 });

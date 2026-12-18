@@ -71,8 +71,6 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
  * to check them against, so list only identifiers this SDK actually emits.
  */
 const sdkNotificationTranslators: Record<string, NotificationTranslator> = {
-  'api:location:share:failed': ({ t }) =>
-    t('notification.locationShareFailed', 'Failed to share location'),
   'api:poll:end:failed': translatePollEndFailed,
   'api:poll:end:success': ({ t }) => t('notification.pollEndSuccess', 'Poll Ended'),
   'browser:audio:playback:error': translateBrowserAudioPlaybackError,

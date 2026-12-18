@@ -262,33 +262,23 @@ const useChannelManagementEditForm = ({
         addNotification({
           duration: 3000,
           emitter: EDIT_BODY_EMITTER,
-          incident: {
-            domain: 'channel',
-            entity: 'channel',
-            operation: 'update',
-            status: 'success',
-          },
           message: t(
             'channelDetail.channelManagementView.changesSaved.text',
             'Changes saved',
           ),
           severity: 'success',
+          type: 'api:channel:update:success',
         });
       } catch (error) {
         addNotification({
           emitter: EDIT_BODY_EMITTER,
           error: error instanceof Error ? error : undefined,
-          incident: {
-            domain: 'api',
-            entity: 'channel',
-            operation: 'update',
-            status: 'failed',
-          },
           message: t(
             'channelDetail.channelManagementView.failedSaveChanges.text',
             'Failed to save changes',
           ),
           severity: 'error',
+          type: 'api:channel:update:failed',
         });
       } finally {
         setIsSaving(false);

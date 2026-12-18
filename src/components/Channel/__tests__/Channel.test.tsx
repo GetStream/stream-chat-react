@@ -38,10 +38,17 @@ import {
   useMockedApis,
 } from '../../../mock-builders';
 import { WithComponents } from '../../../context';
+import { NotificationTargetProvider, useNotificationTarget } from '../../Notifications';
 import type { ChatContextValue, ComponentContextValue } from '../../../context';
 import { generateMessageDraft } from '../../../mock-builders/generator/messageDraft';
 import type { ChannelProps } from '../Channel';
 import { convertDateToTimestamp } from '../../../mock-builders';
+
+declare module '../../Notifications/notificationTarget' {
+  interface CustomNotificationTargetPanels {
+    'side-panel': true;
+  }
+}
 
 vi.mock('../../Loading', () => ({
   LoadingErrorIndicator: vi.fn(() => <div />),
@@ -203,6 +210,30 @@ describe('Channel', () => {
 
     await waitFor(() => expect(screen.getByText('empty')).toBeInTheDocument());
     expect(asFragment()).toMatchSnapshot();
+  });
+
+  it('names the channel panel for notifications emitted inside it, over an enclosing panel', async () => {
+    const { channel, chatClient } = await setup();
+    const NotificationTargetProbe = () => (
+      <div data-panel={useNotificationTarget()} data-testid='notification-target' />
+    );
+
+    await act(() => {
+      render(
+        <Chat client={chatClient}>
+          <NotificationTargetProvider panel='side-panel'>
+            <Channel channel={channel}>
+              <NotificationTargetProbe />
+            </Channel>
+          </NotificationTargetProvider>
+        </Chat>,
+      );
+    });
+
+    expect(screen.getByTestId('notification-target')).toHaveAttribute(
+      'data-panel',
+      'channel',
+    );
   });
 
   it('never queries the channel', async () => {

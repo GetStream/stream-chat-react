@@ -7,6 +7,12 @@ import {
 
 import type { Notification } from 'stream-chat';
 
+declare module '../notificationTarget' {
+  interface CustomNotificationTargetPanels {
+    'side-panel': true;
+  }
+}
+
 const notification = (panel?: unknown) =>
   ({
     createdAt: Date.now(),
@@ -59,6 +65,15 @@ const composerNotification = (contextType?: unknown) =>
     severity: 'error',
   }) as Notification;
 
+const contextNotification = (context: Record<string, unknown>) =>
+  ({
+    createdAt: Date.now(),
+    id: 'n4',
+    message: 'test',
+    origin: { context, emitter: 'MessagePaginator.jumpToMessage' },
+    severity: 'error',
+  }) as Notification;
+
 describe('notificationOrigin helpers', () => {
   it('recognizes supported panel values', () => {
     expect(isNotificationTargetPanel('channel')).toBe(true);
@@ -71,7 +86,8 @@ describe('notificationOrigin helpers', () => {
 
   it('extracts panel from notification origin context', () => {
     expect(getNotificationTargetPanel(notification('thread-list'))).toBe('thread-list');
-    expect(getNotificationTargetPanel(notification('invalid-panel'))).toBeUndefined();
+    expect(getNotificationTargetPanel(notification(''))).toBeUndefined();
+    expect(getNotificationTargetPanel(notification(42))).toBeUndefined();
   });
 
   it('extracts panel from target tag when present', () => {
@@ -84,6 +100,18 @@ describe('notificationOrigin helpers', () => {
     expect(
       getNotificationTargetPanels(
         multiTaggedNotification(['target:thread', 'target:channel-list', 'ignored']),
+      ),
+    ).toEqual(['thread', 'channel-list']);
+  });
+
+  it('lists each tagged panel once, in the order of its first tag', () => {
+    expect(
+      getNotificationTargetPanels(
+        multiTaggedNotification([
+          'target:thread',
+          'target:channel-list',
+          'target:thread',
+        ]),
       ),
     ).toEqual(['thread', 'channel-list']);
   });
@@ -114,6 +142,15 @@ describe('notificationOrigin helpers', () => {
   it('matches explicit target panel when present', () => {
     expect(isNotificationForPanel(notification('thread'), 'thread')).toBe(true);
     expect(isNotificationForPanel(notification('thread'), 'channel')).toBe(false);
+  });
+
+  it('ranks a target tag above origin.context.panel', () => {
+    const taggedForThread = {
+      ...taggedNotification('target:thread'),
+      origin: { context: { panel: 'channel' }, emitter: 'test' },
+    } as Notification;
+
+    expect(getNotificationTargetPanels(taggedForThread)).toEqual(['thread']);
   });
 
   it('matches notification for any explicitly tagged target panel', () => {
@@ -169,5 +206,105 @@ describe('the panel implied by the raising composer', () => {
     expect(
       isNotificationForPanel(raisedInThread, 'channel', { fallbackPanel: 'channel' }),
     ).toBe(false);
+  });
+});
+
+describe('getNotificationTargetPanel', () => {
+  it('returns the first of several target panels', () => {
+    expect(
+      getNotificationTargetPanel(
+        multiTaggedNotification(['target:channel', 'target:modal']),
+      ),
+    ).toBe('channel');
+  });
+});
+
+describe('app-defined panels', () => {
+  it('routes a target tag naming an app-defined panel to that panel', () => {
+    expect(getNotificationTargetPanel(taggedNotification('target:side-panel'))).toBe(
+      'side-panel',
+    );
+  });
+
+  it('routes an app-defined origin.context.panel to that panel only', () => {
+    const sidePanelNotification = notification('side-panel');
+
+    expect(getNotificationTargetPanel(sidePanelNotification)).toBe('side-panel');
+    expect(getNotificationTargetPanels(sidePanelNotification)).toEqual(['side-panel']);
+    expect(isNotificationForPanel(sidePanelNotification, 'channel')).toBe(false);
+  });
+
+  it('ignores a target tag with no panel name', () => {
+    expect(getNotificationTargetPanels(taggedNotification('target:'))).toEqual([]);
+    expect(isNotificationForPanel(taggedNotification('target:'), 'channel')).toBe(true);
+  });
+});
+
+describe('the panel implied by the list a notification comes from', () => {
+  it('routes a notification raised for a thread to the thread panel', () => {
+    const raisedInThread = contextNotification({
+      channel: {},
+      messageId: 'm1',
+      thread: {},
+    });
+
+    expect(getNotificationTargetPanel(raisedInThread)).toBe('thread');
+    expect(getNotificationTargetPanels(raisedInThread)).toEqual(['thread']);
+    expect(isNotificationForPanel(raisedInThread, 'channel')).toBe(false);
+  });
+
+  it('routes a notification raised for a reply list to the thread panel', () => {
+    const raisedForReplies = contextNotification({
+      channel: {},
+      messageId: 'm1',
+      parentMessageId: 'p1',
+    });
+
+    expect(getNotificationTargetPanels(raisedForReplies)).toEqual(['thread']);
+    expect(isNotificationForPanel(raisedForReplies, 'thread')).toBe(true);
+  });
+
+  it('implies no panel for an empty parentMessageId', () => {
+    expect(
+      getNotificationTargetPanels(contextNotification({ parentMessageId: '' })),
+    ).toEqual([]);
+  });
+
+  it('implies no panel from a channel alone, so the fallback panel applies', () => {
+    const raisedForChannel = contextNotification({ channel: {}, messageId: 'm1' });
+
+    expect(getNotificationTargetPanel(raisedForChannel)).toBeUndefined();
+    expect(getNotificationTargetPanels(raisedForChannel)).toEqual([]);
+    expect(isNotificationForPanel(raisedForChannel, 'channel')).toBe(true);
+    expect(
+      isNotificationForPanel(raisedForChannel, 'channel-list', {
+        fallbackPanel: 'channel-list',
+      }),
+    ).toBe(true);
+  });
+
+  it('is outranked by an explicit panel', () => {
+    const explicit = contextNotification({ panel: 'channel', thread: {} });
+
+    expect(getNotificationTargetPanels(explicit)).toEqual(['channel']);
+  });
+
+  it('is outranked by the composer that raised the notification', () => {
+    const raisedByChannelComposer = contextNotification({
+      composer: { contextType: 'channel' },
+      parentMessageId: 'p1',
+      thread: {},
+    });
+
+    expect(getNotificationTargetPanels(raisedByChannelComposer)).toEqual(['channel']);
+    expect(isNotificationForPanel(raisedByChannelComposer, 'thread')).toBe(false);
+  });
+
+  it('implies no panel for a message composer, which can edit a reply shown in its channel', () => {
+    const editingReply = contextNotification({
+      composer: { contextType: 'message', threadId: 'p1' },
+    });
+
+    expect(getNotificationTargetPanels(editingReply)).toEqual([]);
   });
 });

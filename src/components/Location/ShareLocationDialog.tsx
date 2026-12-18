@@ -300,21 +300,9 @@ export const ShareLocationDialog = ({
                 ...coords,
                 durationMs: selectedDuration,
               });
-              try {
-                await messageComposer.sendLocation();
-              } catch (err) {
-                addNotification({
-                  emitter: 'ShareLocationDialog',
-                  error: err instanceof Error ? err : undefined,
-                  message: t(
-                    'notification.locationShareFailed',
-                    'Failed to share location',
-                  ),
-                  severity: 'error',
-                  type: 'api:location:share:failed',
-                });
-                return;
-              }
+              await messageComposer
+                .sendLocation()
+                .catch(() => messageComposer.locationComposer.initState());
               close();
             }}
             type='submit'

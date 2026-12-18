@@ -6,6 +6,11 @@ import type { NotificationTargetPanel } from './notificationTarget';
 import type { NotificationListFilter } from './NotificationList';
 
 export type NotificationDisplayFilterParams = {
+  /**
+   * The filter `Chat` applies when given none. Set only for a filter passed to `Chat` as
+   * `notificationDisplayFilter`; call it with the other params to keep the default handling.
+   */
+  defaultDisplayFilter?: NotificationDisplayFilter;
   /** Fallback panel of the receiving list for notifications with no explicit target. */
   fallbackPanel?: NotificationTargetPanel;
   /** Local NotificationList filter. Runs only after the display filter accepts the notification. */

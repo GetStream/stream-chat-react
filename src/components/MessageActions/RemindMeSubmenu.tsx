@@ -12,19 +12,7 @@ import {
   ContextMenuHeader,
   useContextMenuContext,
 } from '../Dialog';
-
-const getErrorMessage = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
-
-const getNotificationError = (error: unknown): Error | undefined => {
-  if (error instanceof Error) return error;
-  if (typeof error === 'string') return new Error(error);
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = error.message;
-    if (typeof message === 'string') return new Error(message);
-  }
-  return undefined;
-};
+import { getNotificationError } from './utils';
 
 export const RemindMeSubmenuHeader = () => {
   const { IconChevronLeft } = useComponentContextIcons();
@@ -74,12 +62,9 @@ export const RemindMeSubmenu = () => {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  t(
-                    'messageActions.remindMeSubmenu.errorSettingReminder.text',
-                    'Error setting reminder',
-                  ),
+                message: t(
+                  'messageActions.remindMeSubmenu.errorSettingReminder.text',
+                  'Error setting reminder',
                 ),
                 severity: 'error',
                 type: 'api:message:reminder:set:failed',

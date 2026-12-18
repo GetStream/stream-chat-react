@@ -18,10 +18,7 @@ import { useMarkRead } from './hooks/useMarkRead';
 import { usePruningSuspension } from './hooks/usePruningSuspension';
 
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
-import {
-  NotificationList as DefaultNotificationList,
-  useNotificationTarget,
-} from '../Notifications';
+import { NotificationList as DefaultNotificationList } from '../Notifications';
 import { useIncomingMessageAnnouncements } from '../Accessibility';
 import { UnreadMessagesNotification as DefaultUnreadMessagesNotification } from './UnreadMessagesNotification';
 
@@ -530,7 +527,7 @@ export type MessageListProps = Partial<Pick<MessageProps, PropsDrilledToMessage>
 export const MessageList = (props: MessageListProps) => {
   const channel = useChannel();
   const thread = useThreadContext();
-  const notificationTarget = useNotificationTarget();
+  const notificationPanel = thread ? 'thread' : 'channel';
   const {
     MessageListMainPanel = DefaultMessageListMainPanel,
     NotificationList = DefaultNotificationList,
@@ -542,7 +539,7 @@ export const MessageList = (props: MessageListProps) => {
   return (
     <MessageListMainPanel>
       <MessageListWithContext {...props} key={getMessageSourceKey({ channel, thread })} />
-      <NotificationList panel={notificationTarget} />
+      <NotificationList panel={notificationPanel} />
     </MessageListMainPanel>
   );
 };

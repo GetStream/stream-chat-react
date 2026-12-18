@@ -17,6 +17,7 @@ import { getFirstPageLoadError } from '../../ListStates/utils';
 import { useFirstPageLoadRetry } from '../../ListStates/hooks';
 import { NotificationList } from '../../Notifications';
 import { useAddNotificationOnError } from '../../Notifications/hooks/useAddNotificationOnError';
+import { NotificationTargetProvider } from '../../Notifications/NotificationTargetContext';
 import {
   useChatContext,
   useComponentContext,
@@ -174,15 +175,17 @@ export const ThreadList = ({ virtuosoProps }: ThreadListProps) => {
   );
 
   return (
-    <div className='str-chat__thread-list-container'>
-      <ThreadListHeader />
-      {/* The error comes first: a retry loads, and keeps the error on screen while it runs. */}
-      {firstPageLoadRetry.error
-        ? renderFirstPageLoadError(firstPageLoadRetry.error)
-        : isLoadingFirstPage
-          ? renderFirstPageLoading()
-          : renderList()}
-      <NotificationListFromContext panel='thread-list' />
-    </div>
+    <NotificationTargetProvider panel='thread-list'>
+      <div className='str-chat__thread-list-container'>
+        <ThreadListHeader />
+        {/* The error comes first: a retry loads, and keeps the error on screen while it runs. */}
+        {firstPageLoadRetry.error
+          ? renderFirstPageLoadError(firstPageLoadRetry.error)
+          : isLoadingFirstPage
+            ? renderFirstPageLoading()
+            : renderList()}
+        <NotificationListFromContext panel='thread-list' />
+      </div>
+    </NotificationTargetProvider>
   );
 };

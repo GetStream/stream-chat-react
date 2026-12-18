@@ -24,6 +24,7 @@ import {
 
 import { Thread } from '../Thread';
 import { useThreadContext } from '../../Threads';
+import { NotificationTargetProvider, useNotificationTarget } from '../../Notifications';
 import type { ComponentContextValue } from '../../../context';
 
 let chatClient: StreamChat;
@@ -135,6 +136,26 @@ describe('Thread', () => {
     });
 
     expect(getByTestId('probe')).toHaveAttribute('data-thread-id', thread.id);
+  });
+
+  it('should name the thread panel for notifications emitted inside it, over an enclosing panel', () => {
+    const NotificationTargetProbe = () => (
+      <div data-panel={useNotificationTarget()} data-testid='notification-target' />
+    );
+
+    const { getByTestId } = render(
+      <ChatProvider value={mockChatContext({ client: chatClient })}>
+        <ComponentProvider value={mockComponentContext()}>
+          <NotificationTargetProvider panel='channel'>
+            <Thread thread={makeThread().thread}>
+              <NotificationTargetProbe />
+            </Thread>
+          </NotificationTargetProvider>
+        </ComponentProvider>
+      </ChatProvider>,
+    );
+
+    expect(getByTestId('notification-target')).toHaveAttribute('data-panel', 'thread');
   });
 
   /** A thread opened the way the SDK opens one, with its fetch stubbed to succeed. */

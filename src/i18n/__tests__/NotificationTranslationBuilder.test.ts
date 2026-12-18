@@ -104,11 +104,6 @@ describe('NotificationTranslationTopic', () => {
       'notification.locationShareFailed',
       'Failed to share location',
     ],
-    [
-      'api:location:share:failed',
-      'notification.locationShareFailed',
-      'Failed to share location',
-    ],
     ['api:poll:end:success', 'notification.pollEndSuccess', 'Poll Ended'],
     [
       'browser:location:get:failed',
@@ -152,6 +147,44 @@ describe('NotificationTranslationTopic', () => {
 
     expect(output).toBe(`translated:${key}`);
     // The English copy is passed as i18next's inline defaultValue.
+    expect(i18next.t).toHaveBeenCalledWith(key, copy);
+  });
+
+  it.each([
+    [
+      'failed-to-start',
+      'audioPlayback.audioPlayerNotifications.failedPlayRecording.label',
+      'Failed to play the recording',
+    ],
+    [
+      'not-playable',
+      'audioPlayback.audioPlayerNotifications.recordingFormatNotSupported.label',
+      'Recording format is not supported and cannot be reproduced',
+    ],
+    [
+      'seek-not-supported',
+      'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label',
+      'Cannot seek in the recording',
+    ],
+    [undefined, 'notification.audioPlaybackError', 'Error reproducing the recording'],
+  ])('translates an audio playback error with error code %s', (errCode, key, copy) => {
+    const i18next = fromPartial<I18nInstance>({
+      ...mockI18Next,
+      t: vi.fn(
+        (_translationKey, defaultValue) => defaultValue,
+      ) as unknown as I18nInstance['t'],
+    });
+    const builder = new NotificationTranslationTopic({ i18next });
+
+    const output = builder.translate('XXX', '', {
+      notification: fromPartial<Notification>({
+        message: 'Error reproducing the recording',
+        origin: { context: { errCode }, emitter: 'AudioPlayer' },
+        type: 'browser:audio:playback:error',
+      }),
+    });
+
+    expect(output).toBe(copy);
     expect(i18next.t).toHaveBeenCalledWith(key, copy);
   });
 
