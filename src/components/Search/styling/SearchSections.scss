@@ -1,9 +1,316 @@
-// The search sections view. Its rows are built on `ListItemLayout`; the row class sits on the
-// layout's interactive container.
+@use '../../../styling/utils';
+// The search sections view (`SearchSections`) and the search snackbars' list.
+
+.str-chat__search.str-chat__search--active {
+  // The `'search'` notification list sits at the bottom of the search.
+  position: relative;
+}
+
+// Outside a panel, "See all" shows its own back row, with the panel header's layout and type (it
+// carries `str-chat__channel-list__header` and its title class).
+.str-chat__search-section__back-row {
+  gap: var(--str-chat__spacing-xs);
+
+  .str-chat__search-section__back-row-title {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .str-chat__search-section__back-button {
+    flex-shrink: 0;
+    margin-inline-start: calc(-1 * var(--str-chat__spacing-xs));
+  }
+}
+
+// The query-limit `role="status"` region is always rendered, so its text is read when it arrives.
+// Empty, it leaves the layout (no flex gap) but stays in the accessibility tree.
+.str-chat__search-sections__query-limit:empty {
+  position: absolute;
+}
+
+.str-chat__search-sections__query-limit .str-chat__search-notice {
+  margin-inline: var(--str-chat__spacing-md);
+}
+
+.str-chat__search-sections {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.str-chat__search-section {
+  display: flex;
+  flex-direction: column;
+
+  &.str-chat__search-section--expanded {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .str-chat__search-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--str-chat__spacing-xs);
+    min-height: 32px;
+    padding-inline: var(--str-chat__spacing-md);
+    background: var(--str-chat__background-core-surface-subtle);
+  }
+
+  .str-chat__search-section__title {
+    margin: 0;
+    font: var(--str-chat__font-metadata-emphasis);
+    color: var(--str-chat__text-secondary);
+
+    &:focus-visible {
+      outline: none;
+      text-decoration: underline;
+    }
+  }
+
+  .str-chat__search-section__see-all.str-chat__button {
+    font: var(--str-chat__font-metadata-emphasis);
+    // A link, not a button: "See all", as written.
+    text-transform: none;
+    padding-inline: var(--str-chat__spacing-xxs);
+    min-height: 24px;
+  }
+
+  .str-chat__search-section__note {
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md) 0;
+    font: var(--str-chat__font-metadata-default);
+    color: var(--str-chat__text-tertiary);
+  }
+
+  .str-chat__search-section__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  // Channels and messages are separated like channel list rows.
+  &.str-chat__search-section--channels,
+  &.str-chat__search-section--messages {
+    .str-chat__search-section__list > * {
+      border-bottom: 1px solid var(--str-chat__border-core-subtle);
+    }
+  }
+
+  .str-chat__search-section__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .str-chat__search-section__end {
+    display: flex;
+    justify-content: center;
+    padding-block: var(--str-chat__spacing-sm);
+    font: var(--str-chat__font-caption-default);
+    color: var(--str-chat__text-tertiary);
+  }
+
+  .str-chat__search-notice {
+    margin: var(--str-chat__spacing-sm) var(--str-chat__spacing-md) 0;
+  }
+
+  .str-chat__search-section__retry-button {
+    align-self: flex-start;
+    margin: var(--str-chat__spacing-sm) var(--str-chat__spacing-md);
+  }
+}
+
+// An inline notice: a failed section, or the query-too-long warning.
+.str-chat__search-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--str-chat__spacing-sm);
+  padding: var(--str-chat__spacing-sm) var(--str-chat__spacing-md);
+  border-radius: var(--str-chat__radius-lg);
+
+  .str-chat__search-notice__icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+  }
+
+  .str-chat__search-notice__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-xxxs);
+    min-width: 0;
+    // A translated title can hold a long word.
+    overflow-wrap: anywhere;
+  }
+
+  .str-chat__search-notice__title {
+    font: var(--str-chat__font-caption-emphasis);
+    color: var(--str-chat__text-primary);
+  }
+
+  .str-chat__search-notice__text {
+    font: var(--str-chat__font-caption-default);
+    color: var(--str-chat__text-secondary);
+  }
+
+  &.str-chat__search-notice--error {
+    background: color-mix(in srgb, var(--str-chat__accent-error) 6%, transparent);
+
+    .str-chat__search-notice__icon {
+      color: var(--str-chat__accent-error);
+    }
+  }
+
+  &.str-chat__search-notice--warning {
+    align-items: center;
+    background: color-mix(in srgb, var(--str-chat__accent-warning) 14%, transparent);
+
+    .str-chat__search-notice__icon {
+      color: var(--str-chat__accent-warning);
+    }
+  }
+}
+
+// The whole search's message: the hint, no results, a failed search.
+.str-chat__search-status-message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--str-chat__spacing-xxs);
+  padding: var(--str-chat__spacing-xl) var(--str-chat__spacing-md);
+  text-align: center;
+
+  .str-chat__search-status-message__icon {
+    display: flex;
+    color: var(--str-chat__text-secondary);
+    margin-block-end: var(--str-chat__spacing-xs);
+
+    svg {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  .str-chat__search-status-message__title {
+    max-width: 100%;
+    font: var(--str-chat__font-caption-emphasis);
+    color: var(--str-chat__text-primary);
+    // The title quotes the text, which can be one long word.
+    overflow-wrap: anywhere;
+  }
+
+  .str-chat__search-status-message__text {
+    font: var(--str-chat__font-caption-default);
+    color: var(--str-chat__text-secondary);
+  }
+
+  .str-chat__search-status-message__retry-button {
+    margin-block-start: var(--str-chat__spacing-md);
+  }
+}
+
+// Skeleton rows while a section loads.
+.str-chat__search-section__skeleton {
+  display: flex;
+  flex-direction: column;
+
+  .str-chat__search-section__skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-sm);
+    padding: var(--str-chat__spacing-sm) var(--str-chat__spacing-md);
+    border-bottom: 1px solid var(--str-chat__border-core-subtle);
+  }
+
+  .str-chat__search-section__skeleton-avatar,
+  .str-chat__search-section__skeleton-line,
+  .str-chat__search-section__skeleton-meta {
+    @include utils.skeleton-shimmer;
+  }
+
+  .str-chat__search-section__skeleton-avatar {
+    flex-shrink: 0;
+    width: var(--str-chat__size-40);
+    height: var(--str-chat__size-40);
+    border-radius: 50%;
+  }
+
+  .str-chat__search-section__skeleton-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--str-chat__spacing-xs);
+    min-width: 0;
+  }
+
+  .str-chat__search-section__skeleton-line {
+    height: 12px;
+    border-radius: var(--str-chat__radius-max);
+  }
+
+  .str-chat__search-section__skeleton-line--title {
+    width: min(70%, 180px);
+  }
+
+  .str-chat__search-section__skeleton-line--subtitle {
+    width: min(60%, 160px);
+  }
+
+  .str-chat__search-section__skeleton-meta {
+    align-self: flex-start;
+    flex-shrink: 0;
+    width: 32px;
+    height: 12px;
+    border-radius: var(--str-chat__radius-max);
+  }
+
+  &.str-chat__search-section__skeleton--compact {
+    .str-chat__search-section__skeleton-row {
+      padding-block: var(--str-chat__spacing-xxs);
+      border-bottom: none;
+    }
+
+    .str-chat__search-section__skeleton-avatar {
+      width: var(--str-chat__size-32);
+      height: var(--str-chat__size-32);
+    }
+
+    .str-chat__search-section__skeleton-line--title {
+      width: min(55%, 140px);
+    }
+
+    .str-chat__search-section__skeleton-line--subtitle {
+      width: min(30%, 70px);
+    }
+  }
+}
+
+// The rows are built on `ListItemLayout`; the row class sits on the layout's interactive container.
 
 .str-chat__list-item-layout__container.str-chat__search-section-item {
   .str-chat__avatar {
     flex-shrink: 0;
+  }
+
+  // The timestamp sits beside the first line only, so the message text gets the row's full width.
+  // The gap moves onto the timestamp, so a row without one doesn't lose it to an empty column.
+  .str-chat__list-item-layout__content--withSubtitle {
+    grid-template-areas:
+      'title description'
+      'subtitle subtitle';
+    column-gap: 0;
+  }
+
+  .str-chat__list-item-layout__description {
+    margin-inline-start: var(--str-chat__spacing-sm);
   }
 
   .str-chat__search-section-item__title {

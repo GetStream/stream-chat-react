@@ -15,6 +15,7 @@ import {
 import type { ComponentContextValue } from '../../../context/ComponentContext';
 import { WithComponents } from '../../../context/WithComponents';
 import { ThemeScopeProvider } from '../../../context/ThemeScopeContext';
+import { usePanelNavigationEntry } from '../../../context/PanelNavigationContext';
 import { getTestClientWithUser } from '../../../mock-builders';
 import { axe } from '../../../../axe-helper';
 
@@ -83,6 +84,41 @@ describe('ChannelNavigation', () => {
     expect(root).toHaveClass('custom-channel-list');
     expect(root).not.toHaveClass('str-chat');
     expect(container.querySelector('.str-chat')).not.toBeInTheDocument();
+  });
+
+  it("shows a view's title and back button in the header while the view is open", async () => {
+    const client = await setupClient();
+    const onBack = vi.fn();
+    const entry = { onBack, title: 'People' };
+    // A view in the panel, rendered in the search slot.
+    const OpenView = () => {
+      usePanelNavigationEntry(entry);
+      return null;
+    };
+    const { container, rerender } = render(
+      <Chat client={client}>
+        <WithComponents overrides={{ Search: OpenView }}>
+          <ChannelNavigation />
+        </WithComponents>
+      </Chat>,
+    );
+    const title = () => container.querySelector('.str-chat__channel-list__header__title');
+
+    expect(title()).toHaveTextContent('People');
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back).toHaveFocus();
+    act(() => back.click());
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Chat client={client}>
+        <WithComponents overrides={{ Search: () => null }}>
+          <ChannelNavigation />
+        </WithComponents>
+      </Chat>,
+    );
+    expect(title()).toHaveTextContent('Chats');
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   });
 
   it('has no axe violations', async () => {

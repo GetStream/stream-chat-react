@@ -1,15 +1,4 @@
-@mixin channel-list-item-shimmer {
-  background-color: var(--str-chat__background-core-surface-default);
-  background-image: linear-gradient(
-    90deg,
-    var(--str-chat__skeleton-loading-base) 0%,
-    var(--str-chat__skeleton-loading-highlight) 50%,
-    var(--str-chat__skeleton-loading-base) 100%
-  );
-  background-repeat: no-repeat;
-  background-size: 200% 100%;
-  animation: loading-channels-shimmer 1.2s linear infinite;
-}
+@use '../../../styling/utils';
 
 .str-chat__loading-channels {
   display: flex;
@@ -33,7 +22,7 @@
 .str-chat__loading-channels-avatar,
 .str-chat__loading-channels-username,
 .str-chat__loading-channels-status {
-  @include channel-list-item-shimmer;
+  @include utils.skeleton-shimmer;
 }
 
 .str-chat__loading-channels-avatar {
