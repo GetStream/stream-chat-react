@@ -44,6 +44,12 @@ export const deTranslations = {
   'a11y.interactionAnnouncements.searchResults.ariaLabel_one': '{{ count }} Suchergebnis',
   'a11y.interactionAnnouncements.searchResults.ariaLabel_other':
     '{{ count }} Suchergebnisse',
+  'a11y.interactionAnnouncements.searchSectionMoreResults.ariaLabel':
+    '{{ section }}, {{ count }} oder mehr Ergebnisse',
+  'a11y.interactionAnnouncements.searchSectionResults.ariaLabel_one':
+    '{{ section }}, {{ count }} Ergebnis',
+  'a11y.interactionAnnouncements.searchSectionResults.ariaLabel_other':
+    '{{ section }}, {{ count }} Ergebnisse',
   'a11y.interactionAnnouncements.suggestions.ariaLabel_one': '{{ count }} Vorschlag',
   'a11y.interactionAnnouncements.suggestions.ariaLabel_other': '{{ count }} Vorschläge',
   'a11y.interactionAnnouncements.suggestionsWithLabel.ariaLabel_one':
@@ -614,6 +620,7 @@ export const deTranslations = {
   'messagePreview.latestMessagePreview.voiceMessageCount.label_one': 'Sprachnachricht',
   'messagePreview.latestMessagePreview.voiceMessageCount.label_other':
     '{{ count }} Sprachnachrichten',
+  'navigation.back.ariaLabel': 'Zurück',
   'notification.attachmentFileMissing': 'Für den Anhang ist eine Datei erforderlich',
   'notification.attachmentIdMissing': 'Dem lokalen Anhang fehlt die lokale ID',
   'notification.attachmentUploadBlockedWithReason':
@@ -869,6 +876,7 @@ export const deTranslations = {
   'scheduledMessages.youreNoLongerAllowedToPostHere': 'Du darfst hier nicht mehr posten',
   'search.bar.clearSearch.ariaLabel': 'Suche leeren',
   'search.bar.exitSearch.ariaLabel': 'Suche beenden',
+  'search.header.title.text': 'Suche',
   'search.resultItem.selectUserChannel.ariaLabel': 'Benutzerkanal auswählen: {{ name }}',
   'search.results.loadChannelFailed.text': 'Der Kanal konnte nicht geladen werden',
   'search.results.searchResults.ariaLabel': 'Suchergebnisse',
@@ -878,16 +886,41 @@ export const deTranslations = {
   'search.resultsHeader.filterSource.messages': 'Nachrichten',
   'search.resultsHeader.filterSource.users': 'Benutzer',
   'search.resultsPresearch.startTypingSearch.text': 'Tippen, um zu suchen',
+  'search.sections.back.ariaLabel': 'Zurück zu allen Ergebnissen',
   'search.sections.channelMembers.text_one': '{{ count }} Mitglied',
   'search.sections.channelMembers.text_other': '{{ count }} Mitglieder',
   'search.sections.channelRow.ariaLabel': '{{ name }}, {{ members }}',
   'search.sections.channelRow.directMessage.text': 'Direktnachricht',
   'search.sections.directMessageRow.ariaLabel': '{{ sender }}: {{ text }}, {{ time }}',
+  'search.sections.loadError.text': '{{ section }} konnten nicht geladen werden',
+  'search.sections.loadMoreFailed.text': 'Fehler beim Laden weiterer Ergebnisse',
   'search.sections.messageRow.ariaLabel':
     '{{ sender }} in {{ channel }}: {{ text }}, {{ time }}',
+  'search.sections.name.channels': 'Kanäle',
+  'search.sections.name.messages': 'Nachrichten',
+  'search.sections.name.users': 'Personen',
+  'search.sections.noResults.text':
+    'Prüfe die Schreibweise oder versuche einen anderen Namen.',
+  'search.sections.noResults.title': 'Keine Ergebnisse für „{{ searchQuery }}“',
+  'search.sections.noSectionResults.ariaLabel': '{{ section }}: keine Ergebnisse',
   'search.sections.openResultFailed.text': 'Konnte nicht geöffnet werden',
   'search.sections.openingResult.text': 'Wird geöffnet…',
+  'search.sections.otherResultsAvailable.text':
+    'Deine anderen Ergebnisse sind weiterhin verfügbar.',
+  'search.sections.partialResults.text':
+    'Nur deine neuesten Unterhaltungen wurden durchsucht.',
+  'search.sections.queryTooLong.text':
+    'Suchen können bis zu {{ maxQueryLength }} Zeichen lang sein',
+  'search.sections.searchFailed.text':
+    'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
+  'search.sections.searchFailed.title': 'Ergebnisse konnten nicht geladen werden',
+  'search.sections.seeAll.ariaLabel': 'Alle {{ section }} anzeigen',
+  'search.sections.seeAll.label': 'Alle anzeigen',
   'search.sections.systemMessageRow.ariaLabel': '{{ channel }}: {{ text }}, {{ time }}',
+  'search.sections.title.channels': 'Kanäle',
+  'search.sections.title.messages': 'Nachrichten',
+  'search.sections.title.users': 'Personen',
+  'search.sections.tryAgain.ariaLabel': 'Erneut versuchen: {{ section }}',
   'search.sourceResults.noResultsFound.text': 'Keine Ergebnisse gefunden',
   'search.sourceResults.searching.text': 'Suche nach {{ searchSourceType }}...',
   'slotLayout.chatView.channels.text': 'Kanäle',
