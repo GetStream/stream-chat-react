@@ -3,13 +3,22 @@ import { useChannel, useChatContext } from '../../../context';
 import { useMessagePaginator } from '../../../hooks';
 import { useStateStore } from '../../../store';
 import { useThreadContext } from '../../Threads';
-import type { Channel, ChannelConfig, EventPayload } from 'stream-chat';
+import type { Channel, ChannelConfig, EventPayload, StreamChat } from 'stream-chat';
 import { nowNs } from 'stream-chat';
 
 const readEventsSelector = ({ readEvents }: ChannelConfig) => ({
   localUnreadCountEnabled: readEvents.localUnreadCountEnabled,
   readEventsEnabled: readEvents.enabled,
 });
+
+/**
+ * Whether marking read would send a request for an anonymous user. The server keeps no read state
+ * for them, so the request stores nothing: the channel never reads as caught up, and every new
+ * message would send another one. A registered `markReadRequest` handler is skipped too, since it
+ * usually forwards to `channel.markRead()`. A channel with read events off resolves locally instead.
+ */
+const wouldSendAnonymousReadRequest = (client: StreamChat, channel: Channel) =>
+  client.anonymous && channel.readEventsEnabled;
 
 const hasReadLastMessage = (channel: Channel, userId: string) => {
   // `latestMessage`, not `anchoredHeadItem`: marking read records `latestMessage`, which skips
@@ -34,7 +43,8 @@ type UseMarkReadParams = {
 /**
  * Marks the channel or thread read when the user is caught up at the bottom, clears the
  * paginator's unread snapshot on that catch-up, and tells the paginator whether the user is
- * viewing live.
+ * viewing live. For an anonymous user (`client.anonymous`) the catch-up stays local: no mark-read
+ * request goes to the server, which keeps no read state for them.
  */
 export const useMarkRead = ({
   hasMoreNewer,
@@ -54,8 +64,9 @@ export const useMarkRead = ({
   const isThreadList = !!thread || messageListIsThread;
 
   const markRead = useCallback(() => {
+    if (wouldSendAnonymousReadRequest(client, channel)) return;
     client.messageDeliveryReporter.throttledMarkRead(thread ?? channel);
-  }, [channel, client.messageDeliveryReporter, thread]);
+  }, [channel, client, thread]);
 
   // Clears the unread snapshot the separator and banner render from, which the LLC never clears on
   // `message.read`. Not called on the initial open, so the separator stays where the user left off.
