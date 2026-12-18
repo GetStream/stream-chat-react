@@ -46,7 +46,7 @@
         }
 
         .str-chat__poll-option-vote-count {
-          text-align: right;
+          text-align: end;
           font: var(--str-chat__font-metadata-default);
         }
       }
@@ -58,7 +58,7 @@
       height: 8px;
       width: 100%;
       background: linear-gradient(
-        to right,
+        to var(--str-chat__progress-direction, right),
         var(--chat-poll-progress-fill, var(--str-chat__chat-poll-progress-fill-incoming))
           var(--str-chat__amount-bar-fulfillment),
         var(
@@ -68,6 +68,10 @@
           var(--str-chat__amount-bar-fulfillment)
       );
       border-radius: var(--str-chat__size-4);
+
+      [dir='rtl'] & {
+        --str-chat__progress-direction: left;
+      }
     }
   }
 }

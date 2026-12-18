@@ -24,7 +24,7 @@
   flex-shrink: 0;
   min-height: 0;
   padding: var(--str-chat__spacing-xxs);
-  border-right: 1px solid var(--str-chat__border-core-subtle);
+  border-inline-end: 1px solid var(--str-chat__border-core-subtle);
   width: 200px;
   align-self: stretch;
 }
@@ -112,6 +112,11 @@
     var(--str-chat__navigation-drawer-transition-easing);
   will-change: transform;
 
+  // the drawer sits at the inline start, so in RTL it slides out to the right
+  [dir='rtl'] & {
+    transform: translateX(100%);
+  }
+
   .str-chat__section-navigator__navigation-overlay--open & {
     transform: translateX(0);
   }
@@ -119,7 +124,7 @@
   .str-chat__section-navigator__navigation {
     flex: 1;
     width: 100%;
-    border-right: none;
+    border-inline-end: none;
   }
 }
 
