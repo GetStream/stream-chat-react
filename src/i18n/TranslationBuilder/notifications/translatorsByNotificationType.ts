@@ -7,6 +7,7 @@ import {
   translateAttachmentUploadFailed,
   translateBrowserAudioPlaybackError,
   translateCommandDisabled,
+  translateMessageUpdateFailed,
   translatePollCreateFailed,
   translatePollEndFailed,
   translateScheduledMessageCompositionEnded,
@@ -47,8 +48,7 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
       t('notification.messageSendFailed', 'Send message request failed'),
     [CORE_NOTIFICATION_TYPE.messageTranscribeFailed]: ({ t }) =>
       t('notification.messageTranscribeFailed', 'Transcription failed'),
-    [CORE_NOTIFICATION_TYPE.messageUpdateFailed]: ({ t }) =>
-      t('notification.messageUpdateFailed', 'Edit message request failed'),
+    [CORE_NOTIFICATION_TYPE.messageUpdateFailed]: translateMessageUpdateFailed,
     [CORE_NOTIFICATION_TYPE.pollCastVoteLimit]: ({ t }) =>
       t(
         'notification.pollVoteLimit',
