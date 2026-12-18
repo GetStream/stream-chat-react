@@ -8,6 +8,7 @@ export const useCreateChatContext = (value: ChatContextValue) => {
     client,
     customClasses,
     getAppSettings,
+    handlePlaybackStarted,
     isMessageAIGenerated,
     mutes,
     searchController,
@@ -27,6 +28,7 @@ export const useCreateChatContext = (value: ChatContextValue) => {
       client,
       customClasses,
       getAppSettings,
+      handlePlaybackStarted,
       isMessageAIGenerated,
       mutes,
       searchController,
@@ -41,6 +43,7 @@ export const useCreateChatContext = (value: ChatContextValue) => {
       searchController,
       mutedUsersLength,
       isMessageAIGenerated,
+      handlePlaybackStarted,
     ],
   );
 

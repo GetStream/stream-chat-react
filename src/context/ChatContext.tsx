@@ -38,7 +38,7 @@ export type ChatContextValue = {
   useImageFlagEmojisOnWindows: boolean;
   /** Class names for the main container components of the SDK. */
   customClasses?: CustomClasses;
-} & Partial<Pick<ChatProps, 'isMessageAIGenerated'>> &
+} & Partial<Pick<ChatProps, 'handlePlaybackStarted' | 'isMessageAIGenerated'>> &
   Required<Pick<ChatProps, 'theme' | 'client'>>;
 
 export const ChatContext = React.createContext<ChatContextValue | undefined>(undefined);

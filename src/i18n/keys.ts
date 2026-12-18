@@ -334,6 +334,8 @@ export type TranslationCatalog = {
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} and {{ secondUser }}';
   'message.blocked.text': 'Message was blocked by moderation policies';
   'message.editedIndicator.edited.text': 'Edited';
+  'message.mark.played.text': 'Played';
+  'message.mark.playedBy.text': 'Played by {{ playedCount }}';
   'message.more.label': '{{ commaSeparatedUsers }} and {{ moreCount }} more';
   'message.pinIndicator.pinned.label': 'Pinned by You';
   'message.pinIndicator.pinned.withName.label': 'Pinned by {{ name }}';

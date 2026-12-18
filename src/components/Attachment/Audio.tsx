@@ -8,6 +8,7 @@ import {
 } from './components';
 import type { AudioPlayerState } from '../AudioPlayback/AudioPlayer';
 import { useAudioPlayer } from '../AudioPlayback/WithAudioPlayback';
+import { useMessagePlayedMarkPlugin } from '../AudioPlayback/hooks';
 import { useStateStore } from '../../store';
 import { MessageContext, useComponentContext } from '../../context';
 import type { AudioPlayer } from '../AudioPlayback/AudioPlayer';
@@ -112,6 +113,8 @@ export const Audio = (props: AudioProps) => {
     title,
     waveformData: waveform_data,
   });
+
+  useMessagePlayedMarkPlugin({ attachment, audioPlayer, message });
 
   return audioPlayer ? (
     <AudioAttachmentUI attachment={attachment} audioPlayer={audioPlayer} />

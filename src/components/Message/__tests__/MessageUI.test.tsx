@@ -16,6 +16,7 @@ import { Message } from '../Message';
 import { MessageUI } from '../MessageUI';
 import { MessageText as MessageTextMock } from '../MessageText';
 import type { MessageProps } from '../types';
+import type { GroupStyle } from '../../MessageList/utils';
 
 import { Chat } from '../../Chat';
 import { Attachment as AttachmentMock } from '../../Attachment';
@@ -834,8 +835,8 @@ describe('<MessageSimple />', () => {
     expect(results).toHaveNoViolations();
   });
 
-  // Grouped messages keep their metadata in the DOM; the default CSS hides it on `top` and `middle`
-  // list items, so an app can show it again with CSS alone.
+  // Grouped messages keep their metadata in the DOM; on `top` and `middle` list items the default CSS
+  // shows only a played mark, or hides the row, so an app can change that with CSS alone.
   it.each([['top'], ['middle'], ['bottom'], ['single']] as const)(
     'should render the metadata of a %s group message',
     async (groupStyle) => {
@@ -846,6 +847,42 @@ describe('<MessageSimple />', () => {
       expect(container.querySelector('.str-chat__message-metadata')).toBeInTheDocument();
     },
   );
+
+  describe('message mark', () => {
+    const MessageMarkStub = () => <span data-testid='message-mark-stub' />;
+
+    const renderWithMarkStub = (groupStyle: GroupStyle) =>
+      renderMessageSimple({
+        components: { MessageMark: MessageMarkStub },
+        message: generateAliceMessage(),
+        props: { groupStyles: [groupStyle] },
+      });
+
+    it.each([['bottom'], ['single']] as const)(
+      'shows first in the metadata of a %s group message',
+      async (groupStyle) => {
+        const { container } = await renderWithMarkStub(groupStyle);
+
+        const metadata = container.querySelector('.str-chat__message-metadata');
+        expect(metadata?.firstElementChild).toBe(screen.getByTestId('message-mark-stub'));
+        expect(screen.getAllByTestId('message-mark-stub')).toHaveLength(1);
+      },
+    );
+
+    it.each([['top'], ['middle']] as const)(
+      'shares the metadata with the delivery status on a %s group message',
+      async (groupStyle) => {
+        const { container } = await renderWithMarkStub(groupStyle);
+
+        const metadata = container.querySelector('.str-chat__message-metadata');
+        expect(metadata?.firstElementChild).toBe(screen.getByTestId('message-mark-stub'));
+        expect(metadata).toContainElement(
+          container.querySelector('.str-chat__message-status'),
+        );
+        expect(screen.getAllByTestId('message-mark-stub')).toHaveLength(1);
+      },
+    );
+  });
 
   // A bounced message has `type: 'error'` and `moderation.action === 'bounce'`.
   describe.each<

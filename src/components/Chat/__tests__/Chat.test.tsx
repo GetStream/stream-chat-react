@@ -223,6 +223,25 @@ describe('Chat', () => {
     });
   });
 
+  it('passes handlePlaybackStarted to the chat context', async () => {
+    let context: ChatContextValue | undefined;
+    const handlePlaybackStarted = vi.fn().mockReturnValue(true);
+
+    render(
+      <Chat client={chatClient} handlePlaybackStarted={handlePlaybackStarted}>
+        <ChatContextConsumer
+          fn={(ctx) => {
+            context = ctx;
+          }}
+        />
+      </Chat>,
+    );
+
+    await waitFor(() => {
+      expect(context?.handlePlaybackStarted).toBe(handlePlaybackStarted);
+    });
+  });
+
   describe('search controller', () => {
     it('disposes the controller it created when it unmounts', async () => {
       let controller: ChatContextValue['searchController'] | undefined;
