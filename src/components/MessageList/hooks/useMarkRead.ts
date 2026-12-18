@@ -2,13 +2,13 @@ import { useCallback, useEffect } from 'react';
 import { useChannel, useChatContext } from '../../../context';
 import { useMessagePaginator } from '../../../hooks';
 import { useStateStore } from '../../../store';
+import { useMarkReadEnabled } from '../../Channel/hooks/useMarkReadEnabled';
 import { useThreadContext } from '../../Threads';
 import type { Channel, ChannelConfig, EventPayload } from 'stream-chat';
 import { nowNs } from 'stream-chat';
 
 const readEventsSelector = ({ readEvents }: ChannelConfig) => ({
   localUnreadCountEnabled: readEvents.localUnreadCountEnabled,
-  readEventsEnabled: readEvents.enabled,
 });
 
 const hasReadLastMessage = (channel: Channel, userId: string) => {
@@ -44,10 +44,11 @@ export const useMarkRead = ({
 }: UseMarkReadParams) => {
   const { client } = useChatContext();
   const channel = useChannel();
-  const { localUnreadCountEnabled, readEventsEnabled } = useStateStore(
+  const { localUnreadCountEnabled } = useStateStore(
     channel.configState,
     readEventsSelector,
   );
+  const markReadEnabled = useMarkReadEnabled(channel);
   const thread = useThreadContext();
   const messagePaginator = useMessagePaginator();
 
@@ -94,9 +95,9 @@ export const useMarkRead = ({
   }, [hasMoreNewer, isAtTrueBottom, isMessageListScrolledToBottom, messagePaginator]);
 
   useEffect(() => {
-    // Without read events there is no server-side read state, but a channel counting unread locally
-    // still needs the catch-up; the LLC resets it locally instead of requesting.
-    if (!readEventsEnabled && !localUnreadCountEnabled) return;
+    // Without own read state, a channel counting unread locally still needs the catch-up; the LLC
+    // resets it locally instead of sending a request.
+    if (!markReadEnabled && !localUnreadCountEnabled) return;
     const shouldMarkRead = () => {
       const wasMarkedUnread =
         !!messagePaginator.unreadStateSnapshot.getLatestValue().firstUnreadMessageId;
@@ -154,8 +155,8 @@ export const useMarkRead = ({
     resetUnreadSnapshot,
     isThreadList,
     localUnreadCountEnabled,
+    markReadEnabled,
     messagePaginator,
-    readEventsEnabled,
     thread,
   ]);
 };

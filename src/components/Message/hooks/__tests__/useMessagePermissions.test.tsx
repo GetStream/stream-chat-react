@@ -1,13 +1,17 @@
 import React from 'react';
 import { renderHook } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
-import type { Channel, ChannelState, LocalMessage, StreamChat } from 'stream-chat';
+import type {
+  ChannelResponse,
+  ChannelState,
+  LocalMessage,
+  StreamChat,
+} from 'stream-chat';
 
 import { useMessagePermissions } from '../useMessagePermissions';
 
 import { ChannelInstanceProvider, ChatProvider } from '../../../../context';
 import {
-  generateChannelState,
   generateMessage,
   generateUser,
   getTestClientWithUser,
@@ -28,21 +32,31 @@ async function renderMessagePermissionsHook({
   channelStateContextValue = {},
   clientContextValue = {},
   message = generateMessage(),
+  readEventsEnabled = true,
 }: {
   channelProps?: { state?: { membership?: Partial<ChannelState['membership']> } };
   channelStateContextValue?: { channelCapabilities?: Record<string, boolean> };
   clientContextValue?: { client?: StreamChat };
   message?: LocalMessage;
+  /** `readEvents.enabled` in the channel config. */
+  readEventsEnabled?: boolean;
 } = {}) {
   const client = clientContextValue.client ?? (await getTestClientWithUser(alice));
-  const channel = fromPartial<Channel>({
-    cid: 'messaging:permissions-test',
-    state: generateChannelState({
-      membership: fromPartial<ChannelState['membership']>(
-        channelProps.state?.membership ?? {},
-      ),
-      ownCapabilities: toOwnCapabilities(channelStateContextValue.channelCapabilities),
-    }),
+  const channel = client.channel('messaging', 'permissions-test');
+  channel.data = {
+    ...channel.data,
+    // `mark-read` is not in the generated `ChannelOwnCapability` union yet.
+    own_capabilities: toOwnCapabilities(
+      channelStateContextValue.channelCapabilities,
+    ) as ChannelResponse['own_capabilities'],
+  };
+  channel.state.partialNext({
+    membership: fromPartial<ChannelState['membership']>(
+      channelProps.state?.membership ?? {},
+    ),
+  });
+  channel.configState.partialNext({
+    readEvents: { ...channel.config.readEvents, enabled: readEventsEnabled },
   });
 
   const wrapper = ({ children }: React.PropsWithChildren) => (
@@ -221,12 +235,13 @@ describe('useMessagePermissions', () => {
       [false, bob, false],
     ])(
       'determine mark unread permission',
-      async (readEventsPerm, messageAuthor, expected) => {
+      async (markReadPerm, messageAuthor, expected) => {
         const message = generateMessage({ user: messageAuthor });
         const { canMarkUnread } = await renderMessagePermissionsHook({
           channelStateContextValue: {
             channelCapabilities: {
-              'read-events': readEventsPerm,
+              'mark-read': markReadPerm,
+              'read-events': true,
             },
           },
           message,
@@ -234,6 +249,18 @@ describe('useMessagePermissions', () => {
         expect(canMarkUnread).toBe(expected);
       },
     );
+
+    // `markUnread()` throws while `channel.markReadEnabled` is false.
+    it('denies mark unread with read events off in the channel config', async () => {
+      const { canMarkUnread } = await renderMessagePermissionsHook({
+        channelStateContextValue: {
+          channelCapabilities: { 'mark-read': true, 'read-events': true },
+        },
+        message: generateMessage({ user: bob }),
+        readEventsEnabled: false,
+      });
+      expect(canMarkUnread).toBe(false);
+    });
 
     it.each([
       [true, true],

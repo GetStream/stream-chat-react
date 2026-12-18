@@ -107,6 +107,7 @@ const OWN_CAPABILITIES = [
   'pin-message',
   'quote-message',
   'read-events',
+  'mark-read',
 ];
 
 function generateAliceMessage(
