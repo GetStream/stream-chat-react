@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { PollVoteListing } from '../../PollVote';
 import { usePollOptionVotesPagination } from '../../hooks';
 import {
@@ -7,7 +7,7 @@ import {
 } from '../../../ListStates';
 import { useComponentContext } from '../../../../context';
 import { InfiniteScrollPaginator } from '../../../InfiniteScrollPaginator/InfiniteScrollPaginator';
-import type { PollOptionResponseData, PollOptionVotesQueryParams } from 'stream-chat';
+import type { PollOptionResponseData } from 'stream-chat';
 import { PollOptionWithVotesHeader } from './PollOptionWithVotesHeader';
 
 export type PollOptionWithVotesListProps = {
@@ -23,13 +23,9 @@ export const PollOptionWithVotesList = ({
     ListLoadErrorUI = DefaultListLoadErrorUI,
     ListLoadingNextPageUI = DefaultListLoadingNextPageUI,
   } = useComponentContext();
-  const paginationParams = useMemo<PollOptionVotesQueryParams>(
-    () => ({ filter: { option_id: option.id } }),
-    [option.id],
-  );
   const { firstPageLoadRetry, hasNextPage, loading, loadMore, votes } =
     usePollOptionVotesPagination({
-      paginationParams,
+      paginationParams: { filter: { option_id: option.id } },
     });
 
   return (

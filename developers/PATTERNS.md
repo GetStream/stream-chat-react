@@ -350,7 +350,6 @@ Code that predates a pattern. Do not copy it; moving it to the pattern is welcom
 - `useMessageAlsoSentInChannelNavigation.ts` and `SearchResultItem.tsx` call
   `client.notifications.addError()` directly. Several message hooks still report through the
   `notify` / `getErrorNotification` props.
-- `useChat.ts` keeps the user's mutes in React state, and `useManagePollVotesRealtime.ts` keeps its
-  own vote list from poll events.
+- `useChat.ts` keeps the user's mutes in React state.
 - Some selectors use `?? []` as a fallback (`MessageList.tsx`, `VirtualizedMessageList.tsx` and
   others), and some providers pass an inline value without `useMemo`.

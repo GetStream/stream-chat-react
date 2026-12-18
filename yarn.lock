@@ -2276,15 +2276,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/lodash.uniqby@npm:^4.7.9":
-  version: 4.7.9
-  resolution: "@types/lodash.uniqby@npm:4.7.9"
-  dependencies:
-    "@types/lodash": "npm:*"
-  checksum: 10c0/b508927c8bd9a840c629169f8573d0f33a12c7232b4315785537f25914dec441323c54ba609f75fdefaa53f7ecd56f29bd6f598c3920ade45532b8eab76bf044
-  languageName: node
-  linkType: hard
-
 "@types/lodash@npm:*":
   version: 4.17.24
   resolution: "@types/lodash@npm:4.17.24"
@@ -9675,7 +9666,6 @@ __metadata:
     "@types/lodash.debounce": "npm:^4.0.9"
     "@types/lodash.mergewith": "npm:^4.6.9"
     "@types/lodash.throttle": "npm:^4.1.9"
-    "@types/lodash.uniqby": "npm:^4.7.9"
     "@types/node": "npm:^24.13.3"
     "@types/react": "npm:^19.2.15"
     "@types/react-dom": "npm:^19.2.3"
@@ -9703,7 +9693,6 @@ __metadata:
     lodash.debounce: "npm:^4.0.8"
     lodash.mergewith: "npm:^4.6.2"
     lodash.throttle: "npm:^4.1.1"
-    lodash.uniqby: "npm:^4.7.0"
     mdast-util-to-string: "npm:^4.0.0"
     nanoid: "npm:^3.3.12"
     prettier: "npm:^3.8.3"
