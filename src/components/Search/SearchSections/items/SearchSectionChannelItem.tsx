@@ -1,14 +1,17 @@
-import React, { useMemo } from 'react';
-import type { Channel } from 'stream-chat';
+import React, { useCallback, useMemo } from 'react';
+import type { ChannelResponse } from 'stream-chat';
 
 import { useOpenChannelSearchResult } from '../../hooks/useOpenChannelSearchResult';
 import { useSearchResultOpenFeedback } from '../../hooks/useSearchResultOpenFeedback';
+import {
+  channelDisplayStateFromResponse,
+  getResponseMemberCount,
+} from './channelDisplayStateFromResponse';
 import {
   Avatar as DefaultAvatar,
   ChannelAvatar as DefaultChannelAvatar,
 } from '../../../Avatar';
 import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';
-import { channelDisplayStateSelector } from '../../../ChannelListItem/channelDisplayState';
 import { useChannelPreviewInfo } from '../../../ChannelListItem/hooks/useChannelPreviewInfo';
 import { ListItemLayout } from '../../../ListItemLayout';
 import {
@@ -18,17 +21,17 @@ import {
   useTranslationContext,
   useWorkspaceNavigation,
 } from '../../../../context';
-import { useStateStore } from '../../../../store';
 
 export type SearchSectionChannelItemProps = {
-  /** The channel search result. */
-  item: Channel;
+  /** The channel search result: the channel's data, with the members the search returned. */
+  item: ChannelResponse;
 };
 
 /**
  * A channel row of the search sections view. A group shows its avatar, name and member count. A
- * direct chat shows the other person's avatar and name, and "Direct message". Selecting it opens,
- * watches and lists the channel.
+ * direct chat shows the other person's avatar, its name (its own, else the other person's), and
+ * "Direct message". Drawn from the result, so it stores no channel; selecting it gets the
+ * `Channel`, then opens, watches and lists it.
  */
 export const SearchSectionChannelItem = ({ item }: SearchSectionChannelItemProps) => {
   const { client } = useChatContext();
@@ -38,39 +41,45 @@ export const SearchSectionChannelItem = ({ item }: SearchSectionChannelItemProps
   const { Avatar = DefaultAvatar, extractDisplayInfo = defaultExtractDisplayInfo } =
     useComponentContext();
   const runOpen = useSearchResultOpenFeedback({ emitter: 'SearchSectionChannelItem' });
+  // The `Channel` is `client.channel(type, id)`, resolved only when the row is opened: the instance
+  // the app already holds for it, else a new one, stored then. Drawing the row stores nothing.
+  const resolveChannel = useCallback(
+    () => client.channel(item.type, item.id),
+    [client, item.id, item.type],
+  );
   const openChannelResult = useOpenChannelSearchResult({
-    channel: item,
+    channel: resolveChannel,
     emitter: 'SearchSectionChannelItem',
     runOpen,
   });
 
+  const fallbackDisplayState = useMemo(
+    () => channelDisplayStateFromResponse(item),
+    [item],
+  );
   const {
     avatarName,
     displayImage,
     displayTitle,
     groupChannelDisplayInfo,
     isGroupChannel,
-  } = useChannelPreviewInfo({ channel: item });
-  const { memberCount = 0, members } = useStateStore(
-    item.state,
-    channelDisplayStateSelector,
-  );
+  } = useChannelPreviewInfo({ channel: undefined, fallbackDisplayState });
 
-  // The other person of a direct chat. `displayTitle` takes the channel's own name first, and
-  // name-only matching finds only direct chats that have one, so the row reads the member instead.
+  // The other person of a direct chat, for its avatar.
   const otherUser = useMemo(() => {
     if (isGroupChannel) return undefined;
-    return Object.values(members).find((member) => member.user?.id !== client.userID)
-      ?.user;
-  }, [client.userID, isGroupChannel, members]);
+    return item.members?.find((member) => member.user_id !== client.userID)?.user;
+  }, [client.userID, isGroupChannel, item.members]);
 
+  // As the channel list names it: the channel's own name, else in a direct chat the other person's
+  // name. The search matches channel names, so a named direct chat shows the name that was found,
+  // and the row reads as the channel it opens.
   const title =
-    otherUser?.name || displayTitle || t('common.unnamedChannel.text', 'Unnamed channel');
+    displayTitle || otherUser?.name || t('common.unnamedChannel.text', 'Unnamed channel');
 
   const membersText = isGroupChannel
     ? t('search.sections.channelMembers.text', {
-        // `member_count` is 0 until the server reports it, so the loaded members count too.
-        count: Math.max(memberCount, Object.keys(members).length),
+        count: getResponseMemberCount(item),
         defaultValue_one: '{{ count }} member',
         defaultValue_other: '{{ count }} members',
       })

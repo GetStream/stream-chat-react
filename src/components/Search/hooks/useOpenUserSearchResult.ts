@@ -27,7 +27,8 @@ export type UseOpenUserSearchResultParams = {
 
 /**
  * Opens a user search result: the direct-messaging channel with the user, of the search's
- * `directMessagingChannelType`. Watching creates the channel when it does not exist yet; once the
+ * `directMessagingChannelType`; for the current user's own result, the channel with only them.
+ * Watching creates the channel when it does not exist yet; once the
  * watch resolves, the channel is added to the channel lists. A failed watch adds the "Failed to
  * load the channel" notification, or with `runOpen` the search panel's opening snackbars.
  *
@@ -47,8 +48,11 @@ export const useOpenUserSearchResult = ({
   return useCallback(
     (event?: WorkspaceNavigationTriggerEvent) => {
       const openDirectChat = () => {
+        // Deduplicated, so the current user's own result opens a channel with only them, and a
+        // second open finds it by its one member.
+        const memberIds = Array.from(new Set([client.userId as string, user.id]));
         const newChannel = client.channel(directMessagingChannelType, {
-          members: [{ user_id: client.userId as string }, { user_id: user.id }],
+          members: memberIds.map((user_id) => ({ user_id })),
         });
         // The event is forwarded so an `openChannel` override can honor ⌘/ctrl-click.
         openChannel(newChannel, { event });

@@ -4,6 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { Channel, SearchController } from 'stream-chat';
 import { StateStore } from '@stream-io/state-store';
 import type {
+  ChannelResponse,
   MessageFocusSignalState,
   Channel as StreamChannel,
   StreamChat,
@@ -23,6 +24,7 @@ import { ChatProvider, TranslationProvider } from '../../../context';
 import type { TranslationContextValue } from '../../../context';
 import { Streami18n } from '../../../i18n';
 import {
+  generateChannel,
   generateMember,
   generateMessage,
   generateUser,
@@ -100,6 +102,57 @@ const setup = async (channelsData: Record<string, unknown>[] = [groupChannelData
   });
   const searchController = activeSearchController(client);
   return { channels, client, searchController };
+};
+
+/** A client whose store holds no channel: the rows draw from the result alone. */
+const setupWithoutChannels = async () => {
+  const { client } = await initClientWithChannels({ channelsData: [], customUser: me });
+  return { client };
+};
+
+/** The search result for channel data built like `groupChannelData()`: its members included. */
+const channelResultOf = ({
+  members,
+  ...data
+}: Record<string, unknown> & { members?: unknown[] }) =>
+  fromPartial<ChannelResponse>({
+    ...generateChannel(data as never).channel,
+    members: members as ChannelResponse['members'],
+  });
+
+/** The search result for a channel the client holds: its data and its loaded members. */
+const resultOf = (channel: StreamChannel, overrides: Partial<ChannelResponse> = {}) =>
+  fromPartial<ChannelResponse>({
+    ...channel.data,
+    members: Object.values(channel.state.getLatestValue().members),
+    ...overrides,
+  });
+
+/** Whether the client stores any channel. */
+const storedChannelCount = (client: StreamChat) => client.channelManager.values().length;
+
+/**
+ * Stubs `jumpToMessage` on each channel `client.channel()` returns. With `loads`, the jump loads
+ * the channel's state, as its request does, and resolves `true`; without, it resolves `false`.
+ */
+const mockJumpOnResolvedChannels = (
+  client: StreamChat,
+  { loads }: { loads: boolean },
+) => {
+  const jumpToMessage = vi.fn();
+  const resolveChannel = client.channel.bind(client);
+  vi.spyOn(client, 'channel').mockImplementation(((...args: [string, string]) => {
+    const channel = resolveChannel(...args);
+    vi.spyOn(channel.messagePaginator, 'jumpToMessage').mockImplementation(
+      (...jumpArgs) => {
+        jumpToMessage(...jumpArgs);
+        if (loads) channel.initialized = true;
+        return Promise.resolve(loads);
+      },
+    );
+    return channel;
+  }) as StreamChat['channel']);
+  return jumpToMessage;
 };
 
 const renderRow = ({
@@ -214,6 +267,31 @@ describe('SearchSectionUserItem', () => {
     await vi.waitFor(() => expect(ingest).toHaveBeenCalledWith(watch.mock.contexts[0]));
   });
 
+  it('opens a channel with only the current user from their own row, and reuses it', async () => {
+    const { client } = await setup();
+    const getChannel = vi.spyOn(client, 'channel');
+    vi.spyOn(Channel.prototype, 'watch').mockImplementation(function (
+      this: StreamChannel,
+    ) {
+      return Promise.resolve(this);
+    });
+    renderRow({ client, row: <SearchSectionUserItem item={me} /> });
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+
+    expect(getChannel).toHaveBeenCalledWith(directMessagingChannelType, {
+      members: [{ user_id: me.id }],
+    });
+    expect(getChannel).toHaveBeenCalledTimes(2);
+    const [[first], [second]] = mockOpenChannel.mock.calls;
+    expect(second).toBe(first);
+  });
+
   it('shows "Couldn\'t open" when the direct chat fails to load', async () => {
     const { client } = await setup();
     vi.spyOn(Channel.prototype, 'watch').mockRejectedValue(new Error('watch failed'));
@@ -239,68 +317,120 @@ describe('SearchSectionUserItem', () => {
 });
 
 describe('SearchSectionChannelItem', () => {
-  it('shows a group with its name and member count', async () => {
-    const {
-      channels: [channel],
+  it('shows a group with its name and member count, and stores no channel', async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
       client,
-    } = await setup();
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+      row: <SearchSectionChannelItem item={channelResultOf(groupChannelData())} />,
+    });
 
     const row = screen.getByRole('option', { name: 'Team Mateo, 5 members' });
     expect(within(row).getByText('Team Mateo')).toBeInTheDocument();
     expect(within(row).getByText('5 members')).toBeInTheDocument();
+    expect(storedChannelCount(client)).toBe(0);
   });
 
-  it('counts the loaded members while the server reported no member count', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await setup([
+  it("counts the result's members when they outnumber its member count", async () => {
+    const { client } = await setupWithoutChannels();
+    const item = channelResultOf(
       groupChannelData({
-        channel: { custom: { name: 'Team Mateo' } },
+        channel: { custom: { name: 'Team Mateo' }, member_count: 0 },
         members: [me, ann, bob, mateo].map((user) => generateMember({ user })),
       }),
-    ]);
-    channel.state.partialNext({ memberCount: 0 });
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    );
+    renderRow({ client, row: <SearchSectionChannelItem item={item} /> });
 
     expect(screen.getByText('4 members')).toBeInTheDocument();
   });
 
-  it('shows a direct chat with the other person and "Direct message"', async () => {
-    const {
-      channels: [channel],
+  it('shows a named direct chat with its name, the other person\'s avatar and "Direct message"', async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
       client,
-    } = await setup([directChannelData()]);
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+      row: <SearchSectionChannelItem item={channelResultOf(directChannelData())} />,
+    });
 
-    // The other person's name, not the channel's own name.
-    const row = screen.getByRole('option', { name: 'Mateo Alvarez, Direct message' });
-    expect(within(row).getByText('Mateo Alvarez')).toBeInTheDocument();
+    // The channel's own name, as the channel list shows it: the search matched that name.
+    const row = screen.getByRole('option', { name: 'mateo-and-me, Direct message' });
+    expect(within(row).getByText('mateo-and-me')).toBeInTheDocument();
     expect(within(row).getByText('Direct message')).toBeInTheDocument();
-    expect(within(row).queryByText('mateo-and-me')).not.toBeInTheDocument();
+    // The other person's avatar, not the channel's.
+    expect(within(row).getByTitle('Mateo Alvarez')).toBeInTheDocument();
+    expect(storedChannelCount(client)).toBe(0);
   });
 
-  it("falls back to the channel's title without the other member loaded", async () => {
-    const {
-      channels: [channel],
+  it("shows an unnamed direct chat with the other person's name", async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
       client,
-    } = await setup([directChannelData({ members: [generateMember({ user: me })] })]);
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+      row: (
+        <SearchSectionChannelItem
+          item={channelResultOf(directChannelData({ channel: { member_count: 2 } }))}
+        />
+      ),
+    });
+
+    const row = screen.getByRole('option', { name: 'Mateo Alvarez, Direct message' });
+    expect(within(row).getByText('Mateo Alvarez')).toBeInTheDocument();
+  });
+
+  it('tells apart named direct chats with the same person', async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
+      client,
+      row: (
+        <>
+          <SearchSectionChannelItem
+            item={channelResultOf(
+              directChannelData({
+                channel: { custom: { name: 'Test1' }, id: 'test-1', member_count: 2 },
+              }),
+            )}
+          />
+          <SearchSectionChannelItem
+            item={channelResultOf(
+              directChannelData({
+                channel: { custom: { name: 'Test2' }, id: 'test-2', member_count: 2 },
+              }),
+            )}
+          />
+        </>
+      ),
+    });
+
+    expect(
+      screen.getByRole('option', { name: 'Test1, Direct message' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Test2, Direct message' }),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to the channel's title without the other member in the result", async () => {
+    const { client } = await setupWithoutChannels();
+    const item = channelResultOf(
+      directChannelData({ members: [generateMember({ user: me })] }),
+    );
+    renderRow({ client, row: <SearchSectionChannelItem item={item} /> });
 
     expect(
       screen.getByRole('option', { name: 'mateo-and-me, Direct message' }),
     ).toBeInTheDocument();
   });
 
-  it('opens, watches and lists the channel', async () => {
+  it('opens and watches the channel the client holds, and lists it once watched', async () => {
     const {
       channels: [channel],
       client,
     } = await setup();
     const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
-    const watch = vi.spyOn(channel, 'watch').mockResolvedValue(channel);
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    let resolveWatch!: (watched: StreamChannel) => void;
+    const watch = vi.spyOn(channel, 'watch').mockReturnValue(
+      new Promise((resolve) => {
+        resolveWatch = resolve;
+      }),
+    );
+    renderRow({ client, row: <SearchSectionChannelItem item={resultOf(channel)} /> });
 
     fireEvent.click(screen.getByRole('option'));
 
@@ -309,7 +439,35 @@ describe('SearchSectionChannelItem', () => {
       expect.objectContaining({ event: expect.anything() }),
     );
     expect(watch).toHaveBeenCalledTimes(1);
+    expect(ingest).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveWatch(channel);
+      await Promise.resolve();
+    });
     expect(ingest).toHaveBeenCalledWith(channel);
+  });
+
+  it("gets a channel the client doesn't hold only when opened", async () => {
+    const { client } = await setupWithoutChannels();
+    const item = channelResultOf(groupChannelData());
+    const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
+    const watch = vi.spyOn(Channel.prototype, 'watch').mockImplementation(function (
+      this: StreamChannel,
+    ) {
+      return Promise.resolve(this);
+    });
+    renderRow({ client, row: <SearchSectionChannelItem item={item} /> });
+    expect(storedChannelCount(client)).toBe(0);
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+
+    const [opened] = mockOpenChannel.mock.calls[0];
+    expect(opened.cid).toBe(item.cid);
+    expect(client.channelManager.get(item.cid)).toBe(opened);
+    expect(watch.mock.contexts[0]).toBe(opened);
+    await vi.waitFor(() => expect(ingest).toHaveBeenCalledWith(opened));
   });
 
   it('shows "Couldn\'t open" when its watch fails', async () => {
@@ -319,7 +477,7 @@ describe('SearchSectionChannelItem', () => {
     } = await setup();
     vi.spyOn(channel, 'watch').mockRejectedValue(new Error('watch failed'));
     vi.spyOn(client.notifications, 'addError');
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    renderRow({ client, row: <SearchSectionChannelItem item={resultOf(channel)} /> });
 
     fireEvent.click(screen.getByRole('option'));
 
@@ -332,7 +490,7 @@ describe('SearchSectionChannelItem', () => {
       client,
     } = await setup();
     mockIsChannelActive.mockImplementation((cid) => cid === channel.cid);
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    renderRow({ client, row: <SearchSectionChannelItem item={resultOf(channel)} /> });
 
     expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'true');
   });
@@ -344,7 +502,7 @@ describe('SearchSectionChannelItem', () => {
     } = await setup();
     const { container } = renderRow({
       client,
-      row: <SearchSectionChannelItem item={channel} />,
+      row: <SearchSectionChannelItem item={resultOf(channel)} />,
     });
 
     expect(await axe(container)).toHaveNoViolations();
@@ -354,8 +512,13 @@ describe('SearchSectionChannelItem', () => {
 describe('SearchSectionMessageItem', () => {
   const createdAt = '2026-11-12T10:30:00.000Z';
 
-  const messageIn = (channel: StreamChannel, overrides: Record<string, unknown> = {}) =>
+  /** A message result in `channel`: a channel the client holds, or a channel result. */
+  const messageIn = (
+    channel: StreamChannel | ChannelResponse,
+    overrides: Record<string, unknown> = {},
+  ) =>
     generateMessage({
+      channel: channel instanceof Channel ? resultOf(channel) : channel,
       cid: channel.cid,
       text: 'Can you ask Mateo about the launch date?',
       timestamp: createdAt,
@@ -363,8 +526,8 @@ describe('SearchSectionMessageItem', () => {
       ...overrides,
     }) as unknown as React.ComponentProps<typeof SearchSectionMessageItem>['item'];
 
-  it('draws nothing for a message whose channel is not stored', async () => {
-    const { client } = await setup();
+  it('draws nothing for a result without its channel', async () => {
+    const { client } = await setupWithoutChannels();
     const { container } = renderRow({
       client,
       row: (
@@ -381,12 +544,14 @@ describe('SearchSectionMessageItem', () => {
     expect(container.querySelector('[role="option"]')).not.toBeInTheDocument();
   });
 
-  it('shows the sender, the group channel, the time and the text', async () => {
-    const {
-      channels: [channel],
+  it('shows the sender, the group channel, the time and the text, and stores no channel', async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
       client,
-    } = await setup();
-    renderRow({ client, row: <SearchSectionMessageItem item={messageIn(channel)} /> });
+      row: (
+        <SearchSectionMessageItem item={messageIn(channelResultOf(groupChannelData()))} />
+      ),
+    });
 
     const row = screen.getByRole('option', {
       name: 'Ann Lee in Team Mateo: Can you ask Mateo about the launch date?, 12 Nov',
@@ -394,17 +559,13 @@ describe('SearchSectionMessageItem', () => {
     expect(within(row).getByText('Ann Lee')).toBeInTheDocument();
     expect(within(row).getByText(/Team Mateo/)).toBeInTheDocument();
     expect(within(row).getByText('12 Nov')).toHaveAttribute('dateTime', createdAt);
+    expect(storedChannelCount(client)).toBe(0);
   });
 
   it('shows only the sender for a direct chat', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await setup([directChannelData()]);
-    renderRow({
-      client,
-      row: <SearchSectionMessageItem item={messageIn(channel, { user: mateo })} />,
-    });
+    const { client } = await setupWithoutChannels();
+    const item = messageIn(channelResultOf(directChannelData()), { user: mateo });
+    renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
 
     const row = screen.getByRole('option', {
       name: 'Mateo Alvarez: Can you ask Mateo about the launch date?, 12 Nov',
@@ -413,18 +574,12 @@ describe('SearchSectionMessageItem', () => {
   });
 
   it('shows a system message with the channel name on top and the system text below', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await setup();
-    renderRow({
-      client,
-      row: (
-        <SearchSectionMessageItem
-          item={messageIn(channel, { text: 'Ann joined the channel', type: 'system' })}
-        />
-      ),
+    const { client } = await setupWithoutChannels();
+    const item = messageIn(channelResultOf(groupChannelData()), {
+      text: 'Ann joined the channel',
+      type: 'system',
     });
+    renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
 
     const row = screen.getByRole('option', {
       name: 'Team Mateo: Ann joined the channel, 12 Nov',
@@ -458,6 +613,116 @@ describe('SearchSectionMessageItem', () => {
     );
     // "dat" is not a whole word of the text, so "date" stays unmarked.
     expect(marked).toEqual(['Mateo', 'launch']);
+  });
+
+  it.each([
+    ['plain letters', 'cafe zurich'],
+    ['other accents', 'CAFÈ zürich'],
+    // "é" written as "e" and a combining acute accent (NFD).
+    ['decomposed accents', 'cafe\u0301 zu\u0308rich'],
+  ])('marks words whose accents differ, given %s', async (_, query) => {
+    const {
+      channels: [channel],
+      client,
+      searchController,
+    } = await setup();
+    searchController.state.partialNext({ searchQuery: query });
+    const { container } = renderRow({
+      client,
+      row: (
+        <SearchSectionMessageItem
+          item={messageIn(channel, { text: 'Café crème in Zürich, a cafeteria' })}
+        />
+      ),
+      searchController,
+    });
+
+    const marked = [...container.querySelectorAll('mark')].map(
+      (mark) => mark.textContent,
+    );
+    // The text's own spelling is kept; "cafeteria" isn't a whole-word match.
+    expect(marked).toEqual(['Café', 'Zürich']);
+  });
+
+  it('starts a long text 2 words before the first match, so the match stays in view', async () => {
+    const {
+      channels: [channel],
+      client,
+      searchController,
+    } = await setup();
+    searchController.state.partialNext({ searchQuery: 'launch' });
+    const text = 'Quick reminder for everyone: the big launch moves to Friday';
+    const { container } = renderRow({
+      client,
+      row: <SearchSectionMessageItem item={messageIn(channel, { text })} />,
+      searchController,
+    });
+
+    const subtitle = container.querySelector('.str-chat__search-section-item__subtitle');
+    expect(subtitle).toHaveTextContent('… the big launch moves to Friday');
+    // The accessible name keeps the whole text.
+    expect(screen.getByRole('option')).toHaveAccessibleName(
+      expect.stringContaining(text),
+    );
+  });
+
+  it('keeps fewer words before the match when they are long', async () => {
+    const {
+      channels: [channel],
+      client,
+      searchController,
+    } = await setup();
+    searchController.state.partialNext({ searchQuery: 'test' });
+    const text = 'Checking the sharpshooter persisted test results';
+    const { container } = renderRow({
+      client,
+      row: <SearchSectionMessageItem item={messageIn(channel, { text })} />,
+      searchController,
+    });
+
+    expect(
+      container.querySelector('.str-chat__search-section-item__subtitle'),
+    ).toHaveTextContent('… persisted test results');
+  });
+
+  it.each([
+    ['a leading emoji', '🎉 great news match'],
+    ['a leading quote', '"Hello there match"'],
+  ])('does not count %s as a word before the match', async (_, text) => {
+    const {
+      channels: [channel],
+      client,
+      searchController,
+    } = await setup();
+    searchController.state.partialNext({ searchQuery: 'match' });
+    const { container } = renderRow({
+      client,
+      row: <SearchSectionMessageItem item={messageIn(channel, { text })} />,
+      searchController,
+    });
+
+    expect(
+      container.querySelector('.str-chat__search-section-item__subtitle'),
+    ).toHaveTextContent(text, { normalizeWhitespace: false });
+  });
+
+  it('keeps the whole text when the match is among its first words', async () => {
+    const {
+      channels: [channel],
+      client,
+      searchController,
+    } = await setup();
+    searchController.state.partialNext({ searchQuery: 'launch' });
+    const text = 'The big launch moves to Friday';
+    const { container } = renderRow({
+      client,
+      row: <SearchSectionMessageItem item={messageIn(channel, { text })} />,
+      searchController,
+    });
+
+    expect(
+      container.querySelector('.str-chat__search-section-item__subtitle'),
+    ).toHaveTextContent(text, { normalizeWhitespace: false });
   });
 
   it('keeps vowel signs and diacritics inside the words it marks', async () => {
@@ -523,16 +788,21 @@ describe('SearchSectionMessageItem', () => {
     expect(container.querySelector('mark')).not.toBeInTheDocument();
   });
 
-  it('opens the channel at the message', async () => {
+  it('opens the channel the client holds at the message, and lists it once the jump settles', async () => {
     const {
       channels: [channel],
       client,
     } = await setup();
     const item = messageIn(channel);
     const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
+    let resolveJump!: (jumped: boolean) => void;
     const jumpToMessage = vi
       .spyOn(channel.messagePaginator, 'jumpToMessage')
-      .mockResolvedValue(true);
+      .mockReturnValue(
+        new Promise((resolve) => {
+          resolveJump = resolve;
+        }),
+      );
     renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
 
     await act(() => {
@@ -543,9 +813,50 @@ describe('SearchSectionMessageItem', () => {
       channel,
       expect.objectContaining({ event: expect.anything() }),
     );
-    expect(ingest).toHaveBeenCalledWith(channel);
     expect(jumpToMessage).toHaveBeenCalledWith(item.id, { watchChannel: true });
+    expect(ingest).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveJump(true);
+      await Promise.resolve();
+    });
+    expect(ingest).toHaveBeenCalledWith(channel);
     expect(mockOpenThread).not.toHaveBeenCalled();
+  });
+
+  it("gets a channel the client doesn't hold only when opened", async () => {
+    const { client } = await setupWithoutChannels();
+    const channelResult = channelResultOf(groupChannelData());
+    const item = messageIn(channelResult);
+    const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
+    renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
+    expect(storedChannelCount(client)).toBe(0);
+    const jumpToMessage = mockJumpOnResolvedChannels(client, { loads: true });
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+
+    const [opened] = mockOpenChannel.mock.calls[0];
+    expect(opened.cid).toBe(channelResult.cid);
+    expect(client.channelManager.get(channelResult.cid)).toBe(opened);
+    expect(jumpToMessage).toHaveBeenCalledWith(item.id, { watchChannel: true });
+    await vi.waitFor(() => expect(ingest).toHaveBeenCalledWith(opened));
+  });
+
+  it("doesn't list a channel it got for the open when the jump fails to load it", async () => {
+    const { client } = await setupWithoutChannels();
+    const item = messageIn(channelResultOf(groupChannelData()));
+    const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
+    renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
+    const jumpToMessage = mockJumpOnResolvedChannels(client, { loads: false });
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+
+    await vi.waitFor(() => expect(jumpToMessage).toHaveBeenCalledTimes(1));
+    await act(() => Promise.resolve());
+    expect(ingest).not.toHaveBeenCalled();
   });
 
   it('keeps the jump\'s own notice, and only removes "Opening…", when the jump fails', async () => {
@@ -748,6 +1059,19 @@ describe('SearchSectionMessageItem', () => {
     expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it("stores no channel to look up the selected state of a channel it doesn't hold", async () => {
+    const { client } = await setupWithoutChannels();
+    const channelResult = channelResultOf(groupChannelData());
+    mockIsChannelActive.mockImplementation((cid) => cid === channelResult.cid);
+    renderRow({
+      client,
+      row: <SearchSectionMessageItem item={messageIn(channelResult)} />,
+    });
+
+    expect(screen.getByRole('option')).not.toHaveAttribute('aria-selected');
+    expect(storedChannelCount(client)).toBe(0);
+  });
+
   it('is not selected while its channel is open at another message', async () => {
     const {
       channels: [channel],
@@ -757,21 +1081,6 @@ describe('SearchSectionMessageItem', () => {
     renderRow({ client, row: <SearchSectionMessageItem item={messageIn(channel)} /> });
 
     expect(screen.getByRole('option')).not.toHaveAttribute('aria-selected');
-  });
-
-  it('stops showing once its channel ends', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await setup();
-    renderRow({ client, row: <SearchSectionMessageItem item={messageIn(channel)} /> });
-    expect(screen.getByRole('option')).toBeInTheDocument();
-
-    act(() => {
-      client.dispatchEvent({ cid: channel.cid, type: 'channel.deleted' } as never);
-    });
-
-    expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
   it('has no accessibility violations', async () => {
@@ -791,6 +1100,7 @@ describe('SearchSectionMessageItem', () => {
 describe('opening feedback of the rows', () => {
   const replyIn = (channel: StreamChannel, overrides: Record<string, unknown> = {}) =>
     generateMessage({
+      channel: resultOf(channel),
       cid: channel.cid,
       text: 'Can you ask Mateo about the launch date?',
       user: ann,
@@ -828,7 +1138,7 @@ describe('opening feedback of the rows', () => {
         }),
       )
       .mockResolvedValueOnce(channel);
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    renderRow({ client, row: <SearchSectionChannelItem item={resultOf(channel)} /> });
     vi.useFakeTimers();
 
     fireEvent.click(screen.getByRole('option'));
@@ -941,8 +1251,8 @@ describe('opening feedback of the rows', () => {
       client,
       row: (
         <>
-          <SearchSectionChannelItem item={group} />
-          <SearchSectionChannelItem item={direct} />
+          <SearchSectionChannelItem item={resultOf(group)} />
+          <SearchSectionChannelItem item={resultOf(direct)} />
         </>
       ),
     });
@@ -986,7 +1296,7 @@ describe('opening feedback of the rows', () => {
           rejects.push(reject);
         }),
     );
-    renderRow({ client, row: <SearchSectionChannelItem item={channel} /> });
+    renderRow({ client, row: <SearchSectionChannelItem item={resultOf(channel)} /> });
     vi.useFakeTimers();
 
     fireEvent.click(screen.getByRole('option'));
@@ -1022,7 +1332,7 @@ describe('opening feedback of the rows', () => {
     );
     renderRow({
       client,
-      row: <SearchSectionChannelItem item={channel} />,
+      row: <SearchSectionChannelItem item={resultOf(channel)} />,
       searchController,
     });
     vi.useFakeTimers();
@@ -1052,7 +1362,7 @@ describe('opening feedback of the rows', () => {
     vi.spyOn(channel, 'watch').mockReturnValue(new Promise(() => null));
     renderRow({
       client,
-      row: <SearchSectionChannelItem item={channel} />,
+      row: <SearchSectionChannelItem item={resultOf(channel)} />,
       searchController,
     });
     vi.useFakeTimers();
@@ -1083,7 +1393,7 @@ describe('opening feedback of the rows', () => {
     );
     renderRow({
       client,
-      row: <SearchSectionChannelItem item={channel} />,
+      row: <SearchSectionChannelItem item={resultOf(channel)} />,
       searchController,
     });
     vi.useFakeTimers();
@@ -1123,7 +1433,7 @@ describe('opening feedback of the rows', () => {
       row: (
         <>
           <SearchSectionMessageItem item={replyIn(group, { parent_id: 'parent-1' })} />
-          <SearchSectionChannelItem item={direct} />
+          <SearchSectionChannelItem item={resultOf(direct)} />
         </>
       ),
     });

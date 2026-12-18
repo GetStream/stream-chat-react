@@ -1,14 +1,20 @@
 import React, { useCallback, useMemo } from 'react';
 import { convertTimestampToDate } from 'stream-chat';
 import type {
-  ChannelLifecycleState,
-  ChannelResponse,
   MessageFocusSignalState,
-  MessageResponse,
   SearchControllerState,
+  SearchResultMessage,
 } from 'stream-chat';
 
+import { channelDisplayStateFromResponse } from './channelDisplayStateFromResponse';
 import { highlightQueryWords } from './highlightQueryWords';
+
+/**
+ * The message text is one line cut at its end. When the first match comes later, the line starts
+ * shortly before it, after "…": at most 2 words and 18 characters, so the matched word stays in
+ * view in a narrow panel.
+ */
+const MESSAGE_SNIPPET = { charsBeforeMatch: 18, wordsBeforeMatch: 2 };
 import { useSearchResultOpenFeedback } from '../../hooks/useSearchResultOpenFeedback';
 import {
   Avatar as DefaultAvatar,
@@ -29,13 +35,9 @@ import { getDateString } from '../../../../i18n/utils';
 import { useStateStore } from '../../../../store';
 
 export type SearchSectionMessageItemProps = {
-  /** The message search result, carrying the channel it was found in. */
-  item: MessageResponse & { channel?: ChannelResponse };
+  /** The message search result, carrying the channel it was found in, with its members. */
+  item: SearchResultMessage;
 };
-
-const pendingDisposalSelector = (state: ChannelLifecycleState) => ({
-  pendingDisposal: state.pendingDisposal,
-});
 
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   focusedMessageId: state.signal?.messageId,
@@ -51,7 +53,8 @@ const searchQuerySelector = (state: SearchControllerState) => ({
  * message shows the channel in the sender's place. Selecting it jumps to the message: in its
  * thread for a thread reply, in its channel otherwise.
  *
- * Draws nothing for a message whose channel the search did not store.
+ * Drawn from the result and its `channel`, so it stores no channel; draws nothing for a result
+ * without one. Selecting it gets the `Channel` then.
  */
 export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps) => {
   const { channelManager, client, searchController } = useChatContext();
@@ -62,25 +65,18 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
   const { Avatar = DefaultAvatar, extractDisplayInfo = defaultExtractDisplayInfo } =
     useComponentContext();
 
-  // Looked up, not created: the search stores every result's channel and keeps it while the
-  // search is active. A message without a stored channel shows no row.
-  const cid = item.cid ?? item.channel?.cid;
-  const storedChannel = cid ? channelManager.get(cid) : undefined;
-  // An ended channel (deleted, user removed, logout) leaves the store without re-rendering this
-  // row, so the row subscribes to its disposal state and renders nothing once it is pending.
-  const { pendingDisposal } = useStateStore(
-    storedChannel?.state,
-    pendingDisposalSelector,
-  ) ?? { pendingDisposal: false };
-  const channel = storedChannel && !pendingDisposal ? storedChannel : undefined;
-
+  const resultChannel = item.channel;
+  const fallbackDisplayState = useMemo(
+    () => (resultChannel ? channelDisplayStateFromResponse(resultChannel) : undefined),
+    [resultChannel],
+  );
   const {
     avatarName,
     displayImage,
     displayTitle,
     groupChannelDisplayInfo,
     isGroupChannel,
-  } = useChannelPreviewInfo({ channel });
+  } = useChannelPreviewInfo({ channel: undefined, fallbackDisplayState });
   const { searchQuery } = useStateStore(searchController.state, searchQuerySelector);
 
   const parentId = item.parent_id;
@@ -88,12 +84,15 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
 
   // Selected while its channel (a reply: its thread) is open and focused on this message.
   const threadOpen = !!parentId && isThreadActive(parentId);
-  const channelOpen = !parentId && isChannelActive(channel?.cid);
+  const channelOpen = !parentId && isChannelActive(resultChannel?.cid);
+  // The focus signal lives on the open instance. Both lookups only read, and never store.
   const openThreadInstance = threadOpen ? client.threads.get(parentId) : undefined;
+  const openChannelInstance =
+    channelOpen && resultChannel ? channelManager.get(resultChannel.cid) : undefined;
   const { focusedMessageId } = useStateStore(
     parentId
       ? openThreadInstance?.messagePaginator.messageFocusSignal
-      : channel?.messagePaginator.messageFocusSignal,
+      : openChannelInstance?.messagePaginator.messageFocusSignal,
     messageFocusSignalSelector,
   ) ?? { focusedMessageId: undefined };
   const selected = (threadOpen || channelOpen) && focusedMessageId === item.id;
@@ -128,9 +127,7 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
 
   const handleSelect = useCallback(
     (event: React.MouseEvent) => {
-      // Read at click time: the rendered instance may have ended since.
-      const current = cid ? channelManager.get(cid) : undefined;
-      if (!current || current.pendingDisposal) return;
+      if (!resultChannel) return;
       // Kept now: React clears `currentTarget` once the click has been dispatched.
       const row = event.currentTarget;
       if (parentId) {
@@ -140,16 +137,33 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
         return;
       }
       void runOpen(() => {
-        openChannel(current, { event });
-        channelManager.ingestChannel(current);
+        // The instance the app already holds for the channel, else a new one, stored now: only a
+        // click stores a channel.
+        const channel = client.channel(resultChannel.type, resultChannel.id);
+        openChannel(channel, { event });
         // One request loads the page around the message and the channel state, and watches a
         // channel not watched yet (e.g. one a thread created), so it receives its events. A failed
         // jump resolves `false` with the LLC's own notice, in the message list the user now sees,
-        // so it takes away "Opening…" and adds no "Couldn't open".
-        return current.messagePaginator.jumpToMessage(item.id, { watchChannel: true });
+        // so it takes away "Opening…" and adds no "Couldn't open". The channel is listed once the
+        // jump settles, and only with its data loaded: the lists match a channel by its data, and a
+        // failed request leaves a new instance without any.
+        return channel.messagePaginator
+          .jumpToMessage(item.id, { watchChannel: true })
+          .then(() => {
+            if (channel.initialized) channelManager.ingestChannel(channel);
+          });
       }, row);
     },
-    [channelManager, cid, item.id, openChannel, openReplyInThread, parentId, runOpen],
+    [
+      channelManager,
+      client,
+      item.id,
+      openChannel,
+      openReplyInThread,
+      parentId,
+      resultChannel,
+      runOpen,
+    ],
   );
 
   const normalizedTimestamp = item.created_at
@@ -169,7 +183,7 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
   const senderName = item.user?.name || item.user?.id || '';
   const text = item.text ?? '';
   const highlightedText = useMemo(
-    () => highlightQueryWords(text, searchQuery),
+    () => highlightQueryWords(text, searchQuery, MESSAGE_SNIPPET),
     [searchQuery, text],
   );
 
@@ -245,7 +259,7 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
     [accessibleLabel, handleSelect, selected],
   );
 
-  if (!channel) return null;
+  if (!resultChannel) return null;
 
   const title = isSystemMessage ? (
     channelTitle
