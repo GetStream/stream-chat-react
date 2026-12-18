@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
   PaginatorState,
   PollVoteResponseData,
@@ -7,10 +7,20 @@ import type {
 
 import { useFirstPageLoadRetry } from '../../ListStates/hooks';
 import { getFirstPageLoadError } from '../../ListStates/utils';
-import { usePollContext, useTranslationContext } from '../../../context';
+import { useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
 
+type PollVotesList = { paginator: PollVotesPaginator; unregister: () => void };
+
 const NO_VOTES: PollVoteResponseData[] = [];
+
+const LIST_NOT_CREATED = {
+  firstPageLoadError: undefined,
+  hasMoreTail: true,
+  isLoading: true,
+  items: undefined,
+  lastQueryError: undefined,
+};
 
 const paginatorStateSelector = (state: PaginatorState<PollVoteResponseData>) => ({
   firstPageLoadError: getFirstPageLoadError(state),
@@ -20,31 +30,38 @@ const paginatorStateSelector = (state: PaginatorState<PollVoteResponseData>) => 
   lastQueryError: state.lastQueryError,
 });
 
+const reloadNothing = () => Promise.resolve();
+
 export const usePollVotesPaginator = (
-  paginator: PollVotesPaginator,
+  createList: () => PollVotesList,
   loadedMessage: string,
 ) => {
-  const { poll } = usePollContext();
   const { t } = useTranslationContext();
 
+  const [paginator, setPaginator] = useState<PollVotesPaginator>();
+
   const { firstPageLoadError, hasMoreTail, isLoading, items, lastQueryError } =
-    useStateStore(paginator.state, paginatorStateSelector);
+    useStateStore(paginator?.state, paginatorStateSelector) ?? LIST_NOT_CREATED;
   const firstPageLoadRetry = useFirstPageLoadRetry({
     failedMessage: t('listStates.loadError.text', "Couldn't load the list"),
     firstPageLoadError,
     loadedMessage,
-    paginator,
-    reload: paginator.reload,
+    paginator: paginator ?? LIST_NOT_CREATED,
+    reload: paginator?.reload ?? reloadNothing,
   });
 
   const loadMore = useCallback(async () => {
-    await paginator.toTail();
+    await paginator?.toTail();
   }, [paginator]);
 
-  useEffect(() => poll.registerVotesPaginator(paginator), [paginator, poll]);
+  useEffect(() => {
+    const list = createList();
+    setPaginator(list.paginator);
+    return list.unregister;
+  }, [createList]);
 
   useEffect(() => {
-    paginator.toTail();
+    paginator?.toTail();
   }, [paginator]);
 
   return {

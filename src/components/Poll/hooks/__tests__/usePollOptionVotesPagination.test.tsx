@@ -172,7 +172,7 @@ describe('usePollOptionVotesPagination', () => {
     });
   });
 
-  it('breaks ties of newest first by paginationParams.sort', async () => {
+  it('orders by paginationParams.sort in place of newest first', async () => {
     const byVoter = [{ direction: 1, field: 'user_id' }];
     const { queryPollVotesSpy, result } = await renderOptionVotesPagination({
       getPaginationParams: (optionId) => ({
@@ -183,10 +183,7 @@ describe('usePollOptionVotesPagination', () => {
     });
     await vi.waitFor(() => expect(result.current.votes).toEqual([firstOptionVote]));
 
-    expect(queryPollVotesSpy.mock.calls[0][1]?.sort).toEqual([
-      ...NEWEST_FIRST,
-      ...byVoter,
-    ]);
+    expect(queryPollVotesSpy.mock.calls[0][1]?.sort).toEqual(byVoter);
   });
 
   it('starts at the newest page when paginationParams.options holds a cursor', async () => {

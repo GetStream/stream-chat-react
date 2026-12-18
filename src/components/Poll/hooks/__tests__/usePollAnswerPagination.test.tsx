@@ -171,7 +171,7 @@ describe('usePollAnswerPagination', () => {
     });
   });
 
-  it('breaks ties of the latest activity by paginationParams.sort', async () => {
+  it('orders by paginationParams.sort in place of the latest activity', async () => {
     const oldestFirst = [{ direction: 1, field: 'created_at' }];
     const { queryPollVotesSpy, result } = await renderAnswerPagination({
       getPaginationParams: () => ({ sort: oldestFirst }),
@@ -179,10 +179,7 @@ describe('usePollAnswerPagination', () => {
     });
     await vi.waitFor(() => expect(result.current.answers).toEqual([firstAnswer]));
 
-    expect(queryPollVotesSpy.mock.calls[0][1]?.sort).toEqual([
-      ...LATEST_ACTIVITY_FIRST,
-      ...oldestFirst,
-    ]);
+    expect(queryPollVotesSpy.mock.calls[0][1]?.sort).toEqual(oldestFirst);
   });
 
   it('starts at the newest page when paginationParams.options holds a cursor', async () => {

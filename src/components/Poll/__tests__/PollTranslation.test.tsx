@@ -60,15 +60,12 @@ const answer = {
   user: { id: 'commenter', name: 'Commenter' },
 };
 
-const makePoll = () =>
-  new Poll({
-    client: fromPartial<StreamChat>({
-      queryPollVotes: vi
-        .fn<StreamChat['queryPollVotes']>()
-        .mockResolvedValue(fromPartial({ next: undefined, votes: [answer] })),
-    }),
-    poll: pollData,
-  });
+const makePoll = (client: StreamChat) => {
+  vi.spyOn(client, 'queryPollVotes').mockResolvedValue(
+    fromPartial({ next: undefined, votes: [answer] }),
+  );
+  return new Poll({ client, poll: pollData });
+};
 
 const channel = fromPartial<Channel>({
   cid: 'messaging:poll-translation-test',
@@ -93,7 +90,7 @@ describe('poll translations', () => {
     userLanguage: string;
     withMessage?: boolean;
   }) => {
-    const poll = makePoll();
+    const poll = makePoll(chatClient);
     const content = (
       <PollProvider poll={poll} translationView={translationView}>
         {children ?? (
