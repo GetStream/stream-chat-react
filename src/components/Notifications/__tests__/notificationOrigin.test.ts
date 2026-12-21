@@ -253,23 +253,6 @@ describe('the panel implied by the list a notification comes from', () => {
     expect(isNotificationForPanel(raisedInThread, 'channel')).toBe(false);
   });
 
-  it('routes a notification raised for a reply list to the thread panel', () => {
-    const raisedForReplies = contextNotification({
-      channel: {},
-      messageId: 'm1',
-      parentMessageId: 'p1',
-    });
-
-    expect(getNotificationTargetPanels(raisedForReplies)).toEqual(['thread']);
-    expect(isNotificationForPanel(raisedForReplies, 'thread')).toBe(true);
-  });
-
-  it('implies no panel for an empty parentMessageId', () => {
-    expect(
-      getNotificationTargetPanels(contextNotification({ parentMessageId: '' })),
-    ).toEqual([]);
-  });
-
   it('implies no panel from a channel alone, so the fallback panel applies', () => {
     const raisedForChannel = contextNotification({ channel: {}, messageId: 'm1' });
 
@@ -292,7 +275,6 @@ describe('the panel implied by the list a notification comes from', () => {
   it('is outranked by the composer that raised the notification', () => {
     const raisedByChannelComposer = contextNotification({
       composer: { contextType: 'channel' },
-      parentMessageId: 'p1',
       thread: {},
     });
 

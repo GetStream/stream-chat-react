@@ -54,13 +54,13 @@ export const getNotificationTargetPanels = (
     .filter(isNonEmptyString) as NotificationTargetPanel[];
   if (targetTagPanels.length > 0) return Array.from(new Set(targetTagPanels));
 
-  const { composer, panel, parentMessageId, thread } = notification.origin.context ?? {};
+  const { composer, panel, thread } = notification.origin.context ?? {};
   if (isNonEmptyString(panel)) return [panel as NotificationTargetPanel];
 
   const { contextType } = (composer ?? {}) as { contextType?: unknown };
   if (contextType === 'thread' || contextType === 'channel') return [contextType];
 
-  if (thread || isNonEmptyString(parentMessageId)) return ['thread'];
+  if (thread) return ['thread'];
 
   return [];
 };
