@@ -1,0 +1,1 @@
+export const DEFAULT_SLOT_HISTORY_LIMIT = 50;

@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import React, { useEffect } from 'react';
+import type { MessageComposer as MessageComposerController } from 'stream-chat';
 
 import { MessageComposerUI as DefaultMessageComposerUI } from './MessageComposerUI';
 import { useMessageComposerController } from './hooks';
@@ -82,6 +83,25 @@ export type MessageComposerProps = {
   shouldSubmit?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => boolean;
 };
 
+/**
+ * How many mounted `<MessageComposer/>` components show each composer controller. The unmount
+ * cleanup clears a controller only when none does, so one still on screen (e.g. after StrictMode's
+ * remount) keeps its composition.
+ */
+const onScreenCounts = new WeakMap<MessageComposerController, number>();
+
+/** Counts the controller as shown by one more mounted `<MessageComposer/>`; returns the release. */
+const markOnScreen = (controller: MessageComposerController) => {
+  onScreenCounts.set(controller, (onScreenCounts.get(controller) ?? 0) + 1);
+  return () => {
+    onScreenCounts.set(controller, (onScreenCounts.get(controller) ?? 1) - 1);
+  };
+};
+
+/** Whether a mounted `<MessageComposer/>` shows the controller. */
+const isOnScreen = (controller: MessageComposerController) =>
+  (onScreenCounts.get(controller) ?? 0) > 0;
+
 const MessageComposerProvider = (props: PropsWithChildren<MessageComposerProps>) => {
   const messageComposerBindings = useMessageComposerBindings(props);
 
@@ -93,8 +113,10 @@ const MessageComposerProvider = (props: PropsWithChildren<MessageComposerProps>)
   const messageComposer = useMessageComposerController();
   const suppliedComposer = useMessageComposerControllerContext();
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const releaseOnScreen = markOnScreen(messageComposer);
+    return () => {
+      releaseOnScreen();
       // `createDraft` already skips edits and composers with drafts disabled.
       const draftSaved = messageComposer.createDraft().catch(console.error);
       // Only the thread's or channel's own composer is cleared here. One supplied through
@@ -103,11 +125,11 @@ const MessageComposerProvider = (props: PropsWithChildren<MessageComposerProps>)
       // Mode).
       if (messageComposer === suppliedComposer) return;
       draftSaved.finally(() => {
-        if (!messageComposer.editedScheduledMessage) messageComposer.clear();
+        if (isOnScreen(messageComposer) || messageComposer.editedScheduledMessage) return;
+        messageComposer.clear();
       });
-    },
-    [messageComposer, suppliedComposer],
-  );
+    };
+  }, [messageComposer, suppliedComposer]);
 
   useEffect(() => {
     const threadId = messageComposer.threadId;
