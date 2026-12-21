@@ -1809,6 +1809,32 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@stream-io/react-perf-host@workspace:perf/host":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/react-perf-host@workspace:perf/host"
+  dependencies:
+    "@types/react": "npm:^19.2.15"
+    "@types/react-dom": "npm:^19.2.3"
+    "@vitejs/plugin-react": "npm:^6.0.3"
+    react: "npm:^19.2.6"
+    react-dom: "npm:^19.2.6"
+    stream-chat: "npm:^10.6.0"
+    stream-chat-react: "workspace:^"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.1.3"
+  languageName: unknown
+  linkType: soft
+
+"@stream-io/react-perf-runner@workspace:perf/runner":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/react-perf-runner@workspace:perf/runner"
+  dependencies:
+    "@types/node": "npm:^24.13.3"
+    playwright: "npm:1.60.0"
+    typescript: "npm:^6.0.3"
+  languageName: unknown
+  linkType: soft
+
 "@stream-io/state-store@npm:^1.2.0, @stream-io/state-store@npm:^1.4.0, @stream-io/state-store@npm:^1.4.1":
   version: 1.4.1
   resolution: "@stream-io/state-store@npm:1.4.1"
@@ -9086,7 +9112,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rolldown@npm:~1.5.0":
+"rolldown@npm:~1.5.0, rolldown@npm:~1.5.1":
   version: 1.5.1
   resolution: "rolldown@npm:1.5.1"
   dependencies:
@@ -10818,6 +10844,66 @@ __metadata:
   bin:
     vite: bin/vite.js
   checksum: 10c0/530e87079b868977a06654ce9905797fff8860e0e76dc5344ae4ad8388eb3d77683df3e704d03b5861d9a3bac76220f77ddd7ceea633b6544c1036e51708d80c
+  languageName: node
+  linkType: hard
+
+"vite@npm:^8.1.3":
+  version: 8.4.5
+  resolution: "vite@npm:8.4.5"
+  dependencies:
+    fsevents: "npm:~2.3.3"
+    lightningcss: "npm:^1.33.0"
+    napi-windows-process-start-time: "npm:^0.1.0"
+    picomatch: "npm:^4.0.7"
+    postcss: "npm:^8.5.35"
+    rolldown: "npm:~1.5.1"
+    tinyglobby: "npm:^0.2.17"
+  peerDependencies:
+    "@types/node": ^20.19.0 || >=22.12.0
+    "@vitejs/devtools": ^0.7.1 || ^0.8.0 || ^0.9.0
+    esbuild: ^0.27.0 || ^0.28.0
+    jiti: ">=1.21.0"
+    less: ^4.0.0
+    sass: ^1.70.0
+    sass-embedded: ^1.70.0
+    stylus: ">=0.54.8"
+    sugarss: ^5.0.0
+    terser: ^5.16.0
+    tsx: ^4.8.1
+    yaml: ^2.4.2
+  dependenciesMeta:
+    fsevents:
+      optional: true
+    napi-windows-process-start-time:
+      optional: true
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+    "@vitejs/devtools":
+      optional: true
+    esbuild:
+      optional: true
+    jiti:
+      optional: true
+    less:
+      optional: true
+    sass:
+      optional: true
+    sass-embedded:
+      optional: true
+    stylus:
+      optional: true
+    sugarss:
+      optional: true
+    terser:
+      optional: true
+    tsx:
+      optional: true
+    yaml:
+      optional: true
+  bin:
+    vite: bin/vite.js
+  checksum: 10c0/b6fb5992dc32e1f11d71be35e02094b2bdf539633b5d93a744714b16af6792e2e4eca4fa854ae98962d59a508d5f05d402351f35e7e1b884c50970e17e00ad1a
   languageName: node
   linkType: hard
 

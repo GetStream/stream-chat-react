@@ -8,7 +8,7 @@ Agents should prioritize API stability and high test coverage when changing code
 
 ## Repository purpose
 
-Stream's React Chat SDK — React components, hooks and contexts for building chat UIs on the Stream Chat API. The published package (`stream-chat-react`) lives at the repo root; `examples/*` are private Yarn workspaces consuming it via `workspace:^`.
+Stream's React Chat SDK — React components, hooks and contexts for building chat UIs on the Stream Chat API. The published package (`stream-chat-react`) lives at the repo root; `examples/*` and `perf/*` are private Yarn workspaces consuming it via `workspace:^`.
 
 This is the **v15** line, developed on `master` and published under npm `latest`. The v14 maintenance line lives on `release-v14` (npm `release-v14`). It is built on `stream-chat` v10 (the "LLC"), which owns message, thread and composer state; this package renders it.
 
@@ -29,9 +29,9 @@ The public API, as the SDK uses it, is fine. Tooling and agent skills that need 
 - **Language:** TypeScript + React
 - **Runtime:** Node 24 (`.nvmrc` — use `nvm use`)
 - **Package manager:** Yarn 4 (Berry). The binary is committed under `.yarn/releases/` and activated via `yarnPath` in `.yarnrc.yml`. Any globally installed `yarn` (even classic 1.x) acts only as a launcher — no Corepack required.
-- **Workspaces:** Yarn workspaces monorepo (`examples/*`)
+- **Workspaces:** Yarn workspaces monorepo (`examples/*`, `perf/*`)
 - **Dependency versions:** read them from `package.json` (`peerDependencies`, `dependencies`, `devDependencies`). They change with every release, so they are not repeated here.
-- **Testing:** Vitest + React Testing Library (+ `vitest-axe` for a11y). There is no Jest and no Playwright/e2e suite in this repo.
+- **Testing:** Vitest + React Testing Library (+ `vitest-axe` for a11y). There is no Jest and no e2e test suite. Playwright drives only the performance harness in `perf/` (see `perf/README.md`).
 - **Bundler:** Vite 8 / Rolldown (library mode); `tsc` emits declarations only
 - **Styles:** Sass compiled to `dist/css/`. Consumers override via CSS layers (see README) — never edit compiled CSS.
 - **i18n:** the runtime is `@stream-io/i18n` (a regular dependency); this package owns only its key catalog and bindings
@@ -51,6 +51,7 @@ Respect repo-specific rules. Do not suppress lint rules broadly; justify and sco
 - `src/plugins/` — separately exported entry points: `ChannelDetail`, `Emojis`, `SlotGeometry`, `SlotLayout`, `encoders`
 - `scripts/` — build/validation scripts
 - `examples/` — private example workspaces: `examples/tutorial` (one folder per tutorial step), `examples/vite` (complete app), `examples/cookbook` (the base app and code of the docs' UI Cookbook recipes; see `.agents/skills/react-ui-cookbook/SKILL.md`)
+- `perf/` — private performance harness workspaces, never published: `perf/host` (a chat page using the SDK's `dist/`) and `perf/runner` (drives it in Chromium and records results); see `perf/README.md`
 - `ai-docs/` — integrator-facing migration guides (`ai-migration-v14-v15.md`, `i18n-v15-migration.md`, `instance-configuration.md`, …) and the hand-reviewed `i18n-v15-key-map.json`
 - `developers/` — dev notes (`BRANCHES.md`, `COMMIT.md`, `DEPRECATIONS.md`, `DEVELOPMENT.md`, `DOCUMENTATION.md`, `PATTERNS.md`, `PR.md`, `RELEASE.md`)
 
@@ -59,7 +60,7 @@ Use the closest folder's patterns and conventions when editing.
 ## Essential commands
 
 ```bash
-yarn install              # Root + examples/* workspaces
+yarn install              # Root + examples/* and perf/* workspaces
 
 # Build
 yarn build                # clean + 4 parallel steps (translations, vite, tsc types, sass)
@@ -97,6 +98,11 @@ yarn start:tutorial       # @stream-io/stream-chat-react-tutorial dev server
 yarn start:vite           # @stream-io/stream-chat-react-vite dev server
 yarn start:cookbook       # @stream-io/stream-chat-react-cookbook dev server (UI Cookbook recipes)
 yarn examples:build       # build all example workspaces
+
+# Performance harness (perf/README.md)
+yarn workspace @stream-io/react-perf-runner test   # runner unit tests + scenario contract
+yarn workspace @stream-io/react-perf-runner perf renders ml-09 --replay --offline --build profiling --baseline check
+                          # one render-gate replay (run `yarn build` first)
 ```
 
 **`yarn types` checks `src` only.** `tsconfig.lib.json` excludes `__tests__`, `mock-builders` and `stories`. CI runs it in the lint job, and `yarn build` compiles the same config, so type errors under `src/` fail CI twice over. `yarn types:tests` (`tsconfig.test.json`) is red repo-wide with over a thousand pre-existing errors — treat its output as advisory and compare against a baseline rather than expecting zero.
@@ -469,7 +475,7 @@ Follow `.github/pull_request_template.md` (Goal / Implementation details / UI Ch
 - [ ] Screenshots (before/after) for UI changes
 - [ ] Public API changes documented
 
-**CI** (`.github/workflows/ci.yml`, on every PR): lint (`yarn lint`, `yarn types`, `yarn types:scripts`) · build + `validate-cjs` + `validate-esm` + `keys.ts` drift check + `yarn examples:build` · `yarn coverage` → Codecov · deploy `examples/vite` to Vercel. `pr-check.yml` lints the PR title; `size.yml` reports bundle size.
+**CI** (`.github/workflows/ci.yml`, on every PR): lint (`yarn lint`, `yarn types`, `yarn types:scripts`) · build + `validate-cjs` + `validate-esm` + `keys.ts` drift check + `yarn examples:build` · `yarn coverage` → Codecov · deploy `examples/vite` to Vercel. `pr-check.yml` lints the PR title; `size.yml` reports bundle size. `perf.yml` (PRs touching `src/**`, `perf/**`, `package.json` or `yarn.lock`) runs the perf runner's tests and the render gate: four recorded replays whose untargeted rows per commit must not rise above `perf/runner/fixtures/baseline.json`. `perf-nightly.yml` runs the full perf suite on a self-hosted machine.
 
 **Release:** automated via semantic-release (`.releaserc.json`) from commit messages.
 
