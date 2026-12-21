@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     name: Scenario contract
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +34,7 @@ jobs:
       - run: yarn workspace @stream-io/react-perf-runner test
 
   renders:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     name: Render gate (ML-09, ML-11, CL-07, ML-08)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
