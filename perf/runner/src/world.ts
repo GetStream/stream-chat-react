@@ -15,6 +15,11 @@ export type World = {
 };
 
 const STREAM = /(^|\.)stream-io-api\.com$/;
+const FIXTURE_AVATARS = /^https:\/\/example\.com\/perf-avatars\//;
+const AVATAR_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 /** Starts capturing; call before `page.goto`. The returned object fills as the page loads. */
 export const recordWorld = (page: Page): World => {
@@ -75,6 +80,9 @@ export const serveWorld = async (page: Page, world: World) => {
         status: hit?.status ?? 200,
       });
     },
+  );
+  await page.route(FIXTURE_AVATARS, (route) =>
+    route.fulfill({ body: AVATAR_PNG, contentType: 'image/png', status: 200 }),
   );
   const greeting = world.ws[0];
   if (!greeting) throw new Error('the fixture holds no WebSocket greeting: re-record it');
