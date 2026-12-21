@@ -15,7 +15,8 @@ export type ChannelListItemActionButtonsProps = {
   /**
    * The row's actions. Defaults to `defaultChannelActionSet`; filter, reorder or extend it.
    * Filtered by `useBaseChannelActionSetFilter`. Quick and dropdown items render in set order; the
-   * first `quick-dropdown-toggle` renders before the quick actions.
+   * first `quick-dropdown-toggle` renders before the quick actions. Add `markUnreadChannelAction`
+   * to offer "Mark as Unread".
    */
   channelActionSet?: ChannelActionSetItem[];
 };

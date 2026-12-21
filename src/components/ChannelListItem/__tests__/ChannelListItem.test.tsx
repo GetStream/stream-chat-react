@@ -1,6 +1,12 @@
 import React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
-import type { Channel, LocalMessage, StreamChat, UserResponse } from 'stream-chat';
+import type {
+  Channel,
+  ChannelStateData,
+  LocalMessage,
+  StreamChat,
+  UserResponse,
+} from 'stream-chat';
 import { act, render, type RenderResult, screen, waitFor } from '@testing-library/react';
 
 import { ChannelAvatar } from '../../Avatar';
@@ -54,6 +60,7 @@ const PreviewUIComponent = (props: ChannelListItemUIProps) => (
       {props.previewedMessage ? props.previewedMessage.text : EMPTY_CHANNEL_PREVIEW_TEXT}
     </div>
     <div data-testid='pinned'>{String(!!props.pinned)}</div>
+    <div data-testid='soft-unread'>{String(props.softUnread)}</div>
   </>
 );
 // The badge reads `read[ownUserId].unread_messages`, which `countUnread()` returns, so tests seed
@@ -69,6 +76,36 @@ const seedUnreadCount = (
       ...read,
       [forUser.id]: { ...read[forUser.id], unread_messages, user: forUser },
     },
+  });
+};
+
+// The dot reads `read[ownUserId].soft_unread`, which `channel.state.softUnread` returns.
+const seedSoftUnread = (
+  channel: Channel,
+  soft_unread: boolean,
+  forUser: { id: string } = user,
+) => {
+  const { read } = channel.state.getLatestValue();
+  channel.state.partialNext({
+    read: {
+      ...read,
+      [forUser.id]: fromPartial<ChannelStateData['read'][string]>({
+        ...read[forUser.id],
+        soft_unread,
+        user: fromPartial<UserResponse>(forUser),
+      }),
+    },
+  });
+};
+
+const expectSoftUnreadToBe = async (
+  getByTestId: (id: string) => HTMLElement,
+  expectedValue: boolean,
+) => {
+  await waitFor(() => {
+    expect(getByTestId('soft-unread')).toHaveTextContent(
+      new RegExp(`^${expectedValue}$`),
+    );
   });
 };
 
@@ -779,6 +816,140 @@ describe('ChannelPreview', () => {
         });
       });
       await expectUnreadCountToBe(screen.getByTestId, eventPayload.unread_messages);
+    });
+  });
+
+  describe('softUnread', () => {
+    it('passes the flag on the first render', () => {
+      seedUnreadCount(c0, 0);
+      seedSoftUnread(c0, true);
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+
+      expect(getByTestId('soft-unread')).toHaveTextContent(/^true$/);
+    });
+
+    it('passes false on a channel without the flag', () => {
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+
+      expect(getByTestId('soft-unread')).toHaveTextContent(/^false$/);
+    });
+
+    it('follows the flag with no forced update', async () => {
+      seedUnreadCount(c0, 0);
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+      await expectSoftUnreadToBe(getByTestId, false);
+
+      act(() => {
+        seedSoftUnread(c0, true);
+      });
+      await expectSoftUnreadToBe(getByTestId, true);
+
+      act(() => {
+        seedSoftUnread(c0, false);
+      });
+      await expectSoftUnreadToBe(getByTestId, false);
+    });
+
+    it("ignores the flag on another user's read row", async () => {
+      seedUnreadCount(c0, 0);
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+
+      act(() => {
+        seedSoftUnread(c0, true, otherUser);
+      });
+
+      // Flushes the throttle's trailing call before asserting nothing moved.
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect(getByTestId('soft-unread')).toHaveTextContent(/^false$/);
+    });
+
+    it('takes the flag from a mark unread without a message', async () => {
+      seedUnreadCount(c0, 0);
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+      await expectSoftUnreadToBe(getByTestId, false);
+
+      await act(() => {
+        dispatchNotificationMarkUnread({
+          channel: c0,
+          client,
+          payload: {
+            first_unread_message_id: undefined,
+            soft_unread: true,
+            unread_channels: 1,
+            unread_messages: 0,
+          },
+          user: fromPartial<UserResponse>(user),
+        });
+      });
+
+      await expectSoftUnreadToBe(getByTestId, true);
+      await expectUnreadCountToBe(getByTestId, 0);
+    });
+
+    it('clears the flag when the channel is marked read', async () => {
+      seedUnreadCount(c0, 0);
+      seedSoftUnread(c0, true);
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+      await expectSoftUnreadToBe(getByTestId, true);
+
+      await act(() => {
+        dispatchNotificationMarkRead({
+          channel: c0,
+          client,
+          user: fromPartial<UserResponse>(user),
+        });
+      });
+
+      await expectSoftUnreadToBe(getByTestId, false);
+    });
+
+    it('passes false while the channel is muted, and the flag again once unmuted', async () => {
+      seedUnreadCount(c0, 0);
+      seedSoftUnread(c0, true);
+      act(() =>
+        c0.state.partialNext({
+          muteStatus: {
+            createdAt: convertDateToTimestamp(new Date()),
+            expiresAt: null,
+            muted: true,
+          },
+        }),
+      );
+      const { getByTestId } = renderComponent({ channel: c0 }, render);
+      await expectSoftUnreadToBe(getByTestId, false);
+
+      act(() =>
+        c0.state.partialNext({
+          muteStatus: { createdAt: null, expiresAt: null, muted: false },
+        }),
+      );
+      await expectSoftUnreadToBe(getByTestId, true);
+    });
+
+    it('draws the dot in the default row, never next to a count', async () => {
+      seedUnreadCount(c0, 0);
+      seedSoftUnread(c0, true);
+      const { container, getByTestId } = render(
+        <Chat client={client}>
+          <ChannelListItem channel={c0} />
+        </Chat>,
+      );
+      const dot = () =>
+        container.querySelector('.str-chat__channel-list-item__soft-unread-dot');
+
+      expect(dot()).toBeInTheDocument();
+      expect(
+        getByTestId('channel-list-item-button').getAttribute('aria-label'),
+      ).toContain('Marked as unread');
+
+      act(() => {
+        seedUnreadCount(c0, 2);
+      });
+
+      await waitFor(() => {
+        expect(getByTestId('unread-badge')).toHaveTextContent('2');
+      });
+      expect(dot()).not.toBeInTheDocument();
     });
   });
 
