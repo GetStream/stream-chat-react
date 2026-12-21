@@ -318,6 +318,9 @@ const MESSAGE_WINDOWS = {
   edit: { anyCapability: 'update-any-message', field: 'message_edit_window' },
 } as const;
 
+/** The action whose time window `isOwnMessageWindowExpired` checks. */
+export type OwnMessageWindowAction = keyof typeof MESSAGE_WINDOWS;
+
 /**
  * Whether the channel type's time limit for the author to edit or delete their own message has
  * passed (`message_edit_window` / `message_delete_window` in `channel.serverConfig`, in seconds).
@@ -337,7 +340,7 @@ const MESSAGE_WINDOWS = {
 export const isOwnMessageWindowExpired = (
   channel: Channel,
   message: LocalMessage,
-  action: keyof typeof MESSAGE_WINDOWS,
+  action: OwnMessageWindowAction,
 ): boolean => {
   const { anyCapability, field } = MESSAGE_WINDOWS[action];
   // Absent before the channel is queried and on backends without the field. 0 means no limit.
