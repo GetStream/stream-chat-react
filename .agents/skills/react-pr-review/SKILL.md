@@ -6,7 +6,9 @@ description:
   and complexity (the smallest, most modular change that solves the problem, the bundle delta),
   the SDK's own patterns (developers/PATTERNS.md), the stream-chat (LLC) service map, and a repro
   for every finding (an integration test or a run in the vite example) and the implementation
-  session's pushback before any PR comment is drafted. Once the PR is approved, merged or closed,
+  session's pushback before any PR comment is drafted. Flags behavior that the PR, its tests or its
+  docs present as intended but that looks like a bug, for the user to take to triage. Once the PR
+  is approved, merged or closed,
   offers to remove its worktrees and files, and removes them on the user's yes. Use when asked to
   review a stream-chat-react PR, branch or diff, to check a PR against the SDK's patterns or for
   breaking changes, or to draft or post review comments on one.
@@ -14,7 +16,7 @@ description:
 
 # Review a stream-chat-react PR
 
-This skill adds eight things to the native review. It does not replace it.
+This skill adds nine things to the native review. It does not replace it.
 
 1. The PR's aims, and for each one whether it is achieved, shown by evidence.
 2. A map of the change and a verification plan of every scenario the PR changes or could break,
@@ -27,6 +29,8 @@ This skill adds eight things to the native review. It does not replace it.
 6. The LLC architecture: which `stream-chat` service already owns what the PR touches.
 7. Evidence for every finding, from the PR's head commit, before a comment is drafted.
 8. Pushback from the session that implemented the PR, weighed against that evidence.
+9. Behavior described as intended that looks like a bug: listed for the user to take to triage,
+   even when it is not the PR's to fix.
 
 A finding without a repro is not posted, except as a question that says why it could not be tested.
 Comments are posted only when the user says so.
@@ -361,11 +365,40 @@ moves it to the pattern is welcome.
 - Is JSDoc a sentence or two on the whole contract, with `@param` / `@returns` only where the name
   and type don't say it, and `@example` only on public API?
 
+### Behavior described as a feature
+
+Read every place that says how the changed code behaves, and ask whether a user would call that
+behavior a bug or find it odd:
+
+- the PR body and the author's replies on the PR;
+- the ticket, and the tickets bundled with it;
+- the names and assertions of the PR's tests, and of existing tests it changes (an assertion
+  rewritten to expect new output is a description too);
+- JSDoc and comments in the diff;
+- `ai-docs/`, the README, and the docs pages the PR changes or links.
+
+A test, comment or reply that calls the behavior intended does not settle it. Flag it when it
+leaves the user worse off than they would expect: content that disappears, a state that is
+silently lost, a control that does nothing, a list that jumps. Flag it too when it differs from
+how the SDK behaves in the same situation elsewhere: the other list, the other host (channel or
+thread), React Native, or the docs.
+
+For example, a PR hides the played mark on voice messages that are not the last in their group,
+and the author says this is intended. A user who sends three voice notes in a row then never sees
+that the first two were played.
+
+Each such item gets a `T` code (step 8, "Outcome"): `T1`, `T2`, …. It is not a finding against
+the PR and does not block it, even when the PR introduced it. It is for the user to take to
+triage.
+
 ### Not findings
 
 - The overlapping avatars in the group avatar and the thread-replies stack are by design.
 - States before the connection handshake: no LLC query runs before `connection.ok`, so data from
   `me` (mutes, the user) is always there when a response is applied.
+
+Behavior described as intended is never dropped for that reason alone. If it looks like a bug, it
+is a triage item (above).
 
 ## 8. Verify
 
@@ -513,7 +546,12 @@ is the evidence.
 
 Give each candidate a code when its verification starts, whatever the outcome (confirmed,
 pre-existing, refuted): `F1`, `F2`, … for findings, `B1`, `B2`, … for breaking changes (step 5),
-`Q1`, `Q2`, … for kept questions. Aims keep their `A` codes from the map.
+`Q1`, `Q2`, … for kept questions, `T1`, `T2`, … for triage items (step 7, "Behavior described as
+a feature"). Aims keep their `A` codes from the map.
+
+A triage item needs a repro too: the scenario in the browser or a test that shows the behavior,
+and where it is described as intended (a link, a test name, a quote). Run the same scenario on the
+base, so the report can say whether the PR introduced the behavior or it was already there.
 A code stays with its item everywhere: the map, the drafts, the pushback request, the report and
 the page. A refuted item keeps its code, so a code is never reused.
 
@@ -626,7 +664,8 @@ review's own evidence comes first, so the author's view cannot shape it.
 
 - Draft only confirmed findings that were kept or downgraded in step 9 (at their new severity), plus
   the questions kept from step 8. Write the drafts to `review-<n>-comments.md` in the notes folder,
-  with their evidence and the refuted candidates.
+  with their evidence and the refuted candidates. Triage items are not drafted as PR comments: they
+  go to the user (Report, "For triage"), who decides where they are raised.
 - Each comment has: the line on the head SHA (GitHub takes inline comments only on lines inside the
   diff; for a line outside it, use the nearest changed line or the review body); the problem in one
   or two short sentences; the scenario; the evidence ("this test fails on `<sha>`: expected …, got
@@ -687,9 +726,13 @@ slot shows as a 478 px column`), never by the code alone.
 4. **To fix.** Each confirmed finding, most severe first, in one or two sentences: what goes wrong,
    the scenario that shows it, and the fix. Add the implementation session's pushback, when it
    gave any, and the finding's outcome (kept or downgraded).
-5. **Decided in implementation.** Findings set aside by a decision the implementation session
-   quoted (step 9), one line each with the quote.
-6. **Unverified.** What could not be checked, and why. Say here if the PR had no implementation
+5. **For triage.** Each triage item, in two or three sentences: the behavior a user sees and the
+   scenario that shows it, where it is described as intended (linked), why it looks like a bug,
+   and whether the base already behaves this way. Say "none found" when there are none.
+6. **Decided in implementation.** Findings set aside by a decision the implementation session
+   quoted (step 9), one line each with the quote. A decision that leaves behavior which looks like
+   a bug is listed under "For triage" as well.
+7. **Unverified.** What could not be checked, and why. Say here if the PR had no implementation
    session or it did not answer.
 
 ### Review page
@@ -712,8 +755,8 @@ scanned.
      blocked), and a facts table, one row per fact: PR, tickets (each linked, bundled ones marked),
      head (SHA, "the PR's latest commit"), base (SHA, "where the PR branches from `master`"),
      where it was verified, review date, pushback date. Under the verdict, a short list: what must
-     be fixed, and what the user or the maintainers decide, each item a linked code with its
-     title.
+     be fixed, what the user or the maintainers decide, and what goes to triage, each item a
+     linked code with its title.
    - **Aims:** the aims table, each status as a colored chip, the evidence in one line.
    - **Requirements:** one row per requirement from the report's list, in the same order, each
      with a pass, fail or unverified chip and the reason. No requirement is left out, passing ones
@@ -724,6 +767,9 @@ scanned.
      why), the implementation session's answer and the
      outcome (kept, downgraded) when it pushed back, and the drafted PR comment in a collapsed
      section.
+   - **For triage:** one card per triage item: the behavior and the scenario that shows it, where
+     it is described as intended (linked), why it looks like a bug, and the head and base result.
+     The card says plainly that the item does not block the PR.
    - **Verification plan:** every scenario from step 4.3 as a table, grouped by aim and by
      regression area, with the head and base result per combination as pass, fail or skipped
      chips.

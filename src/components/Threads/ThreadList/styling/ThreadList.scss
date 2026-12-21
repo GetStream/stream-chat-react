@@ -81,7 +81,7 @@
     align-items: center;
     gap: var(--str-chat__spacing-xs);
     border-radius: var(--str-chat__radius-none);
-    background: var(--background-core-surface);
+    background: var(--str-chat__background-core-surface-default);
     position: relative;
 
     & > .str-chat__icon {

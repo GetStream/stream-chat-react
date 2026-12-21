@@ -1,5 +1,6 @@
 import throttle from 'lodash.throttle';
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import type { Channel, LocalMessage, MessagePaginatorAggregateState } from 'stream-chat';
 
 import { useStateStore } from '../../store';
@@ -18,6 +19,7 @@ import {
 } from '../../context';
 import { useChannelMembershipState } from '../ChannelList';
 import { requireContext } from '../../context/requireContext';
+import { ChannelListItemContext } from '../../context/ChannelListItemContext';
 
 export type ChannelListItemUIProps = ChannelListItemProps & {
   /**
@@ -65,10 +67,6 @@ export type ChannelListItemProps = {
   /** Replaces the default click handler, which opens the channel in the workspace. */
   onSelect?: (event: React.MouseEvent) => void;
 };
-
-const ChannelListItemContext = React.createContext<{ channel: Channel } | undefined>(
-  undefined,
-);
 
 export const useChannelListItemContext = () =>
   requireContext(

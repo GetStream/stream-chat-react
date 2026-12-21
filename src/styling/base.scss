@@ -8,7 +8,6 @@
   --str-chat__focus-outline-offset: 0;
 
   font: var(--str-chat__font-body-default);
-  letter-spacing: var(--typography-letter-spacing-default);
   color: var(--str-chat__text-primary);
 
   *:not(:disabled):focus-visible {
