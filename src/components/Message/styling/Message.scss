@@ -145,18 +145,18 @@ $message-bubble-padding: var(--str-chat__spacing-xs);
 
         &:has(> .str-chat__message-mark) {
           display: flex;
-        }
 
-        > :not(.str-chat__message-mark) {
-          display: none;
-        }
+          > :not(.str-chat__message-mark) {
+            display: none;
+          }
 
-        .str-chat__message-mark {
-          margin-inline-end: 0;
-        }
+          > .str-chat__message-mark {
+            margin-inline-end: 0;
+          }
 
-        .str-chat__message-mark__separator {
-          display: none;
+          .str-chat__message-mark__separator {
+            display: none;
+          }
         }
       }
 

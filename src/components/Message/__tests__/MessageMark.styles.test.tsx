@@ -103,6 +103,24 @@ describe('played mark on grouped messages', () => {
     },
   );
 
+  it.each([['top'], ['middle']] as const)(
+    'keeps the status and the time of an unplayed %s group message whose metadata an app shows again',
+    async (groupStyle) => {
+      const appOverride = document.createElement('style');
+      appOverride.textContent = `.str-chat .str-chat__li--${groupStyle} .str-chat__message .str-chat__message-metadata { display: flex; }`;
+      document.head.appendChild(appOverride);
+
+      const container = await renderGroupedMessage(groupStyle, 0);
+
+      expect(displayOf(container, '.str-chat__message-metadata')).toBe('flex');
+      expect(displayOf(container, '.str-chat__message-status')).not.toBe('none');
+      expect(displayOf(container, '.str-chat__message-metadata__timestamp')).not.toBe(
+        'none',
+      );
+      appOverride.remove();
+    },
+  );
+
   it.each([['bottom'], ['single']] as const)(
     'shows the mark, its separator, the status and the time on a played %s group message',
     async (groupStyle) => {
