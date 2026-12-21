@@ -15,7 +15,8 @@ export type UseMarkMessagePlayedParams = {
 
 /**
  * Marks a message played once its media has started playing, for a custom player that does not use
- * the SDK's audio players, which mark through `handlePlaybackStarted` instead. Sends nothing when
+ * the SDK's audio players, which mark the message themselves on the first playback progress. The
+ * mark belongs to the whole message, whichever of its media was played. Sends nothing when
  * the channel type has no `played` mark, for the user's own message or for a message the user
  * already marked.
  */

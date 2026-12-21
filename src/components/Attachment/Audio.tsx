@@ -114,7 +114,7 @@ export const Audio = (props: AudioProps) => {
     waveformData: waveform_data,
   });
 
-  useMessagePlayedMarkPlugin({ attachment, audioPlayer, message });
+  useMessagePlayedMarkPlugin({ audioPlayer, message });
 
   return audioPlayer ? (
     <AudioAttachmentUI attachment={attachment} audioPlayer={audioPlayer} />

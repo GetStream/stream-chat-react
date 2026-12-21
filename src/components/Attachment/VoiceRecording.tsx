@@ -156,7 +156,7 @@ export const VoiceRecordingPlayer = ({
     waveformData: waveform_data,
   });
 
-  useMessagePlayedMarkPlugin({ attachment, audioPlayer, message });
+  useMessagePlayedMarkPlugin({ audioPlayer, message });
 
   return audioPlayer ? (
     <>

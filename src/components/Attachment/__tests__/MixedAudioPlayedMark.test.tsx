@@ -14,7 +14,6 @@ import {
 import { Attachment } from '../Attachment';
 import { ChannelInstanceProvider, ChatProvider, MessageProvider } from '../../../context';
 import { WithAudioPlayback } from '../../AudioPlayback';
-import type { HandlePlaybackStarted } from '../../AudioPlayback/plugins/MessagePlayedMarkPlugin';
 
 vi.mock('../../Notifications', () => ({
   useNotificationApi: () => ({
@@ -47,7 +46,7 @@ describe('played mark on a message with a voice recording and an audio file', ()
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const renderMessage = (handlePlaybackStarted?: HandlePlaybackStarted) => {
+  const renderMessage = () => {
     const markMessagePlayed = vi.fn().mockResolvedValue(null);
     const message = generateMessage({
       attachments: [voiceRecording, zipFile, audioFile],
@@ -55,7 +54,7 @@ describe('played mark on a message with a voice recording and an audio file', ()
       user: { id: 'other-user' },
     }) as LocalMessage;
     render(
-      <ChatProvider value={mockChatContext({ handlePlaybackStarted })}>
+      <ChatProvider value={mockChatContext()}>
         <ChannelInstanceProvider
           value={{ channel: fromPartial<Channel>({ markMessagePlayed }) }}
         >
@@ -91,24 +90,14 @@ describe('played mark on a message with a voice recording and an audio file', ()
     expect(markMessagePlayed).toHaveBeenCalledWith('mixed-message');
   });
 
-  it('passes the played attachment, so an app can mark only on the voice recording', async () => {
-    const handlePlaybackStarted = vi.fn<HandlePlaybackStarted>(
-      ({ attachment, markPlayed }) => {
-        if (attachment.type === 'voiceRecording') markPlayed();
-        return true;
-      },
-    );
-    const { markMessagePlayed } = renderMessage(handlePlaybackStarted);
-
-    await play('audioFile');
-    expect(handlePlaybackStarted).toHaveBeenCalledTimes(1);
-    expect(handlePlaybackStarted.mock.calls[0][0].attachment.title).toBe('song.mp3');
-    expect(markMessagePlayed).not.toHaveBeenCalled();
+  it('marks the same message from both its voice recording and its audio file', async () => {
+    const { markMessagePlayed } = renderMessage();
 
     await play('voiceRecording');
-    expect(handlePlaybackStarted).toHaveBeenCalledTimes(2);
-    expect(handlePlaybackStarted.mock.calls[1][0].attachment.type).toBe('voiceRecording');
-    expect(markMessagePlayed).toHaveBeenCalledTimes(1);
-    expect(markMessagePlayed).toHaveBeenCalledWith('mixed-message');
+    await play('audioFile');
+
+    expect(markMessagePlayed).toHaveBeenCalledTimes(2);
+    expect(markMessagePlayed).toHaveBeenNthCalledWith(1, 'mixed-message');
+    expect(markMessagePlayed).toHaveBeenNthCalledWith(2, 'mixed-message');
   });
 });
