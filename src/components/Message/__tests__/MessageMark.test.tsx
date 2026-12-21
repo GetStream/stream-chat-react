@@ -9,6 +9,7 @@ import {
   TranslationProvider,
 } from '../../../context';
 import { MessageMark } from '../MessageMark';
+import type { MessageMarkProps } from '../MessageMark';
 import {
   generateMember,
   generateMessage,
@@ -50,32 +51,37 @@ const setupChannel = async ({
   return { channel, client };
 };
 
-const renderMark = ({
-  channel,
-  client,
-  isMyMessage = true,
-  message,
-  onClick,
-}: {
+type MarkTreeParams = {
   channel: Channel;
   client: StreamChat;
   isMyMessage?: boolean;
+  markProps?: MessageMarkProps & { ref?: React.Ref<HTMLButtonElement> };
   message: LocalMessage;
   onClick?: () => void;
-}) =>
-  render(
-    <ChatProvider value={mockChatContext({ client })}>
-      <TranslationProvider value={mockTranslationContextValue({ t: mockT })}>
-        <ChannelInstanceProvider value={{ channel }}>
-          <MessageProvider
-            value={mockMessageContext({ isMyMessage: () => isMyMessage, message })}
-          >
-            <MessageMark onClick={onClick} />
-          </MessageProvider>
-        </ChannelInstanceProvider>
-      </TranslationProvider>
-    </ChatProvider>,
-  );
+};
+
+const markTree = ({
+  channel,
+  client,
+  isMyMessage = true,
+  markProps,
+  message,
+  onClick,
+}: MarkTreeParams) => (
+  <ChatProvider value={mockChatContext({ client })}>
+    <TranslationProvider value={mockTranslationContextValue({ t: mockT })}>
+      <ChannelInstanceProvider value={{ channel }}>
+        <MessageProvider
+          value={mockMessageContext({ isMyMessage: () => isMyMessage, message })}
+        >
+          <MessageMark onClick={onClick} {...markProps} />
+        </MessageProvider>
+      </ChannelInstanceProvider>
+    </TranslationProvider>
+  </ChatProvider>
+);
+
+const renderMark = (params: MarkTreeParams) => render(markTree(params));
 
 describe('MessageMark', () => {
   it('reads "Played" in a direct message', async () => {
@@ -238,6 +244,44 @@ describe('MessageMark', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Played by 2' }));
 
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives its button the ref and the popup state', async () => {
+    const { channel, client } = await setupChannel();
+    const ref = React.createRef<HTMLButtonElement>();
+
+    renderMark({
+      channel,
+      client,
+      markProps: { 'aria-expanded': true, 'aria-haspopup': 'dialog', ref },
+      message: withPlayedCount(generateMessage({ user: ownUser }), 2),
+      onClick: vi.fn(),
+    });
+    const button = screen.getByRole('button', { name: 'Played by 2' });
+
+    expect(ref.current).toBe(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+  });
+
+  it('unmounts its children with the mark when the message is deleted', async () => {
+    const { channel, client } = await setupChannel();
+    const message = withPlayedCount(generateMessage({ user: ownUser }), 2);
+    const markProps = { children: <div data-testid='played-by-popup' /> };
+
+    const { rerender } = renderMark({ channel, client, markProps, message });
+    expect(screen.getByTestId('played-by-popup')).toBeInTheDocument();
+
+    rerender(
+      markTree({
+        channel,
+        client,
+        markProps,
+        message: { ...message, deleted_at: new Date(), type: 'deleted' },
+      }),
+    );
+
+    expect(screen.queryByTestId('played-by-popup')).not.toBeInTheDocument();
   });
 
   it('has no accessibility violations as text or as a button', async () => {
