@@ -457,6 +457,8 @@ export const itTranslations = {
     '{{ commaSeparatedUsers }} e {{ lastUser }}',
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} e {{ secondUser }}',
   'message.blocked.text': 'Il messaggio è stato bloccato dalle norme di moderazione',
+  'message.deleteWindowExpired.text': 'Non puoi più eliminare questo messaggio',
+  'message.editWindowExpired.text': 'Non puoi più modificare questo messaggio',
   'message.editedIndicator.edited.text': 'Modificato',
   'message.more.label': '{{ commaSeparatedUsers }} e altri {{ moreCount }}',
   'message.pinIndicator.pinned.label': 'Fissato da te',

@@ -465,6 +465,8 @@ export const deTranslations = {
     '{{ commaSeparatedUsers }} und {{ lastUser }}',
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} und {{ secondUser }}',
   'message.blocked.text': 'Die Nachricht wurde durch Moderationsrichtlinien blockiert',
+  'message.deleteWindowExpired.text': 'Du kannst diese Nachricht nicht mehr löschen',
+  'message.editWindowExpired.text': 'Du kannst diese Nachricht nicht mehr bearbeiten',
   'message.editedIndicator.edited.text': 'Bearbeitet',
   'message.more.label': '{{ commaSeparatedUsers }} und {{ moreCount }} weitere',
   'message.pinIndicator.pinned.label': 'Von dir angepinnt',
