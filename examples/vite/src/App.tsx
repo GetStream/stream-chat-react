@@ -118,6 +118,7 @@ import {
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
 import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
+import { PlayedByMark } from './PlayedByMark';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
@@ -692,6 +693,7 @@ const App = () => {
         ScheduleTimeInput: TimeComboboxInput,
         StartRecordingAudioButton: ConfigurableStartRecordingAudioButton,
         MessageUI: InlineEditableMessage,
+        MessageMark: PlayedByMark,
         ...messageUiOverrides,
       }}
     >

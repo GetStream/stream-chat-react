@@ -1,0 +1,71 @@
+.app__played-by {
+  display: flex;
+  flex-direction: column;
+  width: 256px;
+  max-height: 320px;
+  padding-block: var(--str-chat__spacing-xs);
+  border-radius: var(--str-chat__radius-lg);
+  background: var(
+    --str-chat__background-core-elevation-2,
+    var(--str-chat__background-core-app)
+  );
+  box-shadow: var(--str-chat__box-shadow-3, 0 4px 16px rgb(0 0 0 / 16%));
+  color: var(--str-chat__text-primary);
+
+  .app__played-by__title {
+    margin: 0;
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  .app__played-by__list {
+    min-height: 0;
+    overflow-y: auto;
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  .app__played-by__item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: var(--str-chat__spacing-sm);
+    align-items: center;
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md);
+
+    .str-chat__avatar {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+  }
+
+  .app__played-by__name,
+  .app__played-by__time {
+    grid-column: 2;
+  }
+
+  .app__played-by__name {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app__played-by__time,
+  .app__played-by__status {
+    color: var(--str-chat__text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .app__played-by__status {
+    padding: var(--str-chat__spacing-xs) var(--str-chat__spacing-md);
+  }
+}
