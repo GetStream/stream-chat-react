@@ -12,6 +12,18 @@ Stream's React Chat SDK — React components, hooks and contexts for building ch
 
 This is the **v15** line, developed on `master` and published under npm `latest`. The v14 maintenance line lives on `release-v14` (npm `release-v14`). It is built on `stream-chat` v10 (the "LLC"), which owns message, thread and composer state; this package renders it.
 
+## Public repository
+
+This repository is public. Every commit, and every pull request, even a closed one, can be read by anyone, and removing content once it was pushed needs GitHub Support. Never add details of Stream's private backend or internal tooling, in code, docs, scripts, agent instructions or skills:
+
+- database names, schemas, tables and columns;
+- service names, ports, topology and internal hostnames;
+- names, paths and layout of private repositories, and their binaries and flags;
+- internal environment variables, feature flags, test profiles and credentials;
+- logs, configs or command output from those systems.
+
+The public API, as the SDK uses it, is fine. Tooling and agent skills that need backend internals, such as running the backend locally, belong in a private repository. If a change needs such details, stop and ask instead of committing them.
+
 ## Tech & toolchain
 
 - **Language:** TypeScript + React
@@ -36,9 +48,9 @@ Respect repo-specific rules. Do not suppress lint rules broadly; justify and sco
 ## Project layout
 
 - `src/` — library source: `components/`, `context/`, `hooks/`, `store/`, `i18n/`, `styling/`, `a11y/`, `plugins/`, `utils/`, `types/`, `constants/`, `mock-builders/`
-- `src/plugins/` — separately exported entry points: `AIComponents`, `ChannelDetail`, `Emojis`, `SlotGeometry`, `SlotLayout`, `encoders`
+- `src/plugins/` — separately exported entry points: `ChannelDetail`, `Emojis`, `SlotGeometry`, `SlotLayout`, `encoders`
 - `scripts/` — build/validation scripts
-- `examples/` — private example workspaces: `examples/tutorial` (one folder per tutorial step), `examples/vite` (complete app), `examples/ai-chatbot` (Next.js AI chatbot), `examples/ai-ui-gallery` (A2UI and OpenUI replies in every theme cell, with a contrast check; no credentials), `examples/cookbook` (the base app and code of the docs' UI Cookbook recipes; see `.agents/skills/react-ui-cookbook/SKILL.md`)
+- `examples/` — private example workspaces: `examples/tutorial` (one folder per tutorial step), `examples/vite` (complete app), `examples/cookbook` (the base app and code of the docs' UI Cookbook recipes; see `.agents/skills/react-ui-cookbook/SKILL.md`)
 - `ai-docs/` — integrator-facing migration guides (`ai-migration-v14-v15.md`, `i18n-v15-migration.md`, `instance-configuration.md`, …) and the hand-reviewed `i18n-v15-key-map.json`
 - `developers/` — dev notes (`BRANCHES.md`, `COMMIT.md`, `DEPRECATIONS.md`, `DEVELOPMENT.md`, `DOCUMENTATION.md`, `PATTERNS.md`, `PR.md`, `RELEASE.md`)
 
@@ -79,15 +91,11 @@ yarn i18n:export          # write an en.json on demand (for a translator or TMS)
 # Bundle smoke tests (run in CI after build)
 yarn validate-cjs         # loads dist/cjs in Node + a browser-like context
 yarn validate-esm         # imports dist/es in Node
-yarn validate-entry-isolation # fails if the main entry's ESM graph reaches ai-components or its deps
-yarn validate-ai-ui-tokens # fails if A2UI or OpenUI styles read a colour the --str-chat__ai-* tokens leave unset
 
 # Examples
 yarn start:tutorial       # @stream-io/stream-chat-react-tutorial dev server
 yarn start:vite           # @stream-io/stream-chat-react-vite dev server
 yarn start:cookbook       # @stream-io/stream-chat-react-cookbook dev server (UI Cookbook recipes)
-yarn start:ai-chatbot     # @stream-io/stream-chat-react-ai-chatbot dev server (run yarn build first)
-yarn start:ai-ui-gallery  # @stream-io/stream-chat-react-ai-ui-gallery dev server (run yarn build first)
 yarn examples:build       # build all example workspaces
 ```
 
@@ -126,7 +134,7 @@ Each is a `StateStore`. Components read them with `useStateStore(store, selector
           └─ <MessageComposer>
 ```
 
-`Channel` takes a single `channel` prop (`src/components/Channel/Channel.tsx`). It activates the channel on mount, deactivates it on unmount, seeds the paginator's unread snapshot, and re-queries on `user.deleted` — nothing else. It does not query the channel for you: initialize it first (`channel.watch()` sends one watch for overlapping calls, and none for a channel already watched and loaded). There is no `Window` component in v15; compose layout yourself or through `ChatView` slots.
+`Channel` takes a single `channel` prop (`src/components/Channel/Channel.tsx`). It activates the channel on mount, deactivates it on unmount, seeds the paginator's unread snapshot, re-queries on `user.deleted`, and, when the last `Channel` of a channel unmounts, returns its message list to the newest messages (`useReturnToLatestMessagesOnLeave`; `Thread` does the same for its replies) — nothing else. It does not query the channel for you: initialize it first (`channel.watch()` sends one watch for overlapping calls, and none for a channel already watched and loaded). There is no `Window` component in v15; compose layout yourself or through `ChatView` slots.
 
 Read the bound channel with `useChannel()` (`src/context/useChannel.ts`, thread's channel first, then the `Channel` subtree's) and the active message list with `useMessagePaginator()` (`src/hooks/useMessagePaginator.ts`, thread first, then channel). `useMessagePaginator()` is also exported from the package root, so integrator-facing docs and examples can use it too.
 
@@ -192,7 +200,7 @@ supplied (MessageComposerControllerProvider) → thread.messageComposer → chan
 
 A composer supplied through `MessageComposerControllerProvider` (`src/context/MessageComposerControllerContext.tsx`) is how an integrator composes into something other than the channel or thread, e.g. editing a message inline. Only a supplied composer can carry a message context; such a composer is stored in `client.messageComposerCache` under its tag. `registerSubscriptions()` is bound to the component lifecycle.
 
-On unmount, `MessageComposer` saves a draft for every composer (`createDraft()` itself skips edits and composers with drafts disabled), but clears only the thread's or channel's own. A supplied composer belongs to whoever supplied it, and so does deciding when to clear it.
+On unmount, `MessageComposer` saves a draft for every composer (`createDraft()` itself skips edits and composers with drafts disabled), but clears only the thread's or channel's own. A supplied composer belongs to whoever supplied it, and so does deciding when to clear it. The thread's or channel's own composer is cleared only once no mounted `<MessageComposer/>` shows it, so it is kept after StrictMode's remount, after a switch back before the draft save settles, and while a second `<MessageComposer/>` shows the same composer. Clearing then would wipe a draft loaded before mount and, with drafts enabled, delete it on the server.
 
 Submitting goes through `useMessageComposerSubmitFn()`: `update()` while a message is being edited, `send()` otherwise, decided at submit time. Custom submit controls should use it so they cannot disagree with the send button or the Enter key.
 
@@ -317,19 +325,16 @@ Mock modules with `vi.mock('../../EmptyStateIndicator', () => ({ … }))`; use `
 1. **`build-translations`** — regenerates `src/i18n/keys.ts` from the `t()` call sites
 2. **`vite build`** — bundles the entry points as ESM (`dist/es/*.mjs`, one file per module) + CJS (`dist/cjs/*.js`)
 3. **`tsc -p tsconfig.lib.json`** — `.d.ts` only → `dist/types/`
-4. **`build-styling`** — Sass → `dist/css/index.css`, `emoji-replacement.css`, `emoji-picker.css`, `channel-detail.css`, `ai-components.css`, plus `cp -r src/styling/assets dist/css/assets`
+4. **`build-styling`** — Sass → `dist/css/index.css`, `emoji-replacement.css`, `emoji-picker.css`, `channel-detail.css`, plus `cp -r src/styling/assets dist/css/assets`
 
 **Entry points** (`package.json` exports ↔ `vite.config.ts` `lib.entry`):
 
 | Import path                        | Source                             |
 | ---------------------------------- | ---------------------------------- |
 | `stream-chat-react`                | `src/index.ts`                     |
-| `stream-chat-react/a2ui`           | `src/plugins/A2UI/`                |
-| `stream-chat-react/ai-components`  | `src/plugins/AIComponents/`        |
 | `stream-chat-react/channel-detail` | `src/plugins/ChannelDetail/`       |
 | `stream-chat-react/emojis`         | `src/plugins/Emojis/`              |
 | `stream-chat-react/mp3-encoder`    | `src/plugins/encoders/mp3.ts`      |
-| `stream-chat-react/openui`         | `src/plugins/OpenUI/`              |
 | `stream-chat-react/slot-geometry`  | `src/plugins/SlotGeometry/`        |
 | `stream-chat-react/slot-layout`    | `src/plugins/SlotLayout/index.tsx` |
 | `stream-chat-react/css/*`          | `dist/css/*`                       |
@@ -464,7 +469,7 @@ Follow `.github/pull_request_template.md` (Goal / Implementation details / UI Ch
 - [ ] Screenshots (before/after) for UI changes
 - [ ] Public API changes documented
 
-**CI** (`.github/workflows/ci.yml`, on every PR): lint (`yarn lint`, `yarn types`, `yarn types:scripts`) · build + `validate-cjs` + `validate-esm` + `validate-entry-isolation` + `validate-ai-ui-tokens` + `keys.ts` drift check + `yarn examples:build` · `yarn coverage` → Codecov · deploy `examples/vite` to Vercel. `pr-check.yml` lints the PR title; `size.yml` reports bundle size.
+**CI** (`.github/workflows/ci.yml`, on every PR): lint (`yarn lint`, `yarn types`, `yarn types:scripts`) · build + `validate-cjs` + `validate-esm` + `keys.ts` drift check + `yarn examples:build` · `yarn coverage` → Codecov · deploy `examples/vite` to Vercel. `pr-check.yml` lints the PR title; `size.yml` reports bundle size.
 
 **Release:** automated via semantic-release (`.releaserc.json`) from commit messages.
 
@@ -478,7 +483,7 @@ When altering public API, update inline docs and any affected guide pages where 
 
 ### Security & credentials
 
-Never commit API keys or customer data. Example code must use obvious placeholders (e.g. `YOUR_STREAM_KEY`). Scripts must fail closed on missing env vars.
+Never commit API keys or customer data. Never commit details of Stream's private backend or internal tooling (see "Public repository"). Example code must use obvious placeholders (e.g. `YOUR_STREAM_KEY`). Scripts must fail closed on missing env vars.
 
 ### When in doubt
 

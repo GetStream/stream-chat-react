@@ -11,6 +11,10 @@ export type ContainerMeasures = {
 
 export type UseMessageListScrollManagerParams = {
   captureAnchor: () => { id: string; offsetTop: number } | null;
+  /**
+   * Skips every scroll adjustment while true, still recording the rendered messages and measures.
+   * `MessageList` does not set it. Defaults to false.
+   */
   disableScrollManagement?: boolean;
   /**
    * The ID of the message a jump is bringing into view (the paginator's message-focus signal).
@@ -167,7 +171,6 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
     const prevMessages = messages.current;
     const newMessages = params.messages;
     const lastNewMessage = newMessages[newMessages.length - 1] || {};
-    const lastPrevMessage = prevMessages?.[prevMessages.length - 1];
     const newMeasures = scrollContainerMeasures();
     const startedLoadingOlder = loadingMore && !previousLoadingMoreRef.current;
     const finishedLoadingOlder = !loadingMore && previousLoadingMoreRef.current;
@@ -259,14 +262,13 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
       else if (messageListChange === 'grew-otherwise') {
         olderPaginationState.current = IDLE_OLDER_PAGINATION;
       }
-      // The list did not grow, but the last message may have a new reaction or reply.
+      // No messages were added, but one may have grown in place (a reaction, a reply, a voice
+      // transcript).
       else {
-        const hasNewReactions =
-          lastPrevMessage?.latest_reactions?.length !==
-          lastNewMessage.latest_reactions?.length;
-        const hasNewReplies = lastPrevMessage?.reply_count !== lastNewMessage.reply_count;
+        const listGrewTaller = newMeasures.scrollHeight > prevMeasures.scrollHeight;
+        const isShowingJumpTarget = !!focusedMessageId;
 
-        if ((hasNewReactions || hasNewReplies) && wasAtBottom) {
+        if (listGrewTaller && wasAtBottom && !isShowingJumpTarget) {
           scrollToBottom();
         }
 
@@ -298,6 +300,7 @@ export function useMessageListScrollManager(params: UseMessageListScrollManagerP
     getLatestAnchor: (() => { id: string; offsetTop: number } | null) | null = null,
   ) => {
     scrollTop.current = scrollTopValue;
+    measures.current = scrollContainerMeasures();
 
     if (
       loadingMore &&

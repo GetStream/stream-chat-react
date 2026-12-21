@@ -3,8 +3,21 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { Channel, MuteChannelResponse, StreamResponse } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';
 
+import { ChannelSearchSource, SearchController } from 'stream-chat';
+
 import { Chat } from '../../Chat';
+import { ChannelNavigation } from '../../ChannelList/ChannelNavigation';
 import { ChannelListItem } from '../ChannelListItem';
+import {
+  type ChannelActionSetItem,
+  ChannelListItemActionButtons,
+  defaultChannelActionSet,
+} from '../index';
+import { ContextMenuButton, useContextMenuContext } from '../../Dialog';
+import { NotificationList, useNotificationApi } from '../../Notifications';
+import { WithComponents } from '../../../context';
+import { axe } from '../../../../axe-helper';
+import * as packageRoot from '../../../index';
 import {
   generateMember,
   generateUser,
@@ -333,9 +346,10 @@ describe('ChannelListItemActionButtons defaults', () => {
   });
 
   describe('block user action', () => {
-    it('blocks the other member from dropdown', async () => {
+    it('blocks the other member with client.blockUser from dropdown', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();
-      vi.spyOn(channel, 'banUser').mockResolvedValue(fromPartial({}));
+      vi.spyOn(client, 'blockUser').mockResolvedValue(fromPartial({}));
+      const banUserSpy = vi.spyOn(channel, 'banUser');
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -356,21 +370,25 @@ describe('ChannelListItemActionButtons defaults', () => {
       });
 
       await waitFor(() => {
-        expect(channel.banUser).toHaveBeenCalledWith(bob.id, {});
+        expect(client.blockUser).toHaveBeenCalledWith(bob.id);
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'User blocked',
-            options: expect.objectContaining({ severity: 'success' }),
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:block:success',
+            }),
           }),
         );
       });
+      expect(banUserSpy).not.toHaveBeenCalled();
     });
 
-    it('unblocks a banned user from dropdown', async () => {
-      const { channel, client } = await setupTwoMemberGroupChannel({
-        memberOverrides: [undefined as never, { banned: true }],
-      });
-      vi.spyOn(channel, 'unbanUser').mockResolvedValue(fromPartial({}));
+    it('unblocks a blocked user with client.unblockUser from dropdown', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      client.blockedUsers.partialNext({ userIds: [bob.id] });
+      vi.spyOn(client, 'unblockUser').mockResolvedValue(fromPartial({}));
+      const unbanUserSpy = vi.spyOn(channel, 'unbanUser');
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -385,25 +403,50 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       const unblockButton = screen.getByTestId('dropdown-action-ban');
       expect(unblockButton).toHaveTextContent('Unblock');
+      expect(unblockButton).toHaveAttribute('aria-pressed', 'true');
 
       act(() => {
         fireEvent.click(unblockButton);
       });
 
       await waitFor(() => {
-        expect(channel.unbanUser).toHaveBeenCalledWith(bob.id);
+        expect(client.unblockUser).toHaveBeenCalledWith(bob.id);
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'User unblocked',
-            options: expect.objectContaining({ severity: 'success' }),
+            options: expect.objectContaining({
+              severity: 'success',
+              type: 'api:user:unblock:success',
+            }),
           }),
         );
       });
+      expect(unbanUserSpy).not.toHaveBeenCalled();
+    });
+
+    it('shows Block User for a member banned from the channel but not blocked', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel({
+        memberOverrides: [undefined as never, { banned: true }],
+      });
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      const blockButton = screen.getByTestId('dropdown-action-ban');
+      expect(blockButton).toHaveTextContent('Block User');
+      expect(blockButton).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('shows error notification when block fails', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();
-      vi.spyOn(channel, 'banUser').mockRejectedValueOnce(new Error('ban failed'));
+      vi.spyOn(client, 'blockUser').mockRejectedValueOnce(new Error('block failed'));
       const addSpy = vi.spyOn(client.notifications, 'add');
 
       act(() => {
@@ -425,7 +468,43 @@ describe('ChannelListItemActionButtons defaults', () => {
         expect(addSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: 'Failed to block user',
-            options: expect.objectContaining({ severity: 'error' }),
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:block:failed',
+            }),
+          }),
+        );
+      });
+    });
+
+    it('shows error notification when unblock fails', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      client.blockedUsers.partialNext({ userIds: [bob.id] });
+      vi.spyOn(client, 'unblockUser').mockRejectedValueOnce(new Error('unblock failed'));
+      const addSpy = vi.spyOn(client.notifications, 'add');
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('dropdown-action-ban'));
+      });
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to block user',
+            options: expect.objectContaining({
+              severity: 'error',
+              type: 'api:user:unblock:failed',
+            }),
           }),
         );
       });
@@ -729,7 +808,7 @@ describe('ChannelListItemActionButtons defaults', () => {
   });
 
   describe('action set filtering', () => {
-    it('hides ban action when channel has more than 2 members', async () => {
+    it('hides block user action when channel has more than 2 members', async () => {
       const charlie = generateUser({ id: 'charlie-id' });
       const { channels, client } = await initClientWithChannels({
         channelsData: [
@@ -822,7 +901,7 @@ describe('ChannelListItemActionButtons defaults', () => {
       expect(screen.queryByTestId('dropdown-action-leave')).not.toBeInTheDocument();
     });
 
-    it('hides ban action when user is not a channel member', async () => {
+    it('hides block user action when user is not a channel member', async () => {
       const { channels, client } = await initClientWithChannels({
         channelsData: [
           {
@@ -851,7 +930,7 @@ describe('ChannelListItemActionButtons defaults', () => {
       expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
     });
 
-    it('hides ban action when ban-channel-members capability is absent', async () => {
+    it('shows block user action without the ban-channel-members capability', async () => {
       const { channels, client } = await initClientWithChannels({
         channelsData: [
           {
@@ -878,7 +957,7 @@ describe('ChannelListItemActionButtons defaults', () => {
 
       openDropdownMenu();
 
-      expect(screen.queryByTestId('dropdown-action-ban')).not.toBeInTheDocument();
+      expect(screen.getByTestId('dropdown-action-ban')).toBeInTheDocument();
     });
   });
 
@@ -980,6 +1059,353 @@ describe('ChannelListItemActionButtons defaults', () => {
       await waitFor(() => {
         expect(toggle).toHaveFocus();
       });
+    });
+  });
+
+  describe('custom action set', () => {
+    const CustomQuickAction = () => <button type='button'>Custom quick</button>;
+    const CustomDropdownAction = () => (
+      <ContextMenuButton>Custom dropdown</ContextMenuButton>
+    );
+    const toggleItem = defaultChannelActionSet.find(
+      ({ placement }) => placement === 'quick-dropdown-toggle',
+    ) as ChannelActionSetItem;
+
+    const renderWithActionSet = (
+      channel: Channel,
+      client: Parameters<typeof Chat>[0]['client'],
+      channelActionSet: ChannelActionSetItem[],
+      children?: React.ReactNode,
+    ) => {
+      const ActionButtonsWithCustomSet = () => (
+        <ChannelListItemActionButtons channelActionSet={channelActionSet} />
+      );
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <WithComponents
+              overrides={{ ChannelListItemActionButtons: ActionButtonsWithCustomSet }}
+            >
+              <ChannelListItem channel={channel} />
+              {children}
+            </WithComponents>
+          </Chat>,
+        );
+      });
+    };
+
+    it('exports the default set and its filter from the package root', () => {
+      expect(packageRoot.defaultChannelActionSet).toBe(defaultChannelActionSet);
+      expect(packageRoot.useBaseChannelActionSetFilter).toEqual(expect.any(Function));
+    });
+
+    it('renders the actions of the channelActionSet it is given', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+
+      renderWithActionSet(channel, client, [
+        toggleItem,
+        { Component: CustomQuickAction, placement: 'quick', type: 'customQuick' },
+        {
+          Component: CustomDropdownAction,
+          placement: 'dropdown',
+          type: 'customDropdown',
+        },
+      ]);
+
+      expect(screen.getByRole('button', { name: 'Custom quick' })).toBeInTheDocument();
+      expect(screen.queryByTestId('quick-action-mute')).not.toBeInTheDocument();
+
+      openDropdownMenu();
+
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Custom dropdown']);
+      expect(await axe(menu)).toHaveNoViolations();
+    });
+
+    it('extends the default set with actions of new types', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+
+      renderWithActionSet(channel, client, [
+        ...defaultChannelActionSet,
+        {
+          Component: CustomDropdownAction,
+          placement: 'dropdown',
+          type: 'customDropdown',
+        },
+      ]);
+
+      expect(screen.getByTestId('quick-action-mute')).toBeInTheDocument();
+
+      openDropdownMenu();
+
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Archive', 'Block User', 'Pin', 'Leave Channel', 'Custom dropdown']);
+    });
+
+    it('still drops default actions the user cannot perform from a custom set', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel({
+        channelOverrides: { own_capabilities: ['send-message'] },
+      });
+
+      renderWithActionSet(channel, client, [
+        ...defaultChannelActionSet,
+        { Component: CustomQuickAction, placement: 'quick', type: 'customQuick' },
+      ]);
+
+      expect(screen.queryByTestId('quick-action-mute')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Custom quick' })).toBeInTheDocument();
+    });
+
+    it('renders nothing for an empty action set', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+
+      renderWithActionSet(channel, client, []);
+
+      expect(
+        screen.queryByTestId('channel-list-item-action-buttons'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('renders nothing for dropdown actions without a menu toggle to reach them', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+
+      renderWithActionSet(channel, client, [
+        {
+          Component: CustomDropdownAction,
+          placement: 'dropdown',
+          type: 'customDropdown',
+        },
+      ]);
+
+      expect(
+        screen.queryByTestId('channel-list-item-action-buttons'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the notifications of a custom action in the channel-list panel', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      const NotifyingDropdownAction = () => {
+        const { addNotification } = useNotificationApi();
+        const { closeMenu } = useContextMenuContext();
+
+        return (
+          <ContextMenuButton
+            onClick={() => {
+              closeMenu();
+              addNotification({
+                emitter: 'CustomRowAction',
+                message: 'Custom action done',
+                severity: 'success',
+              });
+            }}
+          >
+            Notify
+          </ContextMenuButton>
+        );
+      };
+
+      renderWithActionSet(
+        channel,
+        client,
+        [
+          toggleItem,
+          { Component: NotifyingDropdownAction, placement: 'dropdown', type: 'notify' },
+        ],
+        <>
+          <div data-testid='channel-panel'>
+            <NotificationList panel='channel' />
+          </div>
+          <div data-testid='channel-list-panel'>
+            <NotificationList panel='channel-list' />
+          </div>
+        </>,
+      );
+
+      openDropdownMenu();
+      act(() => {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Notify' }));
+      });
+
+      expect(
+        await within(screen.getByTestId('channel-list-panel')).findByText(
+          'Custom action done',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('channel-panel')).queryByText('Custom action done'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('notification routing', () => {
+    let originalNameDescriptor: PropertyDescriptor;
+
+    beforeEach(() => {
+      originalNameDescriptor = Object.getOwnPropertyDescriptor(
+        ChannelListItemActionButtons,
+        'name',
+      ) as PropertyDescriptor;
+      Object.defineProperty(ChannelListItemActionButtons, 'name', { value: 'a' });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(ChannelListItemActionButtons, 'name', originalNameDescriptor);
+    });
+
+    it('tags quick-action notifications for the channel-list panel with an emitter that survives minification', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      vi.spyOn(channel, 'mute').mockResolvedValue(fromPartial({}));
+      const addSpy = vi.spyOn(client.notifications, 'add');
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <ChannelListItem channel={channel} />
+          </Chat>,
+        );
+      });
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('quick-action-mute'));
+      });
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            options: expect.objectContaining({ tags: ['target:channel-list'] }),
+            origin: expect.objectContaining({ emitter: 'ChannelListItemActionButtons' }),
+          }),
+        );
+      });
+    });
+
+    it.each([
+      ['Archive', (channel: Channel) => vi.spyOn(channel, 'archive')],
+      [
+        'Block User',
+        (_: Channel, client: Channel['_client']) => vi.spyOn(client, 'blockUser'),
+      ],
+      ['Pin', (channel: Channel) => vi.spyOn(channel, 'pin')],
+      ['Leave Channel', (channel: Channel) => vi.spyOn(channel, 'removeMembers')],
+    ])(
+      'tags the %s notification for the channel-list panel with an emitter that survives minification',
+      async (actionName, spyOnRequest) => {
+        const { channel, client } = await setupTwoMemberGroupChannel();
+        spyOnRequest(channel, client).mockResolvedValue(fromPartial({}));
+        const addSpy = vi.spyOn(client.notifications, 'add');
+
+        act(() => {
+          render(
+            <Chat client={client}>
+              <ChannelListItem channel={channel} />
+            </Chat>,
+          );
+        });
+
+        openDropdownMenu();
+        act(() => {
+          fireEvent.click(screen.getByRole('menuitem', { name: actionName }));
+        });
+
+        await waitFor(() => {
+          expect(addSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              options: expect.objectContaining({
+                severity: 'success',
+                tags: expect.arrayContaining(['target:channel-list']),
+              }),
+              origin: expect.objectContaining({
+                emitter: 'ChannelListItemActionButtons',
+              }),
+            }),
+          );
+        });
+      },
+    );
+
+    it('shows the notification in the channel-list panel, not the channel panel', async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      vi.spyOn(channel, 'pin').mockResolvedValue(fromPartial({}));
+
+      act(() => {
+        render(
+          <Chat client={client}>
+            <div data-testid='channel-panel'>
+              <NotificationList panel='channel' />
+            </div>
+            <div data-testid='channel-list-panel'>
+              <ChannelListItem channel={channel} />
+              <NotificationList panel='channel-list' />
+            </div>
+          </Chat>,
+        );
+      });
+
+      openDropdownMenu();
+      act(() => {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      });
+
+      expect(
+        await within(screen.getByTestId('channel-list-panel')).findByText(
+          'Channel pinned',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('channel-panel')).queryByText('Channel pinned'),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows a search result row's notification in ChannelNavigation's channel-list panel", async () => {
+      const { channel, client } = await setupTwoMemberGroupChannel();
+      vi.spyOn(channel, 'mute').mockResolvedValue(fromPartial({}));
+      const searchSource = new ChannelSearchSource(client);
+      vi.spyOn(searchSource, 'search').mockResolvedValue(undefined);
+      const searchController = new SearchController({ client, sources: [searchSource] });
+
+      act(() => {
+        render(
+          <Chat client={client} searchController={searchController}>
+            <div data-testid='channel-navigation'>
+              <ChannelNavigation />
+            </div>
+            <div data-testid='channel-panel'>
+              <NotificationList panel='channel' />
+            </div>
+          </Chat>,
+        );
+      });
+
+      act(() => {
+        searchSource.state.partialNext({
+          isActive: true,
+          isLoading: false,
+          items: [channel],
+        });
+        searchController.state.partialNext({ isActive: true, searchQuery: 'repro' });
+      });
+
+      act(() => {
+        fireEvent.click(screen.getByTestId('quick-action-mute'));
+      });
+
+      expect(
+        await within(screen.getByTestId('channel-navigation')).findByText(
+          'Channel muted',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('channel-panel')).queryByText('Channel muted'),
+      ).not.toBeInTheDocument();
     });
   });
 });

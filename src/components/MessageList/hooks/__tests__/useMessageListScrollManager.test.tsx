@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
@@ -127,7 +127,7 @@ describe('useMessageListScrollManager', () => {
         scrollToBottom,
       });
 
-      updateScrollTop(300);
+      useEffect(() => updateScrollTop(300));
 
       return <div />;
     };
@@ -454,5 +454,183 @@ describe('useMessageListScrollManager', () => {
 
     expect(restoreAnchor).toHaveBeenCalledWith(anchor);
     expect(onScrollBy).not.toHaveBeenCalled();
+  });
+
+  describe('when a message grows in place', () => {
+    const transcribedMessageAt = (index: number) => (messages: LocalMessage[]) =>
+      messages.map((message, messageIndex) =>
+        messageIndex === index
+          ? fromPartial<LocalMessage>({
+              ...message,
+              attachments: [
+                { type: 'voiceRecording', voice_transcript: { text: 'Hello' } },
+              ],
+            })
+          : message,
+      );
+    const transcribedLastMessage = transcribedMessageAt(19);
+
+    const renderUpdate = ({
+      getNextMessages,
+      messages = generateWindow(1, 20),
+      nextScrollHeight = 460,
+      scrollTop,
+    }: {
+      getNextMessages: (messages: LocalMessage[]) => LocalMessage[];
+      messages?: LocalMessage[];
+      nextScrollHeight?: number;
+      scrollTop: number;
+    }) => {
+      const scrollToBottom = vi.fn();
+      const Comp = (props: { messages: LocalMessage[]; scrollHeight: number }) => {
+        const updateScrollTop = useMessageListScrollManager({
+          ...defaultInputs,
+          messages: props.messages,
+          scrollContainerMeasures: () => ({
+            offsetHeight: 100,
+            scrollHeight: props.scrollHeight,
+            scrollTop,
+          }),
+          scrollToBottom,
+        });
+
+        useEffect(() => updateScrollTop(scrollTop));
+
+        return <div />;
+      };
+
+      const { rerender } = render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={messages} scrollHeight={400} />
+        </ChatProvider>,
+      );
+
+      rerender(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={getNextMessages(messages)} scrollHeight={nextScrollHeight} />
+        </ChatProvider>,
+      );
+
+      return scrollToBottom;
+    };
+
+    it('keeps the list at the bottom when the last message grows', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the list at the bottom when an earlier message grows', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedMessageAt(18),
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the list alone when the user has scrolled up', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        scrollTop: 0,
+      });
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves the list alone when the update does not change its height', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: transcribedLastMessage,
+        nextScrollHeight: 400,
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves the list alone when content grew after the last render and the user scrolled up', () => {
+      const scrollToBottom = vi.fn();
+      const measures = { offsetHeight: 500, scrollHeight: 1000, scrollTop: 500 };
+      let onScroll: (scrollTop: number) => void = () => {};
+      const Comp = (props: { messages: LocalMessage[] }) => {
+        onScroll = useMessageListScrollManager({
+          ...defaultInputs,
+          messages: props.messages,
+          scrollContainerMeasures: () => ({ ...measures }),
+          scrollToBottom,
+        });
+
+        return <div />;
+      };
+
+      const messages = generateWindow(1, 20);
+      const { rerender } = render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={messages} />
+        </ChatProvider>,
+      );
+
+      measures.scrollHeight = 1400;
+      measures.scrollTop = 750;
+      onScroll(measures.scrollTop);
+
+      rerender(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={transcribedMessageAt(5)(messages)} />
+        </ChatProvider>,
+      );
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves the list alone while it shows a message the user jumped to', () => {
+      const scrollToBottom = vi.fn();
+      const Comp = (props: { messages: LocalMessage[]; scrollHeight: number }) => {
+        const updateScrollTop = useMessageListScrollManager({
+          ...defaultInputs,
+          focusedMessageId: props.messages[17].id,
+          messages: props.messages,
+          scrollContainerMeasures: () => ({
+            offsetHeight: 100,
+            scrollHeight: props.scrollHeight,
+            scrollTop: 300,
+          }),
+          scrollToBottom,
+        });
+
+        useEffect(() => updateScrollTop(300));
+
+        return <div />;
+      };
+
+      const messages = generateWindow(1, 20);
+      const { rerender } = render(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={messages} scrollHeight={400} />
+        </ChatProvider>,
+      );
+
+      rerender(
+        <ChatProvider value={mockChatContext({ client })}>
+          <Comp messages={transcribedLastMessage(messages)} scrollHeight={460} />
+        </ChatProvider>,
+      );
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
+
+    it('leaves an empty list alone when it renders again', () => {
+      const scrollToBottom = renderUpdate({
+        getNextMessages: () => [],
+        messages: [],
+        nextScrollHeight: 400,
+        scrollTop: 300,
+      });
+
+      expect(scrollToBottom).not.toHaveBeenCalled();
+    });
   });
 });

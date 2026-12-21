@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   lint:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     name: ESLint, Prettier & Types
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +37,7 @@ jobs:
         run: yarn types:scripts
 
   build:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     permissions:
       actions: write
       contents: read
@@ -55,12 +55,6 @@ jobs:
       - name: Validate ESM bundle with Node ${{ env.NODE_VERSION }}
         run: yarn validate-esm
 
-      - name: Validate main entry does not pull in ai-components
-        run: yarn validate-entry-isolation
-
-      - name: Validate A2UI and OpenUI read no colour the AI tokens leave unset
-        run: yarn validate-ai-ui-tokens
-
       - name: Validate translations are in sync with source
         # `yarn build` above already ran build-translations, which regenerates keys.ts from the
         # t() call sites and runtimeDefaults.ts. A diff here means the author changed a call site
@@ -69,11 +63,9 @@ jobs:
         run: git diff --exit-code -- src/i18n/keys.ts
 
       - name: Build the example apps
-        # Type-checks and bundles every `examples/*` workspace (vite, tutorial, ai-chatbot, ai-ui-gallery, cookbook) against
+        # Type-checks and bundles every `examples/*` workspace (vite, tutorial, cookbook) against
         # the `dist` built above, so an SDK change that breaks an example (or a stream-chat API one
         # relies on) fails here. None of the builds need Stream credentials.
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
         run: yarn examples:build
 
       - name: Cache Build Output
@@ -83,7 +75,7 @@ jobs:
           key: '${{ env.BUILD_CACHE_KEY }}'
 
   test:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     name: Test
     permissions:
       contents: read
@@ -117,7 +109,7 @@ jobs:
           - name: Vite Example Public
             project-id: prj_yBYBe1AJV0tbpTqxCMzcyRfFWXxP
             stream-api-key: xzwhhgtazy6h
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     environment:
       name: "${{ matrix.projects.name }} (${{ github.ref_name == 'master' && 'Production' || 'Preview' }})"
       deployment: true

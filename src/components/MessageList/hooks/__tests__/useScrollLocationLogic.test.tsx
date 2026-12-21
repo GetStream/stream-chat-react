@@ -212,6 +212,8 @@ describe('useScrollLocationLogic', () => {
               : 100;
           return fromPartial<DOMRect>({ bottom: top + 120, height: 120, top });
         },
+        isConnected: true,
+        offsetHeight: 120,
         offsetParent: null,
         offsetTop: ANCHOR_CONTENT_TOP,
       };
@@ -336,6 +338,187 @@ describe('useScrollLocationLogic', () => {
       // Without a reported load there is no anchor, so the page height is compensated instead.
       expect(listElement.scrollBy).toHaveBeenCalledWith({ top: 300 });
       expect(listElement.scrollTop).toBe(50);
+    });
+
+    describe('after the anchor is placed', () => {
+      const USER_SCROLL_TOP = 300;
+      const LAYOUT_SHIFT = 40;
+
+      const scrollAsUser = (listElement: FakeList) => {
+        (listElement as { scrollTop: number }).scrollTop = USER_SCROLL_TOP;
+      };
+
+      const shiftAnchorDown = (listElement: FakeList, shift = LAYOUT_SHIFT) => {
+        const anchorElement = listElement.querySelector('*') as { offsetTop: number };
+        anchorElement.offsetTop += shift;
+      };
+
+      const nextFrame = () =>
+        act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+      it('keeps the position the user scrolled to', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP);
+      });
+
+      it('follows a late layout shift above the anchor', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        shiftAnchorDown(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP + LAYOUT_SHIFT);
+      });
+
+      it('follows a late layout shift from the position the user scrolled to', async () => {
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        shiftAnchorDown(listElement);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LAYOUT_SHIFT);
+      });
+
+      describe('once the user has scrolled the anchor out of view', () => {
+        const SCROLL_TOP_ABOVE_ANCHOR = 100;
+
+        const addRowAboveAnchor = (listElement: FakeList) => {
+          const anchorElement = listElement.querySelector('*');
+          const rowAboveAnchor = {
+            dataset: { messageId: '24' },
+            isConnected: true,
+            offsetHeight: 120,
+            offsetParent: null,
+            offsetTop: SCROLL_TOP_ABOVE_ANCHOR,
+          };
+          Object.assign(listElement, {
+            querySelectorAll: () => [rowAboveAnchor, anchorElement],
+          });
+          return rowAboveAnchor;
+        };
+
+        const scrollAboveAnchor = async (listElement: FakeList) => {
+          (listElement as { scrollTop: number }).scrollTop = SCROLL_TOP_ABOVE_ANCHOR;
+          await nextFrame();
+        };
+
+        it('follows a late layout shift above the row on screen', async () => {
+          const listElement = createNearTopList();
+          renderOlderPageLoad({ listElement });
+          const rowAboveAnchor = addRowAboveAnchor(listElement);
+
+          await scrollAboveAnchor(listElement);
+          rowAboveAnchor.offsetTop += LAYOUT_SHIFT;
+          shiftAnchorDown(listElement);
+          await settle();
+
+          expect(listElement.scrollTop).toBe(SCROLL_TOP_ABOVE_ANCHOR + LAYOUT_SHIFT);
+        });
+
+        it('leaves a layout shift below the row on screen alone', async () => {
+          const listElement = createNearTopList();
+          renderOlderPageLoad({ listElement });
+          addRowAboveAnchor(listElement);
+
+          await scrollAboveAnchor(listElement);
+          shiftAnchorDown(listElement);
+          await settle();
+
+          expect(listElement.scrollTop).toBe(SCROLL_TOP_ABOVE_ANCHOR);
+        });
+      });
+
+      it('follows a shift large enough to push the anchor out of view', async () => {
+        const LARGE_LAYOUT_SHIFT = 400;
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        scrollAsUser(listElement);
+        shiftAnchorDown(listElement, LARGE_LAYOUT_SHIFT);
+        await settle();
+
+        expect(listElement.scrollTop).toBe(USER_SCROLL_TOP + LARGE_LAYOUT_SHIFT);
+      });
+
+      it('anchors the next older page when it lands while the previous restore is running', async () => {
+        const NEXT_PAGE_HEIGHT = 400;
+        const listElement = createNearTopList();
+        const hook = renderOlderPageLoad({ listElement });
+        const loadedMessages = generateMessages(50, 0);
+        const nextOlderPage = generateMessages(25, -25);
+
+        (listElement as { scrollTop: number }).scrollTop = 50;
+        act(() => hook.result.current.onScroll(fromPartial({ target: listElement })));
+        hook.rerender({ loadingMore: true, messages: loadedMessages });
+        listElement.scrollHeight = 1300;
+        shiftAnchorDown(listElement, NEXT_PAGE_HEIGHT);
+        hook.rerender({
+          loadingMore: false,
+          messages: nextOlderPage.concat(loadedMessages),
+        });
+        await settle();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP + NEXT_PAGE_HEIGHT);
+      });
+
+      it('compensates an older page that lands mid-restore without a reported load only once', async () => {
+        const NEXT_PAGE_HEIGHT = 300;
+        const SCROLL_TOP_NEAR_TOP = 50;
+        const listElement = createNearTopList();
+        listElement.scrollBy.mockImplementation(({ top }: { top: number }) => {
+          (listElement as { scrollTop: number }).scrollTop += top;
+        });
+        const hook = renderOlderPageLoad({ listElement });
+
+        (listElement as { scrollTop: number }).scrollTop = SCROLL_TOP_NEAR_TOP;
+        act(() => hook.result.current.onScroll(fromPartial({ target: listElement })));
+        (listElement as { scrollHeight: number }).scrollHeight = 1200;
+        shiftAnchorDown(listElement, NEXT_PAGE_HEIGHT);
+        hook.rerender({
+          loadingMore: false,
+          messages: generateMessages(25, -25).concat(generateMessages(50, 0)),
+        });
+        await settle();
+
+        expect(listElement.scrollTop).toBe(SCROLL_TOP_NEAR_TOP + NEXT_PAGE_HEIGHT);
+      });
+
+      it('leaves late layout shifts to a browser that anchors scrolling natively', async () => {
+        Object.defineProperty(globalThis, 'CSS', {
+          configurable: true,
+          value: { supports: (property: string) => property === 'overflow-anchor' },
+        });
+        const getComputedStyle = vi
+          .spyOn(window, 'getComputedStyle')
+          .mockReturnValue(fromPartial<CSSStyleDeclaration>({ overflowAnchor: 'auto' }));
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+
+        shiftAnchorDown(listElement);
+        await settle();
+        getComputedStyle.mockRestore();
+
+        expect(listElement.scrollTop).toBe(ANCHOR_CONTENT_TOP);
+      });
+
+      it('hands scrolling back on iOS WebKit in the frame after the anchor is placed', async () => {
+        setIosWebKit(true);
+        const listElement = createNearTopList();
+        renderOlderPageLoad({ listElement });
+        expect(listElement.style.overflowY).toBe('hidden');
+
+        await nextFrame();
+
+        expect(listElement.style.overflowY).toBe('');
+      });
     });
   });
 

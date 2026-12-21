@@ -45,7 +45,6 @@ exports[`VirtualizedMessageList > should render the list without any message 1`]
               </svg>
               <p
                 class="str-chat__empty-channel-text"
-                role="listitem"
               >
                 Send a message to start the conversation
               </p>

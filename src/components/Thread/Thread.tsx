@@ -6,6 +6,7 @@ import { WithAudioPlayback } from '../AudioPlayback';
 import { useChatContext } from '../../context';
 import { ThreadProvider } from '../Threads';
 import { useStateStore } from '../../store';
+import { useReturnToLatestMessagesOnLeave } from '../../hooks/useReturnToLatestMessagesOnLeave';
 
 import type { Thread as StreamThread, ThreadState } from 'stream-chat';
 import type { ChannelConfig } from 'stream-chat';
@@ -40,7 +41,8 @@ const selector = ({
  * Container for a thread panel: provides the thread to its subtree, loads it while its state is
  * stale, scopes audio playback to it, and renders its children. It renders no other UI and does
  * not register the thread with the `ThreadManager`; `client.threads.ensure()` or
- * `thread.activate()` does.
+ * `thread.activate()` does. When the last `Thread` of a thread unmounts, its reply list returns
+ * to the newest replies and drops the highlight of a jumped-to reply.
  *
  * ```tsx
  * <Thread thread={thread}>
@@ -83,6 +85,8 @@ export const Thread = ({ children, thread }: ThreadProps) => {
     // `reload()` rethrows a failed load; the thread keeps its state, so nothing handles it here.
     thread.reload().catch(() => undefined);
   }, [hasReplies, isLoading, isStateStale, thread]);
+
+  useReturnToLatestMessagesOnLeave({ channel: thread.channel, thread });
 
   if (!parentMessage || repliesEnabled === false) return null;
 

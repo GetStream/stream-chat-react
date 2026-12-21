@@ -1,3 +1,5 @@
+@use '../../../styling/utils';
+
 // SwitchField — Figma Chat SDK Design System (node 5110-255845 expanded state)
 // Single row: [label / title+description] [optional expanded content] [toggle]
 // CSS variables aligned with Figma tokens; fallbacks from get_variable_defs.
@@ -68,9 +70,9 @@ $switch-field-track-radius: var(--str-chat__button-radius-full, 9999px);
         transition: transform 0.2s ease;
       }
 
-      &:focus-within {
-        outline: var(--str-chat__focus-outline, 2px solid var(--border-utility-focused));
-        outline-offset: var(--str-chat__focus-outline-offset, 2px);
+      // Only keyboard focus draws the ring; a mouse click focuses the input without one.
+      &:has(.str-chat__form__switch-field__input:focus-visible) {
+        @include utils.themable-focus-ring;
       }
 
       &--on {

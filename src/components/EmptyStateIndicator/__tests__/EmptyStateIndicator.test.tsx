@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 
 import { EmptyStateIndicator } from '../EmptyStateIndicator';
+import { axe } from '../../../../axe-helper';
 
 afterEach(cleanup);
 
@@ -42,6 +43,16 @@ describe('EmptyStateIndicator', () => {
     render(<EmptyStateIndicator listType='channel' />);
     expect(screen.queryByText('No conversations yet')).toBeInTheDocument();
   });
+
+  // Neither list renders its empty state inside a list element, so the text carries no list role.
+  it.each(['channel', 'message'] as const)(
+    'renders the %s empty state without accessibility violations',
+    async (listType) => {
+      const { container } = render(<EmptyStateIndicator listType={listType} />);
+      expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
 
   it('should return null if listType is thread', () => {
     const { container } = render(<EmptyStateIndicator listType='thread' />);

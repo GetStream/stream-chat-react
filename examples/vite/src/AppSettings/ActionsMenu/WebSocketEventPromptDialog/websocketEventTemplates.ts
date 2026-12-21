@@ -232,6 +232,9 @@ const buildChannel = (
       delivery_events: true,
       mark_messages_pending: false,
       max_message_length: 5000,
+      // Seconds after sending during which the author may delete or edit; 0 means no limit.
+      message_delete_window: 0,
+      message_edit_window: 0,
       // Required on `ChannelConfigWithInfo`; the date error above used to mask its absence.
       message_retention: 'infinite',
       mutes: true,

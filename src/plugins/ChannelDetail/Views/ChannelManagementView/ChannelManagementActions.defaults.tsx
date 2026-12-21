@@ -10,7 +10,6 @@ import {
 } from '../../../../context';
 import { isDmChannel, useStableCallback } from '../../../../utils';
 import { useIsChannelMuted } from '../../../../components/ChannelListItem/hooks/useIsChannelMuted';
-import { useStateStore } from '../../../../store';
 import { Alert } from '../../../../components/Dialog';
 import { Button } from '../../../../components/Button';
 import { Switch } from '../../../../components/Form';
@@ -18,6 +17,7 @@ import { ListItemLayout } from '../../../../components/ListItemLayout';
 import { GlobalModal } from '../../../../components/Modal';
 import { useNotificationApi } from '../../../../components/Notifications';
 import { useChannelDetailContext } from '../../ChannelDetailContext';
+import { useChannelDetailUserBlock } from '../../hooks/useChannelDetailUserBlock';
 import clsx from 'clsx';
 
 export type ChannelManagementActionType =
@@ -75,8 +75,6 @@ const LeaveChannelActionIcon = () => {
 };
 
 const channelManagementViewActionClassName = 'str-chat__channel-management-view-action';
-
-const blockedUsersSelector = ({ userIds }: { userIds: string[] }) => ({ userIds });
 
 type ChannelManagementConfirmationAlertProps = {
   action: 'blockUser' | 'deleteChat' | 'leaveChannel';
@@ -161,8 +159,7 @@ const useChannelManagementActionFilterState = () => {
   const isDmChannelWithOtherUser = resolvedIsDmChannel && !!otherMember;
 
   return {
-    canBlockUser:
-      isDmChannelWithOtherUser && ownCapabilities?.includes('ban-channel-members'),
+    canBlockUser: isDmChannelWithOtherUser,
     canDeleteChat: ownCapabilities?.includes('delete-channel'),
     canLeaveChannel: isGroupChannel && ownCapabilities?.includes('leave-channel'),
     canMuteChannel: ownCapabilities?.includes('mute-channel'),
@@ -470,20 +467,12 @@ const UserMuteAction = () => {
 };
 
 const BlockUserAction = () => {
-  const { client } = useChatContext();
   const { Modal = GlobalModal } = useComponentContext();
-  const { channel } = useChannelDetailContext();
-  const { addNotification } = useNotificationApi();
   const { t } = useTranslationContext();
   const otherMember = useOtherMember();
-  const targetUserId = otherMember?.user?.id;
-  const { userIds: blockedUserIds } = useStateStore(
-    client.blockedUsers,
-    blockedUsersSelector,
-  );
-  const isBlocked = useMemo(
-    () => !!targetUserId && new Set(blockedUserIds).has(targetUserId),
-    [blockedUserIds, targetUserId],
+  const { isBlocked, toggleBlock } = useChannelDetailUserBlock(
+    otherMember?.user?.id,
+    'ChannelManagementView',
   );
   const [alertOpen, setAlertOpen] = useState(false);
   const [userBlockInProgress, setUserBlockInProgress] = useState(false);
@@ -496,67 +485,15 @@ const BlockUserAction = () => {
     setAlertOpen(true);
   }, []);
 
-  const unblockUser = useCallback(async () => {
-    if (!targetUserId) return;
-
+  const confirmBlockToggle = useCallback(async () => {
     try {
       setUserBlockInProgress(true);
-      await client.unblockUser(targetUserId);
-      addNotification({
-        context: { channel },
-        emitter: 'ChannelManagementView',
-        message: t('common.userUnblocked.text', 'User unblocked'),
-        severity: 'success',
-        type: 'api:user:unblock:success',
-      });
-    } catch (error) {
-      addNotification({
-        context: { channel },
-        emitter: 'ChannelManagementView',
-        error: toError(error),
-        message: t(
-          'channelDetail.channelManagementActions.errorUnblockingUser.text',
-          'Error unblocking user',
-        ),
-        severity: 'error',
-        type: 'api:user:unblock:failed',
-      });
+      await toggleBlock();
     } finally {
       setAlertOpen(false);
       setUserBlockInProgress(false);
     }
-  }, [addNotification, channel, client, targetUserId, t]);
-
-  const blockUser = useCallback(async () => {
-    if (!targetUserId) return;
-
-    try {
-      setUserBlockInProgress(true);
-      await client.blockUser(targetUserId);
-      addNotification({
-        context: { channel },
-        emitter: 'ChannelManagementView',
-        message: t('common.userBlocked.text', 'User blocked'),
-        severity: 'success',
-        type: 'api:user:block:success',
-      });
-    } catch (error) {
-      addNotification({
-        context: { channel },
-        emitter: 'ChannelManagementView',
-        error: toError(error),
-        message: t(
-          'channelDetail.channelManagementActions.errorBlockingUser.text',
-          'Error blocking user',
-        ),
-        severity: 'error',
-        type: 'api:user:block:failed',
-      });
-    } finally {
-      setAlertOpen(false);
-      setUserBlockInProgress(false);
-    }
-  }, [addNotification, channel, client, targetUserId, t]);
+  }, [toggleBlock]);
 
   const rootProps = useMemo(
     () => ({
@@ -602,7 +539,7 @@ const BlockUserAction = () => {
           }
           isSubmitting={userBlockInProgress}
           onCancel={closeBlockUserAlert}
-          onConfirm={isBlocked ? unblockUser : blockUser}
+          onConfirm={confirmBlockToggle}
           testId='channel-detail-block-user-alert'
           title={
             isBlocked

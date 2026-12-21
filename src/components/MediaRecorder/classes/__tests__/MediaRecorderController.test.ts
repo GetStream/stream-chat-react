@@ -94,13 +94,36 @@ window.URL.createObjectURL = vi.fn(() => fileObjectURL);
 // eslint-disable-next-line
 window.URL.revokeObjectURL = vi.fn();
 
+const samplingIntervals = new Set<ReturnType<typeof setInterval>>();
+const nativeSetInterval = globalThis.setInterval;
+
+const trackSamplingInterval = ((...args: Parameters<typeof setInterval>) => {
+  const interval = nativeSetInterval(...args);
+  samplingIntervals.add(interval);
+  return interval;
+}) as typeof setInterval;
+
+const clearSamplingIntervals = () => {
+  samplingIntervals.forEach((interval) => clearInterval(interval));
+  samplingIntervals.clear();
+};
+
 describe('MediaRecorderController', () => {
+  beforeAll(() => {
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(trackSamplingInterval);
+  });
   beforeEach(() => {
     (navigator as any).mediaDevices = {
       getUserMedia: vi.fn().mockResolvedValue({}),
     };
   });
-  afterEach(vi.clearAllMocks);
+  afterEach(() => {
+    clearSamplingIntervals();
+    vi.clearAllMocks();
+  });
+  afterAll(() => {
+    vi.mocked(globalThis.setInterval).mockRestore();
+  });
 
   it('provides defaults on initiation (non-Safari)', () => {
     const controller = new MediaRecorderController();

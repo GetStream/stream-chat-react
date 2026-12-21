@@ -1,3 +1,10 @@
+.str-chat {
+  /* Width of a thread shown beside a channel, for example 360px (the thread panel in the Chat SDK
+     design's "Thread View"). `initial` leaves it unset: the thread and the channel share the row
+     equally. */
+  --str-chat__thread-width: initial;
+}
+
 // FIXME: figure out why does this "container" exist when __thread is completely valid
 .str-chat__thread-container {
   color: var(--str-chat__text-primary);
@@ -17,4 +24,15 @@
     flex-direction: column;
     min-height: 0;
   }
+}
+
+/* A thread placed after the channel, or after the empty state shown in its place, takes
+   `--str-chat__thread-width` when set, and the channel takes the rest of the row. Equal minimum and
+   maximum widths fix the size whichever way the row's flex values would grow or shrink it. Unset,
+   both fall back to their initial values. `:where` keeps the specificity of
+   `.str-chat__thread-container`, so an app's own width rules still win. */
+:where(.str-chat__channel, .str-chat__chat-view__empty-placeholder)
+  ~ .str-chat__thread-container {
+  min-width: var(--str-chat__thread-width, auto);
+  max-width: var(--str-chat__thread-width, none);
 }

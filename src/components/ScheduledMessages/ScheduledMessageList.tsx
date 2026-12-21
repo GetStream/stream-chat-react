@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type {
+  Channel,
   ChannelDataState,
   LocalScheduledMessage,
   PaginatorState,
@@ -19,6 +20,7 @@ import { useFirstPageLoadRetry } from '../ListStates/hooks';
 import { getFirstPageLoadError } from '../ListStates/utils';
 import { SCHEDULE_MESSAGE_CAPABILITY } from './constants';
 import { useScheduledMessages } from './hooks';
+import { useChannelScheduledMessagesAvailability } from './hooks/useChannelScheduledMessagesAvailability';
 import {
   ScheduledMessageListEmptySearchResults,
   ScheduledMessageListEmptyUI,
@@ -29,7 +31,6 @@ import {
 import type { ScheduledMessageItemProps } from './ScheduledMessageItem';
 import { ScheduledMessageItem as DefaultScheduledMessageItem } from './ScheduledMessageItem';
 import { ScheduledMessagesNotice } from './ScheduledMessagesNotice';
-import { getChannelByCid } from './utils';
 
 export type ScheduledMessageListProps = Pick<
   ScheduledMessageItemProps,
@@ -52,22 +53,26 @@ export type ScheduledMessageListProps = Pick<
 const selectLoadState = (state: PaginatorState<LocalScheduledMessage>) => ({
   firstPageLoadError: getFirstPageLoadError(state),
   hasMoreTail: state.hasMoreTail,
-  isFirstPageLoading: state.items === undefined && !state.lastQueryError,
+  isFirstPageMissing: state.items === undefined && !state.lastQueryError,
   isLoading: state.isLoading,
   lastQueryError: state.lastQueryError,
 });
 
-const selectFrozen = ({ data }: ChannelDataState) => ({ frozen: !!data?.frozen });
+const selectNoticeConditions = ({ data }: ChannelDataState) => ({
+  frozen: !!data?.frozen,
+  hasKnownCapabilities: Array.isArray(data?.own_capabilities),
+});
 
 /** Why the channel takes no scheduled messages: frozen, or the user is not allowed to. */
-const SchedulingUnavailableNotice = ({ cid }: { cid: string }) => {
+const SchedulingUnavailableNotice = ({ channel }: { channel: Channel }) => {
   const { t } = useTranslationContext();
-  const { client } = useChatContext();
-  const channel = getChannelByCid(client, cid);
   const capabilities = useChannelCapabilities({ channel });
-  const { frozen } = useStateStore(channel.state, selectFrozen);
+  const { frozen, hasKnownCapabilities } = useStateStore(
+    channel.state,
+    selectNoticeConditions,
+  );
 
-  if (capabilities.has(SCHEDULE_MESSAGE_CAPABILITY)) return null;
+  if (!hasKnownCapabilities || capabilities.has(SCHEDULE_MESSAGE_CAPABILITY)) return null;
 
   return (
     <ScheduledMessagesNotice className='str-chat__scheduled-message-list-notice' isError>
@@ -97,8 +102,13 @@ export const ScheduledMessageList = ({
   openInComposer,
   scheduledMessages: view,
 }: ScheduledMessageListProps) => {
+  const { client } = useChatContext();
   const { ScheduledMessageItem = DefaultScheduledMessageItem } = useComponentContext();
   const { paginator } = view;
+  const channel = paginator.cid ? client.channelManager.get(paginator.cid) : undefined;
+  const ownerChannel =
+    channel?.scheduledMessagesPaginator === paginator ? channel : undefined;
+  const { isAvailable } = useChannelScheduledMessagesAvailability(ownerChannel);
   const { scheduledMessages } = useScheduledMessages(view);
   const shownMessages = useMemo(
     () => (filter ? scheduledMessages.filter(filter) : scheduledMessages),
@@ -108,7 +118,7 @@ export const ScheduledMessageList = ({
   const {
     firstPageLoadError,
     hasMoreTail,
-    isFirstPageLoading,
+    isFirstPageMissing,
     isLoading,
     lastQueryError,
   } = useStateStore(paginator.state, selectLoadState);
@@ -118,12 +128,14 @@ export const ScheduledMessageList = ({
     paginator,
     reload: paginator.reload,
   });
+  const isFirstPageLoading = isFirstPageMissing && isAvailable;
+  const canLoadFurther = hasMoreTail && (isAvailable || !isFirstPageMissing);
   const showsNothing = !isFirstPageLoading && !shownMessages.length;
   // stops at a failed page instead of retrying it
-  const loadsFurther = showsNothing && hasMoreTail && !lastQueryError;
+  const loadsFurther = showsNothing && canLoadFurther && !lastQueryError;
   // nothing matches so far, and the page that might have was not loaded
   const furtherPageLoadError =
-    showsNothing && hasMoreTail && lastQueryError ? lastQueryError : undefined;
+    showsNothing && canLoadFurther && lastQueryError ? lastQueryError : undefined;
 
   useEffect(() => {
     if (loadsFurther && !isLoading) view.toTail();
@@ -207,7 +219,7 @@ export const ScheduledMessageList = ({
 
   return (
     <>
-      {paginator.cid && <SchedulingUnavailableNotice cid={paginator.cid} />}
+      {channel && <SchedulingUnavailableNotice channel={channel} />}
       {renderContent()}
     </>
   );

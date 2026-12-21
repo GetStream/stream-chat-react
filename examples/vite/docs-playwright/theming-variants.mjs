@@ -1,6 +1,5 @@
 /**
  * CSS override blocks for each code example in the React theming doc
- *   docs-content: chat-sdk/react/v14-latest/02-ui-components/02-theming/01-themingv2.md
  *
  * Keep the blocks here in sync with the doc. Each entry lists:
  *   - `docSection`: which heading in the doc the block belongs to

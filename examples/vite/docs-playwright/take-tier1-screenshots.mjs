@@ -4,13 +4,9 @@
  */
 import { chromium } from '@playwright/test';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { DOCS_ASSETS_DIR } from './docsAssetsDir.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ASSETS_DIR = path.resolve(
-  __dirname,
-  '../../docs/data/docs/chat-sdk/react/v14/_assets',
-);
+const ASSETS_DIR = DOCS_ASSETS_DIR;
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5175';
 const USER = 'stream_dev_alice';
 

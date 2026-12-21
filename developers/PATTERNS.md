@@ -259,8 +259,7 @@ of stacked dialogs and closes the others when a dialog opens with `closeRest` (`
 - A plugin is a separate entry point, wired in five places: its folder under `src/plugins/` with an
   index, an entry in `vite.config.ts`, an `exports` path and a `typesVersions` entry in
   `package.json`, and, when it has styles, its own target in the `build-styling` script.
-- The main entry never imports from `src/plugins/`. `yarn validate-entry-isolation` checks this for
-  `ai-components` and the generated-UI renderers.
+- The main entry never imports from `src/plugins/`.
 
 ## Deprecations
 
@@ -355,4 +354,3 @@ Code that predates a pattern. Do not copy it; moving it to the pattern is welcom
   own vote list from poll events.
 - Some selectors use `?? []` as a fallback (`MessageList.tsx`, `VirtualizedMessageList.tsx` and
   others), and some providers pass an inline value without `useMemo`.
-- The AI components plugin writes BEM with `&__` / `&--` and has hard-coded colors.

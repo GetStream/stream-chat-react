@@ -61,7 +61,7 @@ All the code submitted should be covered by unit tests. Mocking utilities are pr
 
 #### 2. API Changes should be documented
 
-Changes to components interface exposed to the library integrators should be documented. We keep the documentation `docusaurus/docs/React` folder. Please see the [dedicated documentation guide](./developers/DOCUMENTATION.md) for more information on how to maintain our documentation.
+Changes to components interface exposed to the library integrators should be documented. The [documentation guide](./developers/DOCUMENTATION.md) lists what to update in your pull request.
 
 #### 3. Code should be DRY & correctly formatted
 

@@ -10,7 +10,11 @@ import {
   within,
 } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { CORE_NOTIFICATION_TYPE, ScheduledMessageErrorReason } from 'stream-chat';
+import {
+  CORE_NOTIFICATION_TYPE,
+  isQueuedRequestError,
+  ScheduledMessageErrorReason,
+} from 'stream-chat';
 import type {
   Channel as ChannelType,
   ScheduledMessageResponse,
@@ -109,6 +113,11 @@ const openDialog = async () => {
 
   return screen.findByTestId('schedule-message-dialog');
 };
+
+vi.mock('stream-chat', async (importOriginal) => {
+  const streamChat = await importOriginal<typeof import('stream-chat')>();
+  return { ...streamChat, isQueuedRequestError: vi.fn(streamChat.isQueuedRequestError) };
+});
 
 const getNotifications = (client: StreamChat) =>
   client.notifications.store.getLatestValue().notifications;
@@ -343,40 +352,48 @@ describe('ScheduleMessageButton', () => {
       ]);
     });
 
-    it('notifies when the picked preset fails to schedule', async () => {
-      const { channel, client } = await renderComposer();
-      const error = new Error('failed');
-      mockSchedule(channel).mockResolvedValue({ error, status: 'failed' });
+    it('reports a preset that fails to schedule once, from the composer', async () => {
+      const { client } = await renderComposer();
+      useMockedApis(client, [
+        erroredScheduledMessageApi(4, ScheduledMessageErrorReason.ChannelLimit),
+      ]);
 
       await openMenu();
       await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
 
-      await waitFor(() =>
-        expect(getNotifications(client)).toEqual([
-          expect.objectContaining({
-            originalError: error,
-            severity: 'error',
-            type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
-          }),
-        ]),
-      );
+      await waitFor(() => expect(getNotifications(client)).toHaveLength(1));
+      expect(getNotifications(client)).toEqual([
+        expect.objectContaining({
+          origin: expect.objectContaining({ emitter: 'MessageComposer' }),
+          severity: 'error',
+          type: CORE_NOTIFICATION_TYPE.scheduledMessageCreateFailed,
+        }),
+      ]);
     });
 
-    it('warns when the picked preset cannot be scheduled', async () => {
+    it('adds no warning of its own when the picked preset cannot be scheduled', async () => {
       const { channel, client } = await renderComposer();
-      mockSchedule(channel).mockResolvedValue({ status: 'blocked' });
+      const schedule = mockSchedule(channel).mockResolvedValue({ status: 'blocked' });
 
       await openMenu();
       await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
 
-      await waitFor(() =>
-        expect(getNotifications(client)).toEqual([
-          expect.objectContaining({
-            severity: 'warning',
-            type: CORE_NOTIFICATION_TYPE.scheduledMessageBlocked,
-          }),
-        ]),
-      );
+      await waitFor(() => expect(schedule).toHaveBeenCalled());
+      expect(getNotifications(client)).toEqual([]);
+    });
+
+    it('adds no notification of its own when the picked preset fails', async () => {
+      const { channel, client } = await renderComposer();
+      const schedule = mockSchedule(channel).mockResolvedValue({
+        error: new Error('failed'),
+        status: 'failed',
+      });
+
+      await openMenu();
+      await act(() => fireEvent.click(screen.getByText('Tomorrow at 09:00')));
+
+      await waitFor(() => expect(schedule).toHaveBeenCalled());
+      expect(getNotifications(client)).toEqual([]);
     });
 
     it('adds no notification when the preset had nothing to send', async () => {
@@ -562,6 +579,23 @@ describe('ScheduleMessageButton', () => {
       await waitFor(() =>
         expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
       );
+    });
+
+    it('closes without an error when the request waits in the offline queue', async () => {
+      const { channel, client } = await renderComposer();
+      const queuedError = new Error('queued');
+      vi.mocked(isQueuedRequestError).mockImplementationOnce(
+        (error) => error === queuedError,
+      );
+      mockSchedule(channel).mockResolvedValue({ error: queuedError, status: 'failed' });
+
+      await openDialog();
+      await act(() => fireEvent.click(screen.getByRole('button', { name: 'Schedule' })));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
+      );
+      expect(getNotifications(client)).toEqual([]);
     });
 
     it('reports a failure only in the dialog, not also as a notification', async () => {

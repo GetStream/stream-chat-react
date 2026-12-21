@@ -1,7 +1,7 @@
 import { StreamClient } from '@stream-io/node-sdk';
 import type { Plugin } from 'vite';
 
-// Same path as `DEV_TOKEN_PATH` in `src/UserSwitcher/switchUser.ts`, which asks it for tokens.
+// Same path as `DEV_TOKEN_PATH` in `src/UserSwitcher/userToken.ts`, which asks it for tokens.
 const DEV_TOKEN_PATH = '/dev-api/create-token';
 
 /**

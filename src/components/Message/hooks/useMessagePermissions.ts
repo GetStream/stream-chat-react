@@ -1,4 +1,5 @@
 import { useChannel, useChatContext } from '../../../context';
+import { isBlockableUser } from '../../../hooks/useUserBlock';
 import { useChannelCapabilities } from '../../Channel/hooks/useChannelCapabilities';
 import type { LocalMessage } from 'stream-chat';
 
@@ -21,7 +22,7 @@ export const useMessagePermissions = (message: LocalMessage) => {
   const canPin = channelCapabilities.has('pin-message');
   const canFlag = !isMyMessage && channelCapabilities.has('flag-message');
   const canMute = !isMyMessage && channelCapabilities.has('mute-channel');
-  const canBlockUser = !isMyMessage;
+  const canBlockUser = isBlockableUser(message.user?.id, client.userId);
   const canMarkUnread = !isMyMessage && channelCapabilities.has('read-events');
   const canQuote = channelCapabilities.has('quote-message');
   const canReact = channelCapabilities.has('send-reaction');

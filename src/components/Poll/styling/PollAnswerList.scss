@@ -40,9 +40,7 @@
 
     .str-chat__loading-indicator-placeholder {
       width: 100%;
-      height: calc(
-        var(--str-chat__loading-indicator-size) + (2 * var(--str-chat__spacing-xxs))
-      );
+      height: calc(1em + (2 * var(--str-chat__spacing-xxs)));
       display: flex;
       justify-content: center;
     }

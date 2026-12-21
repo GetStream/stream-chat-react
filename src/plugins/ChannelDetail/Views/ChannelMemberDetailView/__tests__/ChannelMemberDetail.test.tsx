@@ -99,7 +99,7 @@ describe('ChannelMemberDetail', () => {
     } as ReturnType<typeof useTranslationContext>);
 
     vi.mocked(useChatContext).mockReturnValue({
-      client: { user: { id: 'user-me' } },
+      client: { user: { id: 'user-me' }, userId: 'user-me' },
       mutes: [],
     } as ReturnType<typeof useChatContext>);
 

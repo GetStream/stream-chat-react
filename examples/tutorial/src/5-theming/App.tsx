@@ -34,9 +34,9 @@ const filters: ChannelFilters = {
   members: { $in: [userId] },
 };
 
-// One view ("channels") with two generic slots side by side. Each `<Slot>` renders whatever is
-// open in it - a channel or a thread - through `slotRenderers`. Module-scoped so the references are
-// stable (they feed the ChatView layout controller).
+// One view ("channels") with two slots side by side. Each `<Slot/>` renders what is open in it, a
+// channel or a thread, through `slotRenderers`. Declared outside the component, because
+// `<ChatView/>` resets its layout when it gets a new array.
 const chatViewLayouts = [{ id: 'channels' as const, slots: ['left', 'right'] }];
 
 const slotRenderers: ChatViewSlotRenderers = {
@@ -84,16 +84,16 @@ const App = () => {
     userData: user,
   });
 
-  // Channel-list query config (filters/sort) lives on a `ChannelPaginator`. The list is registered
-  // on `client.channelManager` — the orchestrator instantiated together with the client, which
-  // keeps every registered list in sync with WS events. `<ChannelNavigation>` renders one list per
-  // registered paginator.
+  // A `ChannelPaginator` holds the channel list's filters and sort order, and the channels it has
+  // loaded. Registered on `client.channelManager`, the list stays up to date as messages and other
+  // events arrive. `<ChannelNavigation/>` renders one list per registered paginator.
   useEffect(() => {
     if (!client) return;
     const paginator = new ChannelPaginator({
       client,
       filters,
       id: 'channels:default',
+      paginatorOptions: { pageSize: 10 },
       sort,
     });
     client.channelManager.insertPaginator({ paginator });

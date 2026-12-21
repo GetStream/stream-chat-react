@@ -1,3 +1,5 @@
+@use '../../../styling/utils';
+
 .str-chat__search {
   display: flex;
   flex-direction: column;
@@ -29,8 +31,7 @@
     flex-grow: 1;
 
     &:focus-within {
-      outline: var(--str-chat__focus-outline, 2px solid var(--border-utility-focused));
-      outline-offset: var(--str-chat__focus-outline-offset, 2px);
+      @include utils.themable-focus-ring;
     }
 
     .str-chat__search-bar__input {
