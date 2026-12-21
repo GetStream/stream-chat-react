@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { resultsDir } from './results.ts';
+import { UNSTABLE_MIN_RANGE } from './stats.ts';
 
 // `perf compare`: the nightly regression check (WEB-PLAN.md §8.4). Every row written in the latest
 // window (default: the last 12 hours) is compared with the median of the same configuration's rows
 // from the 7 days before it. Higher is worse for every metric (ms, %, MB), so a row more than 15 %
-// above that median is an alert. No history yet for a configuration = no comparison, not an alert.
+// above that median, and above it by more than the unit's noise floor (UNSTABLE_MIN_RANGE), is an
+// alert. A row flagged unstable is not compared. No history yet for a configuration = no
+// comparison, not an alert.
 
 export type Row = Record<string, string>;
 
@@ -75,7 +78,9 @@ export const compare = (
   const dated = rows.filter(
     (r) => r.recorded_at && r.median !== '' && !r.notes?.includes('VALIDATION'),
   );
-  const latest = dated.filter((r) => Date.parse(r.recorded_at) >= windowStart);
+  const latest = dated.filter(
+    (r) => Date.parse(r.recorded_at) >= windowStart && r.unstable !== 'true',
+  );
   const alerts: Alert[] = [];
   const compared: string[] = [];
   for (const row of latest) {
@@ -89,9 +94,10 @@ export const compare = (
     const baseline = median(history);
     const value = Number(row.median);
     compared.push(keyOf(row));
-    const change =
-      baseline === 0 ? (value > 0 ? Infinity : 0) : (value - baseline) / baseline;
-    if (change > threshold)
+    const rise = value - baseline;
+    const change = baseline === 0 ? (value > 0 ? Infinity : 0) : rise / baseline;
+    const minRise = UNSTABLE_MIN_RANGE[row.unit] ?? 0;
+    if (change > threshold && rise > minRise)
       alerts.push({ baseline, change, key: keyOf(row), unit: row.unit, value });
   }
   return { alerts, compared, latest: latest.length };

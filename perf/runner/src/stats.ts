@@ -21,7 +21,7 @@ export const UNSTABLE_SPREAD = 0.15;
  * ~45 ms) swings 17 % on a single frame of jitter, which says nothing about the SDK. Measured
  * 2026-10-21: three CL-10 runs with client medians 44.1 / 47.4 / 46.5 ms each read as 17–36 % "spread".
  */
-const UNSTABLE_MIN_RANGE: Record<string, number> = {
+export const UNSTABLE_MIN_RANGE: Record<string, number> = {
   // Two percentage points: CL-11's dropped-frame % moved 1.5–2.3 points between iterations of one
   // run (2026-10-21) while its medians stayed within ±15 % of each other.
   '%': 2,
