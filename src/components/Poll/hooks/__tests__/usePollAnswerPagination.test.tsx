@@ -300,6 +300,43 @@ describe('usePollAnswerPagination', () => {
     );
   });
 
+  it("shows none of the previous poll's comments once the poll changes", async () => {
+    const otherPollData = generatePoll({ id: 'other-poll' });
+    const otherPollAnswer = {
+      ...generateAnswer('other-poll-answer'),
+      poll_id: otherPollData.id,
+    };
+    const { client } = await setUpPoll(({ poll_id }) =>
+      answersPage(poll_id === otherPollData.id ? [otherPollAnswer] : [firstAnswer]),
+    );
+    client.polls.hydratePollCache([generateMessage({ poll: otherPollData })]);
+    let shownPoll = client.polls.fromState(pollData.id) as Poll;
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <ChatProvider value={mockChatContext({ client })}>
+        <TranslationProvider value={mockTranslationContextValue({ t: mockT })}>
+          <PollProvider poll={shownPoll}>{children}</PollProvider>
+        </TranslationProvider>
+      </ChatProvider>
+    );
+    const shownAnswerIds: string[][] = [];
+    const { rerender, result } = renderHook(
+      () => {
+        const pagination = usePollAnswerPagination();
+        shownAnswerIds.push(answerIds(pagination.answers));
+        return pagination;
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => expect(result.current.answers).toEqual([firstAnswer]));
+    const rendersOfFirstPoll = shownAnswerIds.length;
+
+    shownPoll = client.polls.fromState(otherPollData.id) as Poll;
+    rerender();
+
+    await vi.waitFor(() => expect(result.current.answers).toEqual([otherPollAnswer]));
+    expect(shownAnswerIds.slice(rendersOfFirstPoll).flat()).not.toContain(firstAnswer.id);
+  });
+
   it('returns the error of a failed query', async () => {
     const queryError = new Error('comments failed');
     const { result } = await renderAnswerPagination({

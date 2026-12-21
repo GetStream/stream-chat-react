@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import type {
-  PaginatorState,
-  PollVoteResponseData,
-  PollVotesPaginator,
-} from 'stream-chat';
+import type { PaginatorState, PollVoteResponseData, PollVotesList } from 'stream-chat';
 
 import { useFirstPageLoadRetry } from '../../ListStates/hooks';
 import { getFirstPageLoadError } from '../../ListStates/utils';
 import { useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
-
-type PollVotesList = { paginator: PollVotesPaginator; unregister: () => void };
 
 const NO_VOTES: PollVoteResponseData[] = [];
 
@@ -43,7 +37,13 @@ export const usePollVotesPaginator = (
 ) => {
   const { t } = useTranslationContext();
 
-  const [paginator, setPaginator] = useState<PollVotesPaginator>();
+  const [createdList, setCreatedList] = useState<{
+    createList: () => PollVotesList;
+    paginator: PollVotesList['paginator'];
+  }>();
+
+  const paginator =
+    createdList?.createList === createList ? createdList.paginator : undefined;
 
   const { firstPageLoadError, hasMoreTail, isLoading, items, lastQueryError } =
     useStateStore(paginator?.state, paginatorStateSelector) ?? LIST_NOT_CREATED;
@@ -60,9 +60,9 @@ export const usePollVotesPaginator = (
   }, [paginator]);
 
   useEffect(() => {
-    const list = createList();
-    setPaginator(list.paginator);
-    return list.unregister;
+    const { paginator, unregister } = createList();
+    setCreatedList({ createList, paginator });
+    return unregister;
   }, [createList]);
 
   useEffect(() => {
