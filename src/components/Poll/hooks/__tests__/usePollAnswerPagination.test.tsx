@@ -148,6 +148,33 @@ describe('usePollAnswerPagination', () => {
     );
   });
 
+  it('reports loading on every render until the first page arrives', async () => {
+    let resolveFirstPage: (result: QueryPollVotesResult) => void = () => undefined;
+    const { wrapper } = await setUpPoll(
+      () =>
+        new Promise<QueryPollVotesResult>((resolve) => {
+          resolveFirstPage = resolve;
+        }),
+    );
+    const loadingBeforeFirstPage: boolean[] = [];
+    const { result } = renderHook(
+      () => {
+        const pagination = usePollAnswerPagination();
+        if (!pagination.answers.length) loadingBeforeFirstPage.push(pagination.loading);
+        return pagination;
+      },
+      { wrapper },
+    );
+    await settle();
+
+    resolveFirstPage({ duration: '', votes: [firstAnswer] } as QueryPollVotesResult);
+    await settle();
+
+    expect(result.current.answers).toEqual([firstAnswer]);
+    expect(loadingBeforeFirstPage.length).toBeGreaterThan(1);
+    expect(loadingBeforeFirstPage).not.toContain(false);
+  });
+
   it('keeps the limit of paginationParams.options on the next page and adds its cursor', async () => {
     const { queryPollVotesSpy, result } = await renderAnswerPagination({
       getPaginationParams: () => ({ options: { limit: 3 } }),

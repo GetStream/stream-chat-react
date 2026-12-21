@@ -22,10 +22,15 @@ const LIST_NOT_CREATED = {
   lastQueryError: undefined,
 };
 
+const isAwaitingFirstPage = ({
+  items,
+  lastQueryError,
+}: PaginatorState<PollVoteResponseData>) => !items && !lastQueryError;
+
 const paginatorStateSelector = (state: PaginatorState<PollVoteResponseData>) => ({
   firstPageLoadError: getFirstPageLoadError(state),
   hasMoreTail: state.hasMoreTail,
-  isLoading: state.isLoading,
+  isLoading: state.isLoading || isAwaitingFirstPage(state),
   items: state.items,
   lastQueryError: state.lastQueryError,
 });
