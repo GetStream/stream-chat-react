@@ -75,7 +75,8 @@ export const run = async (options: RunOptions) => {
     validationParams || switches.length
       ? `VALIDATION ${[validationParams, ...switches].filter(Boolean).join(' ')}`
       : '';
-  // The prod bundle is rebuilt once per run, so a run always measures the working tree.
+  // The prod host bundle is rebuilt once per run. It bundles the SDK's dist/ as built: the run
+  // does not rebuild the SDK.
   let prodBuilt = false;
 
   const seeds = (

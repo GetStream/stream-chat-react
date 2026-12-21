@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Starts the perf host for one build and stops it afterwards. The runner owns the server's
@@ -8,7 +8,9 @@ import { resolve } from 'node:path';
 export type Build = 'dev' | 'prod' | 'profiling';
 
 const hostDir = resolve(import.meta.dirname, '../../host');
+const sdkDistDir = resolve(hostDir, '../../dist');
 const WORKSPACE = '@stream-io/react-perf-host';
+const SDK_BUILD_OUTPUTS = ['es/index.mjs', 'cjs/index.js', 'css/index.css'];
 
 const SERVE: Record<
   Build,
@@ -44,9 +46,22 @@ const run = (args: string[]) =>
     );
   });
 
+const newestBuildTime = (distDir: string) => {
+  const times = SDK_BUILD_OUTPUTS.map((file) => resolve(distDir, file))
+    .filter((file) => existsSync(file))
+    .map((file) => statSync(file).mtimeMs);
+  return Math.max(0, ...times);
+};
+
+export const isHostBuildStale = (outDir: string, distDir = sdkDistDir) =>
+  !existsSync(outDir) || newestBuildTime(distDir) > statSync(outDir).mtimeMs;
+
 export const startHost = async (build: Build, { rebuild }: { rebuild: boolean }) => {
   const serve = SERVE[build];
-  if (serve.buildScript && (rebuild || !existsSync(resolve(hostDir, serve.outDir!)))) {
+  if (
+    serve.buildScript &&
+    (rebuild || isHostBuildStale(resolve(hostDir, serve.outDir!)))
+  ) {
     await run([serve.buildScript]);
   }
 
