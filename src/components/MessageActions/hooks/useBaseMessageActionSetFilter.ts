@@ -25,7 +25,8 @@ const channelConfigSelector = ({ replies, userMessageReminders }: ChannelConfig)
 /**
  * Filters a message action set by the user's capabilities, the features enabled on the server,
  * whether the message is a thread reply, and the message type and status (including soft-deleted
- * and failed messages). An action these allow still shows only while its own `isVisible` holds.
+ * and failed messages). An action these allow still shows only while its own `isVisible` holds,
+ * which is checked on every render.
  *
  * @param messageActionSet - Actions to filter.
  * @param disable - Skips the checks above when true, leaving only each action's `isVisible`.
@@ -64,18 +65,8 @@ export const useBaseMessageActionSetFilter = (
   const allowRetry = isMessageErrorRetryable(message);
   const hasNetworkSendFailure = isNetworkSendFailure(message);
 
-  return useMemo(() => {
-    const visibilityFilterParams: MessageActionVisibilityFilterParams = {
-      isMyMessage,
-      isThreadReply: isMessageThreadReply,
-      message,
-    };
-    const passesOwnRule = (action: MessageActionSetItem) =>
-      action.placement === 'quick-dropdown-toggle' ||
-      !action.isVisible ||
-      action.isVisible(visibilityFilterParams);
-
-    if (disable) return messageActionSet.filter(passesOwnRule);
+  const allowedActions = useMemo(() => {
+    if (disable) return messageActionSet;
 
     // These messages get no actions.
     if (
@@ -88,7 +79,7 @@ export const useBaseMessageActionSetFilter = (
     )
       return [];
 
-    const allowedActions = messageActionSet.filter((action) => {
+    return messageActionSet.filter((action) => {
       if (action.placement === 'quick-dropdown-toggle') return true;
 
       const type = action.type;
@@ -125,8 +116,6 @@ export const useBaseMessageActionSetFilter = (
 
       return true;
     });
-
-    return allowedActions.filter(passesOwnRule);
   }, [
     allowRetry,
     canBlockUser,
@@ -146,10 +135,34 @@ export const useBaseMessageActionSetFilter = (
     isThreadParent,
     messageIsDeleted,
     isMessageThreadReply,
-    isMyMessage,
     message,
     disable,
     hasNetworkSendFailure,
     messageActionSet,
   ]);
+
+  // The actions' own `isVisible` rules run on every render, outside the memo above: a rule may
+  // depend on the clock (a channel type's message edit window, say), and the menu re-renders when it
+  // opens, so a rule that changed while the message was on screen applies by then. The mask keeps the
+  // returned array the same while the result is.
+  const visibilityFilterParams: MessageActionVisibilityFilterParams = {
+    channel,
+    isMyMessage,
+    isThreadReply: isMessageThreadReply,
+    message,
+  };
+  const visibilityMask = allowedActions
+    .map((action) =>
+      action.placement === 'quick-dropdown-toggle' ||
+      !action.isVisible ||
+      action.isVisible(visibilityFilterParams)
+        ? '1'
+        : '0',
+    )
+    .join('');
+
+  return useMemo(
+    () => allowedActions.filter((_, index) => visibilityMask[index] === '1'),
+    [allowedActions, visibilityMask],
+  );
 };

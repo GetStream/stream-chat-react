@@ -1,8 +1,10 @@
 import deepequal from 'react-fast-compare';
+import { nsToMs } from 'stream-chat';
 
 import { EMOJI_REGEX } from './emojiRegex';
 
 import type {
+  Channel,
   LocalMessage,
   MessageResponse,
   StreamChat,
@@ -310,3 +312,57 @@ export const isMessageDeleted = (message: LocalMessage): boolean =>
 
 export const isMessageEdited = (message: Pick<LocalMessage, 'message_text_updated_at'>) =>
   message.message_text_updated_at != null;
+
+const MESSAGE_WINDOWS = {
+  delete: { anyCapability: 'delete-any-message', field: 'message_delete_window' },
+  edit: { anyCapability: 'update-any-message', field: 'message_edit_window' },
+} as const;
+
+/** The action whose time window `isOwnMessageWindowExpired` checks. */
+export type OwnMessageWindowAction = keyof typeof MESSAGE_WINDOWS;
+
+/**
+ * Whether the channel type's time limit for the author to edit or delete their own message has
+ * passed (`message_edit_window` / `message_delete_window` in `channel.serverConfig`, in seconds).
+ * Past it the server rejects the request with error code 142, so the action should not start.
+ * `own_capabilities` don't change when a window passes.
+ *
+ * `true` only when the window is above 0, the message is the connected user's and exists on the
+ * server, the user lacks `update-any-message` (edit) or `delete-any-message` (delete), and the device
+ * clock is past `created_at` plus the window. Exactly at the end is still allowed, as on the server.
+ * The device clock may differ from the server's, so a request can still be rejected.
+ *
+ * @param channel - The channel of the message.
+ * @param message - The message.
+ * @param action - The action to check.
+ * @returns `true` when the window has passed.
+ */
+export const isOwnMessageWindowExpired = (
+  channel: Channel,
+  message: LocalMessage,
+  action: OwnMessageWindowAction,
+): boolean => {
+  const { anyCapability, field } = MESSAGE_WINDOWS[action];
+  // Absent before the channel is queried and on backends without the field. 0 means no limit.
+  const windowSeconds = channel.serverConfig?.[field] ?? 0;
+  if (!(windowSeconds > 0) || !message.created_at) return false;
+
+  const { userId } = channel.getClient();
+  if (!userId || message.user?.id !== userId) return false;
+
+  // A bounced message, a send in flight and a send that never got through exist only on this device,
+  // and their `created_at` is the device's. A failed edit (`message_text_updated_at` set) is of a
+  // message the server has.
+  if (
+    message.type === 'error' ||
+    message.status === 'sending' ||
+    (message.status === 'failed' && message.message_text_updated_at == null)
+  ) {
+    return false;
+  }
+
+  if (channel.state.getLatestValue().ownCapabilities.includes(anyCapability))
+    return false;
+
+  return Date.now() > nsToMs(message.created_at) + windowSeconds * 1000;
+};

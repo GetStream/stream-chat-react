@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { type ComponentPropsWithRef, useState } from 'react';
-import type { LocalMessage } from 'stream-chat';
+import type { Channel, LocalMessage } from 'stream-chat';
 
 import {
   useComponentContext,
@@ -41,6 +41,11 @@ export type DefaultMessageActionType =
 
 /** What an action's `isVisible` rule is checked against. */
 export type MessageActionVisibilityFilterParams = {
+  /**
+   * The message's channel. For example, to hide Edit once the channel type's edit window has
+   * passed: `!isOwnMessageWindowExpired(channel, message, 'edit')`.
+   */
+  channel: Channel;
   /** Whether the connected user sent the message. */
   isMyMessage: boolean;
   /** Whether the message is a thread reply. */
