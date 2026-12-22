@@ -7,7 +7,7 @@
   gap: var(--str-chat__spacing-xs, 0.5rem);
 
   &__label {
-    font: var(--str-chat__caption-default-text);
+    font: var(--str-chat__font-caption-default);
   }
 
   &__wrapper {

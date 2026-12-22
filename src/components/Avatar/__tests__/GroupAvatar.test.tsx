@@ -165,6 +165,60 @@ describe('GroupAvatar', () => {
     });
   });
 
+  it.each(['md', 'sm', 'xs', 'custom', null])(
+    'shows one %s avatar with the people icon for a group at a size without member tiles',
+    (size) => {
+      const { getAllByTestId, queryByTestId } = render(
+        <GroupAvatar displayMembers={[member1, member2, member3]} size={size} />,
+      );
+      const avatars = getAllByTestId('avatar');
+
+      expect(queryByTestId('group-avatar')).not.toBeInTheDocument();
+      expect(avatars).toHaveLength(1);
+      expect(avatars[0].querySelector('.str-chat__icon--users')).toBeInTheDocument();
+      expect(queryByTestId('avatar-img')).not.toBeInTheDocument();
+    },
+  );
+
+  it('sizes the people-icon avatar like an Avatar of the same size', () => {
+    const { getByTestId } = render(
+      <GroupAvatar displayMembers={[member1, member2]} size='md' />,
+    );
+    expect(getByTestId('avatar')).toHaveClass('str-chat__avatar--size-md');
+  });
+
+  it('shows FallbackIcon instead of the people icon at a size without member tiles', () => {
+    const FallbackIcon = () => <svg data-testid='custom-fallback' />;
+    const { container, getByTestId } = render(
+      <GroupAvatar
+        displayMembers={[member1, member2]}
+        FallbackIcon={FallbackIcon}
+        size='sm'
+      />,
+    );
+    expect(getByTestId('custom-fallback')).toBeInTheDocument();
+    expect(container.querySelector('.str-chat__icon--users')).not.toBeInTheDocument();
+  });
+
+  it('passes isOnline, className and other props to the people-icon avatar', () => {
+    const { container, getByTestId } = render(
+      <GroupAvatar
+        className='custom-class'
+        data-custom='test'
+        displayMembers={[member1, member2]}
+        isOnline={false}
+        size='xs'
+      />,
+    );
+    const avatar = getByTestId('avatar');
+
+    expect(avatar).toHaveClass('custom-class');
+    expect(avatar).toHaveAttribute('data-custom', 'test');
+    expect(
+      container.querySelector('.str-chat__avatar-status-badge--offline'),
+    ).toBeInTheDocument();
+  });
+
   it('should forward additional props to the group container', () => {
     const { getByTestId } = render(
       <GroupAvatar data-custom='test' displayMembers={[member1, member2]} size='xl' />,
@@ -293,6 +347,14 @@ describe('ChannelAvatar', () => {
     expect(
       container.querySelector('.str-chat__avatar-status-badge--online'),
     ).toBeInTheDocument();
+  });
+
+  it('shows the people icon for a group channel at a size without member tiles', () => {
+    const { container, queryByTestId } = render(
+      <ChannelAvatar displayMembers={[member1, member2]} size='md' />,
+    );
+    expect(queryByTestId('group-avatar')).not.toBeInTheDocument();
+    expect(container.querySelector('.str-chat__icon--users')).toBeInTheDocument();
   });
 
   it('should pass isOnline to GroupAvatar for multiple members', () => {

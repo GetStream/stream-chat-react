@@ -11,6 +11,7 @@ import type {
   SerializeLayoutStateOptions,
 } from './layoutControllerTypes';
 import type { ChatView } from '../ChatView';
+import { resolveSlotHistoryLimit, trimSlotHistory } from './utils';
 
 const defaultSerializeEntityBinding: SerializeLayoutEntityBinding = (binding) => ({
   key: binding.key,
@@ -34,15 +35,17 @@ const serializeBindings = (
 const serializeHistory = (
   history: LayoutRuntimeState['slotHistory'],
   serializeEntityBinding: SerializeLayoutEntityBinding,
+  historyLimit: number,
 ) =>
   Object.entries(history ?? {}).reduce<
     Record<string, SerializedLayoutSlotBinding[] | undefined>
   >((acc, [slot, entities]) => {
-    if (!entities?.length) {
+    const keptEntities = trimSlotHistory(entities ?? [], historyLimit);
+    if (!keptEntities.length) {
       acc[slot] = undefined;
       return acc;
     }
-    const serialized = entities
+    const serialized = keptEntities
       .map(serializeEntityBinding)
       .filter((binding): binding is SerializedLayoutSlotBinding => !!binding);
     acc[slot] = serialized.length ? serialized : undefined;
@@ -52,6 +55,7 @@ const serializeHistory = (
 const serializeRuntimeState = (
   runtime: LayoutRuntimeState,
   serializeEntityBinding: SerializeLayoutEntityBinding,
+  historyLimit: number,
 ): SerializedLayoutRuntimeState => ({
   availableSlots: [...runtime.availableSlots],
   hiddenSlots: { ...runtime.hiddenSlots },
@@ -59,8 +63,13 @@ const serializeRuntimeState = (
   slotForwardHistory: serializeHistory(
     runtime.slotForwardHistory,
     serializeEntityBinding,
+    historyLimit,
   ),
-  slotHistory: serializeHistory(runtime.slotHistory, serializeEntityBinding),
+  slotHistory: serializeHistory(
+    runtime.slotHistory,
+    serializeEntityBinding,
+    historyLimit,
+  ),
   slotMeta: { ...runtime.slotMeta },
   slotNames: runtime.slotNames ? [...runtime.slotNames] : undefined,
 });
@@ -80,14 +89,16 @@ const deserializeBindings = (
 const deserializeHistory = (
   history: SerializedLayoutRuntimeState['slotHistory'],
   deserializeEntityBinding: DeserializeLayoutEntityBinding,
+  historyLimit: number,
 ) =>
   Object.entries(history ?? {}).reduce<LayoutRuntimeState['slotHistory']>(
     (acc, [slot, entities]) => {
-      if (!entities?.length) {
+      const keptEntities = trimSlotHistory(entities ?? [], historyLimit);
+      if (!keptEntities.length) {
         acc[slot] = undefined;
         return acc;
       }
-      const deserialized = entities
+      const deserialized = keptEntities
         .map(deserializeEntityBinding)
         .filter((binding): binding is NonNullable<typeof binding> => !!binding);
       acc[slot] = deserialized.length ? deserialized : undefined;
@@ -99,6 +110,7 @@ const deserializeHistory = (
 const deserializeRuntimeState = (
   runtime: SerializedLayoutRuntimeState,
   deserializeEntityBinding: DeserializeLayoutEntityBinding,
+  historyLimit: number,
 ): LayoutRuntimeState => ({
   availableSlots: [...runtime.availableSlots],
   hiddenSlots: { ...runtime.hiddenSlots },
@@ -106,8 +118,13 @@ const deserializeRuntimeState = (
   slotForwardHistory: deserializeHistory(
     runtime.slotForwardHistory,
     deserializeEntityBinding,
+    historyLimit,
   ),
-  slotHistory: deserializeHistory(runtime.slotHistory, deserializeEntityBinding),
+  slotHistory: deserializeHistory(
+    runtime.slotHistory,
+    deserializeEntityBinding,
+    historyLimit,
+  ),
   slotMeta: { ...runtime.slotMeta },
   slotNames: runtime.slotNames ? [...runtime.slotNames] : undefined,
 });
@@ -118,12 +135,17 @@ export const serializeLayoutState = (
 ): ChatViewLayoutSnapshot => {
   const serializeEntityBinding =
     options.serializeEntityBinding ?? defaultSerializeEntityBinding;
+  const historyLimit = resolveSlotHistoryLimit(options.historyLimit);
 
   const layouts = Object.entries(state.layouts ?? {}).reduce<
     ChatViewLayoutSnapshot['layouts']
   >((acc, [view, runtime]) => {
     if (runtime) {
-      acc[view as ChatView] = serializeRuntimeState(runtime, serializeEntityBinding);
+      acc[view as ChatView] = serializeRuntimeState(
+        runtime,
+        serializeEntityBinding,
+        historyLimit,
+      );
     }
     return acc;
   }, {});
@@ -137,12 +159,17 @@ export const restoreLayoutState = (
 ): ChatViewLayoutState => {
   const deserializeEntityBinding =
     options.deserializeEntityBinding ?? defaultDeserializeEntityBinding;
+  const historyLimit = resolveSlotHistoryLimit(options.historyLimit);
 
   const layouts = Object.entries(snapshot.layouts ?? {}).reduce<
     NonNullable<ChatViewLayoutState['layouts']>
   >((acc, [view, runtime]) => {
     if (runtime) {
-      acc[view as ChatView] = deserializeRuntimeState(runtime, deserializeEntityBinding);
+      acc[view as ChatView] = deserializeRuntimeState(
+        runtime,
+        deserializeEntityBinding,
+        historyLimit,
+      );
     }
     return acc;
   }, {});

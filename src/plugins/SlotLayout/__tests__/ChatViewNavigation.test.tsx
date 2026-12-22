@@ -2976,3 +2976,42 @@ describe('exclusive opens', () => {
     });
   });
 });
+
+describe('slot history of channel list selections', () => {
+  it('caps the primary slot history at 50 entries while switching channels', () => {
+    const channels = [makeChannel('messaging:first'), makeChannel('messaging:second')];
+    let capturedController: LayoutController | undefined;
+
+    const Harness = () => {
+      const workspaceNavigation = useWorkspaceNavigation();
+      capturedController = useChatViewContext().layoutController;
+
+      return (
+        <>
+          {channels.map((channel) => (
+            <button
+              key={channel.cid}
+              onClick={(event) => workspaceNavigation.openChannel(channel, { event })}
+              type='button'
+            >
+              {channel.cid}
+            </button>
+          ))}
+        </>
+      );
+    };
+
+    renderWithProviders(
+      <ChatView layouts={[{ id: 'channels', slots: ['channel', 'thread'] }]}>
+        <Harness />
+      </ChatView>,
+    );
+    Array.from({ length: 60 }, (_, index) =>
+      fireEvent.click(screen.getByText(channels[index % 2].cid)),
+    );
+    const { slotBindings, slotHistory } = viewState(capturedController)!;
+
+    expect(getChatViewEntityBinding(slotBindings.channel)?.source).toBe(channels[1]);
+    expect(slotHistory.channel).toHaveLength(50);
+  });
+});

@@ -3,7 +3,7 @@
   --str-chat__voice-recording-amplitude-bar-width: 2px;
 
   /* The gap between amplitudes of the wave data of a voice recording */
-  --str-chat__voice-recording-amplitude-bar-gap-width: var(--str-chat__spacing-px);
+  --str-chat__voice-recording-amplitude-bar-gap-width: 1px;
 
   .str-chat__message-attachment__voice-recording-widget__audio-state {
     display: flex;

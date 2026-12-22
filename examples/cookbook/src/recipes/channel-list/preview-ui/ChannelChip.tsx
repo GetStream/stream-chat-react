@@ -43,7 +43,7 @@ export const ChannelChip = ({ channel }: { channel: Channel }) => {
         displayMembers={groupChannelDisplayInfo.members}
         FallbackIcon={isGroupChannel ? IconUsers : undefined}
         imageUrl={displayImage}
-        // Group avatars come in lg, xl and 2xl.
+        // Member avatars show at lg, xl and 2xl; a group at a smaller size shows a people icon.
         size='lg'
         userName={avatarName}
       />
