@@ -13,6 +13,7 @@ import {
 } from '../../../mock-builders';
 
 import { usePrependedMessagesCount } from '../hooks';
+import { useReducedMotionPreference } from '../hooks/useReducedMotionPreference';
 import { VirtualizedMessageList } from '../VirtualizedMessageList';
 
 import { Chat } from '../../Chat';
@@ -84,6 +85,10 @@ vi.mock('../../ChatView', async (importOriginal) => {
 
 vi.mock('nanoid', () => ({
   nanoid: vi.fn(),
+}));
+
+vi.mock('../hooks/useReducedMotionPreference', () => ({
+  useReducedMotionPreference: vi.fn(() => false),
 }));
 
 async function createChannel(empty = false) {
@@ -175,7 +180,35 @@ describe('VirtualizedMessageList', () => {
     beforeEach(() => {
       virtuosoProps.length = 0;
       scrollToBottom = undefined;
+      vi.mocked(useReducedMotionPreference).mockReturnValue(false);
     });
+
+    // VirtualizedMessageList.scss relies on this attribute to stop the list from jumping under
+    // reduced motion.
+    it('renders the item list with the attribute the reduced-motion styles target', async () => {
+      await renderList();
+
+      expect(
+        document.querySelector('[data-test-id="virtuoso-item-list"]'),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      { expected: 'smooth', prop: undefined, reducedMotion: false },
+      { expected: 'auto', prop: undefined, reducedMotion: true },
+      { expected: 'auto', prop: 'auto', reducedMotion: false },
+      { expected: 'smooth', prop: 'smooth', reducedMotion: true },
+    ])(
+      'follows new messages with $expected (stickToBottomScrollBehavior: $prop, reduced motion: $reducedMotion)',
+      async ({ expected, prop, reducedMotion }) => {
+        vi.mocked(useReducedMotionPreference).mockReturnValue(reducedMotion);
+        const props = await renderList({
+          listProps: { stickToBottomScrollBehavior: prop },
+        });
+
+        expect(props.followOutput(true)).toBe(expected);
+      },
+    );
 
     it('anchors the initial scroll to the end of the last item', async () => {
       const props = await renderList();
