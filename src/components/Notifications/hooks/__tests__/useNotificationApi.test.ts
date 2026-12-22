@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { StateStore } from '@stream-io/state-store';
 
@@ -213,6 +213,39 @@ describe('useNotificationApi', () => {
       options: { tags: ['target:thread', 'target:modal'] },
       origin: { emitter: 'MessageComposer' },
     });
+  });
+
+  it('reads the modal state when the notification is added, without re-rendering on it', () => {
+    const state = new StateStore<DialogManagerState>({ dialogsById: {} });
+    mockedUseModalDialogManager.mockReturnValue(fromPartial({ state }));
+    const renderSpy = vi.fn();
+
+    const { result } = renderHook(() => {
+      renderSpy();
+      return useNotificationApi();
+    });
+    // What a request handler holds on to while a modal opens or closes.
+    const { addNotification } = result.current;
+    const addToChannel = () =>
+      addNotification({ emitter: 'Message', message: 'Late', targetPanels: ['channel'] });
+    const setModalOpen = (isOpen: boolean) =>
+      act(() =>
+        state.partialNext({ dialogsById: { [modalDialogId]: fromPartial({ isOpen }) } }),
+      );
+
+    setModalOpen(true);
+    addToChannel();
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ options: { tags: ['target:channel', 'target:modal'] } }),
+    );
+
+    setModalOpen(false);
+    addToChannel();
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ options: { tags: ['target:channel'] } }),
+    );
+
+    expect(renderSpy).toHaveBeenCalledTimes(1);
   });
 
   it('preserves explicitly empty target panels while a modal is open', () => {

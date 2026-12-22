@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import { Message } from '../Message';
@@ -20,6 +20,7 @@ import {
   initClientWithChannels,
   useMockedApis,
 } from '../../../mock-builders';
+import { mockedApiResponse } from '../../../mock-builders/api/utils';
 import { generateChannel } from '../../../mock-builders/generator/channel';
 import { defaultReactionOptions } from '../../Reactions';
 import type {
@@ -427,7 +428,12 @@ describe('<Message /> component', () => {
   });
 
   it('says the message can no longer be edited when a resent edit is past the edit window', async () => {
-    const message = generateMessage({ status: 'failed' });
+    // Failed, but with a confirmed text update: an edit that failed, not a send.
+    const message = generateMessage({
+      message_text_updated_at: new Date(),
+      status: 'failed',
+      text: 'edited',
+    });
     let context: MessageContextValue;
 
     await renderComponent({
@@ -437,15 +443,22 @@ describe('<Message /> component', () => {
       message,
     });
 
-    vi.spyOn(lastChannel.messageOperations, 'retry').mockRejectedValue(
-      Object.assign(new Error('This message can no longer be edited'), {
-        code: 142,
-        status: 403,
-      }),
-    );
+    const client = lastChannel.getClient();
+    const update = vi.spyOn(client, 'updateMessage');
+    useMockedApis(client, [
+      mockedApiResponse(
+        { code: 142, message: 'This message can no longer be edited' },
+        'post',
+        403,
+      ),
+    ]);
 
-    await expect(context.handleRetry(message)).resolves.toBeUndefined();
-    expect(lastChannel.getClient().notifications.notifications).toEqual([
+    await act(async () => {
+      await expect(context.handleRetry(message)).resolves.toBeUndefined();
+    });
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(client.notifications.notifications).toEqual([
       expect.objectContaining({
         message: 'You can no longer edit this message',
         severity: 'info',
