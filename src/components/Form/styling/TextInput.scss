@@ -59,7 +59,7 @@
   .str-chat__form-text-input__wrapper--outline {
   border: 1px solid var(--str-chat__border-utility-error);
   box-shadow: 0 0 0 2px
-    var(--str-chat__focus-outline-color, var(--border-utility-focused));
+    var(--str-chat__focus-outline-color, var(--str-chat__border-utility-focused));
 }
 
 .str-chat__form-text-input:focus-within.str-chat__form-text-input--error.str-chat__form-text-input--field-message-inside
@@ -102,7 +102,7 @@
   .str-chat__form-text-input__wrapper--ghost {
   border: 1px solid var(--str-chat__border-utility-error);
   box-shadow: 0 0 0 2px
-    var(--str-chat__focus-outline-color, var(--border-utility-focused));
+    var(--str-chat__focus-outline-color, var(--str-chat__border-utility-focused));
 }
 
 .str-chat__form-text-input:focus-within.str-chat__form-text-input--error.str-chat__form-text-input--field-message-inside
@@ -127,7 +127,7 @@
   flex: 1;
   min-width: 0;
   padding: 0;
-  font: var(--str-chat__caption-default-text);
+  font: var(--str-chat__font-body-default);
   color: var(--str-chat__input-text-default);
   background: transparent;
   border: none;
@@ -188,7 +188,7 @@
   display: flex;
   align-items: center;
   gap: var(--str-chat__spacing-xxs);
-  font: var(--str-chat__metadata-default-text);
+  font: var(--str-chat__font-metadata-default);
 }
 
 /* Base typography/color only when not error (error uses str-chat__form-field-error) */

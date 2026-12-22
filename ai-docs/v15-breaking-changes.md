@@ -4282,7 +4282,7 @@ Found by the staleness pass of 2026-11-03: commits that landed on `master` after
 - User impact: silent behavior change for apps that pass their own `messageActionSet`. `useBaseMessageActionSetFilter` no longer hides `edit` on poll messages and giphies, `copyMessageText` on messages without text or `download` on messages without a downloadable attachment; the default items carry those rules as `isVisible`. A hand-written item without `isVisible` shows wherever the base filter allows it. Item rules now also apply with `disableBaseMessageActionSetFilter` (which returned the set unfiltered) and to messages that failed to send for a network reason, so a network-failed poll message or giphy no longer offers Edit.
 - Old API:
   - `useBaseMessageActionSetFilter` rules for `edit`, `copyMessageText`, `download` (`release-v14:src/components/MessageActions/hooks/useBaseMessageActionSetFilter.ts:79-100`)
-- Replacement: `MessageActionSetItem.isVisible({ isMyMessage, isThreadReply, message })`; copy the default item's `isVisible` into a hand-written item to keep the rule.
+- Replacement: `MessageActionSetItem.isVisible({ channel, isMyMessage, isThreadReply, message })`; copy the default item's `isVisible` into a hand-written item to keep the rule.
 - Evidence:
   - `master:src/components/MessageActions/MessageActions.defaults.tsx:830,841,853`
   - `master:src/components/MessageActions/hooks/useBaseMessageActionSetFilter.ts`

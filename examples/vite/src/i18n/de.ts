@@ -249,6 +249,9 @@ export const deTranslations = {
   'channelListItem.delivered.ariaLabel': 'Zugestellt',
   'channelListItem.deliveryStatus.ariaLabel': 'Zustellstatus: {{ deliveryStatus }}',
   'channelListItem.failedBlockUser.text': 'Benutzer konnte nicht blockiert werden',
+  'channelListItem.failedMarkRead.text': 'Kanal konnte nicht als gelesen markiert werden',
+  'channelListItem.failedMarkUnread.text':
+    'Kanal konnte nicht als ungelesen markiert werden',
   'channelListItem.failedUpdateChannelArchive.text':
     'Archivstatus des Kanals konnte nicht aktualisiert werden',
   'channelListItem.failedUpdateChannelMute.text':
@@ -263,6 +266,8 @@ export const deTranslations = {
   'channelListItem.lastMessage.withSenderAndMessagePreview.ariaLabel':
     'Letzte Nachricht von {{ sender }}: {{ messagePreview }}',
   'channelListItem.leaveChannel.title': 'Kanal verlassen',
+  'channelListItem.markRead.title': 'Als gelesen markieren',
+  'channelListItem.markUnread.title': 'Als ungelesen markieren',
   'channelListItem.messageAttachments.ariaLabel': 'Nachricht mit Anhängen',
   'channelListItem.noMessagesChat.ariaLabel': 'In diesem Chat gibt es keine Nachrichten.',
   'channelListItem.openChannelActionsMenu.ariaLabel': 'Menü mit Kanalaktionen öffnen',
@@ -274,6 +279,7 @@ export const deTranslations = {
     'Hat einen Link geteilt mit dem Titel: {{ linkTitle }}',
   'channelListItem.sharedLocation.ariaLabel': 'Standort geteilt',
   'channelListItem.sharedLocation.text': '📍Standort geteilt',
+  'channelListItem.softUnread.ariaLabel': 'Als ungelesen markiert',
   'channelListItem.unarchive.title': 'Aus Archiv holen',
   'channelListItem.unblockUser.title': 'Blockierung aufheben',
   'channelListItem.video.ariaLabel': 'Video',
@@ -469,6 +475,8 @@ export const deTranslations = {
     '{{ commaSeparatedUsers }} und {{ lastUser }}',
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} und {{ secondUser }}',
   'message.blocked.text': 'Die Nachricht wurde durch Moderationsrichtlinien blockiert',
+  'message.deleteWindowExpired.text': 'Du kannst diese Nachricht nicht mehr löschen',
+  'message.editWindowExpired.text': 'Du kannst diese Nachricht nicht mehr bearbeiten',
   'message.editedIndicator.edited.text': 'Bearbeitet',
   'message.mark.played.text': 'Abgespielt',
   'message.mark.playedBy.text': 'Abgespielt von {{ playedCount }}',

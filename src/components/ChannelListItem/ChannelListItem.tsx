@@ -18,6 +18,7 @@ import {
 } from '../../context';
 import { useChannelMembershipState } from '../ChannelList';
 import { requireContext } from '../../context/requireContext';
+import { ChannelListItemContext } from '../../context/ChannelListItemContext';
 
 export type ChannelListItemUIProps = ChannelListItemProps & {
   /**
@@ -39,6 +40,12 @@ export type ChannelListItemUIProps = ChannelListItemProps & {
   groupChannelDisplayInfo?: GroupChannelDisplayInfo;
   /** Whether the channel has more than 2 members, so its avatar falls back to the people icon. */
   isGroupChannel?: boolean;
+  /**
+   * Whether the user marked the whole channel unread without picking a message
+   * (`channel.state.softUnread`). The default row then shows a dot instead of a count, unless
+   * `unread` is above 0. False while the channel is muted, as `unread` is 0 then.
+   */
+  softUnread?: boolean;
   /** See {@link ChannelListItemProps.previewedMessage}. */
   previewedMessage?: LocalMessage;
   /** Delivery status of the previewed message. Undefined when it is not an own message. */
@@ -66,16 +73,14 @@ export type ChannelListItemProps = {
   onSelect?: (event: React.MouseEvent) => void;
 };
 
-const ChannelListItemContext = React.createContext<{ channel: Channel } | undefined>(
-  undefined,
-);
-
 export const useChannelListItemContext = () =>
   requireContext(
     useContext(ChannelListItemContext),
     'useChannelListItemContext',
     'ChannelListItemUI',
   );
+
+type OwnReadState = { softUnread: boolean; unreadCount: number };
 
 const latestMessageSelector = ({ latestMessage }: MessagePaginatorAggregateState) => ({
   latestMessage: latestMessage ?? undefined,
@@ -113,24 +118,41 @@ export const ChannelListItem = (props: ChannelListItemProps) => {
   const isActive = typeof active === 'undefined' ? !!channelOpenInSlot : active;
   const { muted } = useIsChannelMuted(channel);
 
-  // The channel owns this number: `countUnread()` with no argument returns
-  // `read[ownUserId].unread_messages`, which every event that moves it writes first. Reading the
-  // store means the guards on those writes (a thread read is not a channel read, a read by
-  // somebody else is not ours) hold here too.
-  const [unreadCount, setUnreadCount] = useState(() => channel.countUnread());
+  // The channel owns these values: `countUnread()` with no argument returns
+  // `read[ownUserId].unread_messages`, and `state.softUnread` returns `read[ownUserId].soft_unread`,
+  // which every event that moves them writes first. Reading the store means the guards on those
+  // writes (a thread read is not a channel read, a read by somebody else is not ours) hold here too.
+  // Both are held in one state, so an event that sets the flag and the count in one write gives one
+  // render, never a frame with a dot next to a count.
+  const [readState, setReadState] = useState<OwnReadState>(() => ({
+    softUnread: channel.state.softUnread,
+    unreadCount: channel.countUnread(),
+  }));
 
   useEffect(() => {
     const ownUserId = client.user?.id;
     // Throttled because a backfill or a burst of traffic can move the count many times in a frame.
     // Leading edge, so the first change still lands at once.
-    const apply = throttle(setUnreadCount, 400);
-
-    const unsubscribe = channel.state.subscribeWithSelector(
-      ({ read }) => ({
-        unreadCount: ownUserId ? (read[ownUserId]?.unread_messages ?? 0) : 0,
-      }),
-      ({ unreadCount }) => apply(unreadCount),
+    // Keeps the previous object when nothing changed, so the emission on subscribe does not
+    // re-render.
+    const apply = throttle(
+      (next: OwnReadState) =>
+        setReadState((previous) =>
+          previous.softUnread === next.softUnread &&
+          previous.unreadCount === next.unreadCount
+            ? previous
+            : next,
+        ),
+      400,
     );
+
+    const unsubscribe = channel.state.subscribeWithSelector(({ read }): OwnReadState => {
+      const ownRead = ownUserId ? read[ownUserId] : undefined;
+      return {
+        softUnread: ownRead?.soft_unread === true,
+        unreadCount: ownRead?.unread_messages ?? 0,
+      };
+    }, apply);
 
     return () => {
       apply.cancel();
@@ -138,9 +160,10 @@ export const ChannelListItem = (props: ChannelListItemProps) => {
     };
   }, [channel, client]);
 
-  // A muted channel still counts unread but does not advertise it. Applied at render, not in the
-  // subscription, so muting and unmuting show up without waiting on the throttle.
-  const unread = muted ? 0 : unreadCount;
+  // A muted channel still counts unread but does not advertise it, by a count or a dot. Applied at
+  // render, not in the subscription, so muting and unmuting show up without waiting on the throttle.
+  const unread = muted ? 0 : readState.unreadCount;
+  const softUnread = !muted && readState.softUnread;
 
   const channelPreviewContextValue = useMemo(() => ({ channel }), [channel]);
 
@@ -160,6 +183,7 @@ export const ChannelListItem = (props: ChannelListItemProps) => {
         muted={muted}
         pinned={membership.pinned_at != null}
         previewedMessage={previewedMessage}
+        softUnread={softUnread}
         unread={unread}
       />
     </ChannelListItemContext.Provider>
