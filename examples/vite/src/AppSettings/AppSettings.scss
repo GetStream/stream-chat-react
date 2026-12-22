@@ -18,6 +18,7 @@
       }
 
       &.app__settings-group_button--toggle[aria-checked='true'] {
+        background: var(--str-chat__accent-primary);
         color: var(--str-chat__text-on-accent);
       }
     }

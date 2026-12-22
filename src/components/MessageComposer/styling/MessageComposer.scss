@@ -6,22 +6,11 @@
   --str-chat__message-composer-command-transition-duration: 280ms;
   --str-chat__message-composer-command-ease: cubic-bezier(0.22, 1, 0.32, 1);
 
-  @keyframes str-chat-command-chip-enter-ltr {
+  // The chip slides in from the inline start: from the left in LTR, from the right in RTL.
+  @keyframes str-chat-command-chip-enter {
     from {
       opacity: 0;
-      transform: translate3d(-0.75rem, 0, 0);
-    }
-
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
-  @keyframes str-chat-command-chip-enter-rtl {
-    from {
-      opacity: 0;
-      transform: translate3d(0.75rem, 0, 0);
+      transform: translate3d(var(--str-chat__command-chip-enter-offset, -0.75rem), 0, 0);
     }
 
     to {
@@ -99,13 +88,13 @@
   }
 
   .str-chat__message-composer--command-active .str-chat__command-chip {
-    animation: str-chat-command-chip-enter-ltr
+    animation: str-chat-command-chip-enter
       var(--str-chat__message-composer-command-transition-duration)
       var(--str-chat__message-composer-command-ease) both;
   }
 
-  [dir='rtl'] .str-chat__message-composer--command-active .str-chat__command-chip {
-    animation-name: str-chat-command-chip-enter-rtl;
+  [dir='rtl'] & .str-chat__command-chip {
+    --str-chat__command-chip-enter-offset: 0.75rem;
   }
 
   .str-chat__message-composer-compose-area {
@@ -231,13 +220,6 @@
       height: var(--str-chat__button-visual-height-md);
       width: var(--str-chat__button-visual-height-md);
     }
-
-    [dir='rtl'] .str-chat__send-button,
-    [dir='rtl'] .str-chat__start-recording-audio-button {
-      svg {
-        transform: scale(-1, 1);
-      }
-    }
   }
 
   // Scoped to the TextareaComposer's own elements (not the composer-controls
@@ -263,6 +245,13 @@
       outline: none;
       width: 100%;
       scrollbar-width: none;
+
+      // The text sits on the app's side whatever its own direction, so it does not jump across the
+      // field when the first letter sets the direction.
+      &[dir='auto'] {
+        text-align: -webkit-match-parent; // Chrome and Safari
+        text-align: match-parent;
+      }
 
       // The composer intentionally has no focus ring on the textarea itself.
       // Re-assert the reset on :focus-visible so it keeps outranking the global

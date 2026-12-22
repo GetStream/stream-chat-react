@@ -12,10 +12,6 @@
       var(--str-chat__chat-waveform-bar)
         var(--str-chat__message-attachment-audio-widget-progress)
     );
-
-    [dir='rtl'] & {
-      --str-chat__progress-direction: left;
-    }
     border-radius: var(--str-chat__radius-max);
 
     .str-chat__message-attachment-audio-widget--progress-indicator {
