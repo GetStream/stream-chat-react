@@ -63,3 +63,4 @@ export const unreadCountLabelPart: AccessibleLabelPart<
       })
     : undefined;
 // PLA-421: temporary change 1 to trigger a CodeQL scan.
+// PLA-421: temporary change 2 to trigger a CodeQL scan.
