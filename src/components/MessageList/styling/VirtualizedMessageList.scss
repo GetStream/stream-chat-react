@@ -38,6 +38,18 @@
     position: absolute;
   }
 
+  // Holds the VirtualizedMessageListPositioningUI slot over the list at all times: the slot shows
+  // something while react-virtuoso keeps the list hidden to position it (opening the list, a jump).
+  // Input passes through, so a slot that stays rendered never blocks the list.
+  &__positioning {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
   p {
     margin: 0 !important; // always use padding, margin mess up the height calculations
 
