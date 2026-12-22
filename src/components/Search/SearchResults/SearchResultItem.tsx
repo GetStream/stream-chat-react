@@ -7,11 +7,12 @@ import type {
   ChannelResponse,
   MessageFocusSignalState,
   MessageResponse,
-  StreamChat,
   UserResponse,
 } from 'stream-chat';
 
-import { useSearchContext } from '../SearchContext';
+import { useOpenChannelSearchResult } from '../hooks/useOpenChannelSearchResult';
+import { useOpenUserSearchResult } from '../hooks/useOpenUserSearchResult';
+import { reportSearchResultLoadFailed } from '../hooks/reportSearchResultLoadFailed';
 import { Avatar as DefaultAvatar } from '../../../components/Avatar';
 import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../components/Avatar/utils';
 import { ChannelListItem } from '../../../components/ChannelListItem';
@@ -21,7 +22,6 @@ import {
   useTranslationContext,
   useWorkspaceNavigation,
 } from '../../../context';
-import type { TranslationContextValue } from '../../../context';
 import { Timestamp as DefaultTimestamp } from '../../../components/Message/Timestamp';
 import { useStateStore } from '../../../store';
 
@@ -30,34 +30,6 @@ type SearchResultMessage = MessageResponse & { channel?: ChannelResponse };
 const pendingDisposalSelector = (state: ChannelLifecycleState) => ({
   pendingDisposal: state.pendingDisposal,
 });
-
-/**
- * Reports that a channel opened from a search result failed to load, which nothing else on screen
- * shows: the channel keeps only what the search loaded and gets no new messages. For a user
- * result, the direct-messaging channel was not created.
- */
-const reportLoadFailed = ({
-  channel,
-  client,
-  emitter,
-  error,
-  t,
-}: {
-  channel: Channel;
-  client: StreamChat;
-  emitter: string;
-  error: unknown;
-  t: TranslationContextValue['t'];
-}) => {
-  client.notifications.addError({
-    message: t('search.results.loadChannelFailed.text', 'Failed to load the channel'),
-    options: {
-      originalError: error instanceof Error ? error : new Error(String(error)),
-      type: 'api:channel:watch:failed',
-    },
-    origin: { context: { channel }, emitter },
-  });
-};
 
 const messageFocusSignalSelector = (state: MessageFocusSignalState) => ({
   focusedMessageId: state.signal?.messageId,
@@ -73,9 +45,10 @@ export const ChannelSearchResultItem = ({
   item,
   onSelect,
 }: ChannelSearchResultItemProps) => {
-  const { openChannel } = useWorkspaceNavigation();
-  const { channelManager, client } = useChatContext();
-  const { t } = useTranslationContext();
+  const openChannelResult = useOpenChannelSearchResult({
+    channel: item,
+    emitter: 'ChannelSearchResultItem',
+  });
 
   const handleSelect = useCallback(
     (event: React.MouseEvent) => {
@@ -83,24 +56,9 @@ export const ChannelSearchResultItem = ({
         onSelect(event);
         return;
       }
-      // The event is forwarded so an `openChannel` override (via `deriveWorkspaceNavigation`) can
-      // honor ⌘/ctrl-click.
-      openChannel(item, { event });
-      // Neither channel search nor `Channel` watches, so watch here to receive the channel events.
-      item.watch().catch((error) =>
-        reportLoadFailed({
-          channel: item,
-          client,
-          emitter: 'ChannelSearchResultItem',
-          error,
-          t,
-        }),
-      );
-      // The channel manager adds it to the lists that own it (deduped by cid, sorted, filtered)
-      // without a re-query.
-      channelManager.ingestChannel(item);
+      openChannelResult(event);
     },
-    [item, openChannel, channelManager, client, onSelect, t],
+    [onSelect, openChannelResult],
   );
 
   return (
@@ -160,7 +118,7 @@ export const MessageSearchResultItem = ({
       current.messagePaginator
         .jumpToMessage(item.id, { watchChannel: true })
         .catch((error) =>
-          reportLoadFailed({
+          reportSearchResultLoadFailed({
             channel: current,
             client,
             emitter: 'MessageSearchResultItem',
@@ -195,15 +153,16 @@ export type UserSearchResultItemProps = {
 };
 
 export const UserSearchResultItem = ({ item, onSelect }: UserSearchResultItemProps) => {
-  const { channelManager, client } = useChatContext();
-  const { openChannel } = useWorkspaceNavigation();
-  const { directMessagingChannelType } = useSearchContext();
   const { t } = useTranslationContext();
   const {
     Avatar = DefaultAvatar,
     extractDisplayInfo = defaultExtractDisplayInfo,
     Timestamp = DefaultTimestamp,
   } = useComponentContext();
+  const openUserResult = useOpenUserSearchResult({
+    emitter: 'UserSearchResultItem',
+    user: item,
+  });
 
   const onClick = useCallback(
     (event: React.MouseEvent) => {
@@ -211,27 +170,9 @@ export const UserSearchResultItem = ({ item, onSelect }: UserSearchResultItemPro
         onSelect(event);
         return;
       }
-      const newChannel = client.channel(directMessagingChannelType, {
-        members: [{ user_id: client.userId as string }, { user_id: item.id }],
-      });
-      // The event is forwarded so an `openChannel` override can honor ⌘/ctrl-click.
-      openChannel(newChannel, { event });
-      newChannel.watch().then(
-        // Listed only once the watch gives a new DM its ID, since lists refuse a channel without
-        // one. `watch()` resolves with the stored instance if another took that ID
-        // meanwhile.
-        (channel) => channelManager.ingestChannel(channel),
-        (error) =>
-          reportLoadFailed({
-            channel: newChannel,
-            client,
-            emitter: 'UserSearchResultItem',
-            error,
-            t,
-          }),
-      );
+      openUserResult(event);
     },
-    [client, item, openChannel, channelManager, directMessagingChannelType, onSelect, t],
+    [onSelect, openUserResult],
   );
 
   return (

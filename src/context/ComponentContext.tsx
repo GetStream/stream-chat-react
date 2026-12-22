@@ -50,7 +50,9 @@ import {
   type ReminderNotificationProps,
   type ScrollToLatestMessageButtonProps,
   type SearchResultsPresearchProps,
+  type SearchSectionProps,
   type SearchSourceResultsProps,
+  type SearchStatusMessageProps,
   type SendButtonProps,
   type ShareLocationDialogProps,
   type StartRecordingAudioButtonProps,
@@ -428,8 +430,21 @@ export type ComponentContextValue = {
   Search?: React.ComponentType;
   /** The UI where the search string is entered. */
   SearchBar?: React.ComponentType;
-  /** The results area of the search UI. */
+  /**
+   * The results area of the search UI. Today's per-source lists by default; `SearchSections` draws
+   * the results as sections, each with its first rows and "See all".
+   */
   SearchResults?: React.ComponentType;
+  /**
+   * One section of the sections view (`SearchSections`), collapsed or open in "See all". A
+   * replacement keeps the section's rows in a `listbox` of `option`s.
+   */
+  SearchSection?: React.ComponentType<SearchSectionProps>;
+  /**
+   * The message of the whole search in the sections view: the "Start typing to search" hint, no
+   * results, and a failed search. A replacement puts `useSearchContext().hintId` on its hint text.
+   */
+  SearchStatusMessage?: React.ComponentType<SearchStatusMessageProps>;
   /** Header of the search results pane. */
   SearchResultsHeader?: React.ComponentType;
   /** Search results pane shown before the first search query for a source. */
@@ -441,16 +456,16 @@ export type ComponentContextValue = {
   SearchSourceResultList?: React.ComponentType;
   /**
    * @deprecated Use `ListFirstPageLoadingUI`, `ListLoadingNextPageUI` and
-   * `ListEndReachedUI`. While set, it replaces all three in search results. Removed in the
-   * next major.
+   * `ListEndReachedUI`. While set, it replaces all three in today's search results; the sections
+   * view (`SearchSections`) doesn't read it. Removed in the next major.
    * See [the list slots](https://github.com/GetStream/stream-chat-react/blob/master/ai-docs/ai-migration-v14-v15.md#channellistui-is-removed-use-the-list-slots).
    */
   SearchSourceResultListFooter?: React.ComponentType | null;
   /** Result items of a search source pane. */
   SearchSourceResults?: React.ComponentType<SearchSourceResultsProps>;
   /**
-   * @deprecated Use `ListEmptyUI`. While set, it wins in search results. Removed in the next
-   * major.
+   * @deprecated Use `ListEmptyUI`. While set, it wins in today's search results; the sections
+   * view (`SearchSections`) doesn't read it. Removed in the next major.
    * See [the list slots](https://github.com/GetStream/stream-chat-react/blob/master/ai-docs/ai-migration-v14-v15.md#channellistui-is-removed-use-the-list-slots).
    */
   SearchSourceResultsEmpty?: React.ComponentType;
@@ -458,7 +473,8 @@ export type ComponentContextValue = {
   SearchSourceResultsHeader?: React.ComponentType;
   /**
    * @deprecated Use `ListFirstPageLoadingUI` and `ListLoadingNextPageUI`. While set,
-   * it wins over both in search results. Removed in the next major.
+   * it wins over both in today's search results; the sections view (`SearchSections`) doesn't
+   * read it. Removed in the next major.
    * See [the list slots](https://github.com/GetStream/stream-chat-react/blob/master/ai-docs/ai-migration-v14-v15.md#channellistui-is-removed-use-the-list-slots).
    */
   SearchSourceResultsLoadingIndicator?: React.ComponentType;

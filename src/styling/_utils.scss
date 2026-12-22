@@ -208,3 +208,19 @@ $message-composer-attachment-slot-width: var(
     display: none;
   }
 }
+
+// The skeleton rows' moving highlight, shared by the channel list's loading rows and the search
+// sections' skeleton rows. The `loading-channels-shimmer` keyframes ship with the channel list's
+// loading styles.
+@mixin skeleton-shimmer {
+  background-color: var(--str-chat__background-core-surface-default);
+  background-image: linear-gradient(
+    90deg,
+    var(--str-chat__skeleton-loading-base) 0%,
+    var(--str-chat__skeleton-loading-highlight) 50%,
+    var(--str-chat__skeleton-loading-base) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: loading-channels-shimmer 1.2s linear infinite;
+}
