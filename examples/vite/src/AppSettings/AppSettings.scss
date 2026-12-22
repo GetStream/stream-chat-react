@@ -393,6 +393,11 @@
     outline-offset: 1px;
   }
 
+  .app__searchable-select__trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
   .app__searchable-select__trigger-value {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1774,6 +1779,90 @@
 
   .app__server-client-dialog__footer-controls {
     margin-inline-start: 0;
+  }
+
+  .app__server-client-dialog__tabs {
+    display: flex;
+    gap: 8px;
+  }
+
+  .app__server-client-dialog__tab {
+    border: 1px solid var(--str-chat__border-core-default);
+    border-radius: 999px;
+    background: var(--str-chat__background-core-elevation-2);
+    color: var(--str-chat__text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 8px 12px;
+  }
+
+  .app__server-client-dialog__tab[aria-selected='true'] {
+    background: var(--str-chat__background-utility-selected);
+    border-color: var(--str-chat__border-utility-selected);
+    color: var(--str-chat__text-primary);
+  }
+
+  .app__server-client-dialog__tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .app__server-client-dialog__textarea--compact {
+    min-height: 0;
+  }
+
+  .app__server-client-dialog__config-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app__server-client-dialog__config-row {
+    align-items: start;
+    border-bottom: 1px solid var(--str-chat__border-core-default);
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    padding: 8px 6px;
+  }
+
+  // Marks a field whose value differs from the one loaded, so pending changes are easy to spot.
+  .app__server-client-dialog__config-row--changed {
+    background: var(--str-chat__background-utility-selected);
+    border-radius: 8px;
+  }
+
+  .app__server-client-dialog__config-key {
+    color: var(--str-chat__text-primary);
+    font-family:
+      ui-monospace,
+      SFMono-Regular,
+      SF Mono,
+      Menlo,
+      monospace;
+    font-size: 13px;
+    line-height: 40px;
+    overflow-wrap: anywhere;
+  }
+
+  .app__server-client-dialog__config-control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .app__server-client-dialog__config-checkbox {
+    height: 18px;
+    margin: 11px 0;
+    width: 18px;
   }
 
   // Positioned anchor for the dialog's own NotificationList (which is `position: absolute`).
