@@ -35,6 +35,27 @@ const translateUpdateFailed = (originalError?: unknown) =>
     value: '',
   });
 
+describe('window-expired translator', () => {
+  it('shows the edit window copy', () => {
+    const type = 'api:message:update:window-expired';
+
+    expect(
+      translatorsByNotificationType[type]({
+        key: '',
+        options: {
+          notification: fromPartial<Notification>({
+            message: 'This message can no longer be edited',
+            severity: 'error',
+            type,
+          }),
+        },
+        t: mockT,
+        value: '',
+      }),
+    ).toBe(EDIT_WINDOW_EXPIRED_TEXT);
+  });
+});
+
 describe('messageUpdateFailed translator', () => {
   it('shows the edit window copy for an edit rejected with code 142', () => {
     expect(translateUpdateFailed(createApiError(142))).toBe(EDIT_WINDOW_EXPIRED_TEXT);

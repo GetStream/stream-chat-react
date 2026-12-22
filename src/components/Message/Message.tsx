@@ -16,6 +16,8 @@ import {
   useUserHandler,
 } from './hooks';
 import type { UserEventHandler } from './hooks';
+import { isMessageWindowExpiredError } from './messageWindowExpiredError';
+import { useNotifyMessageWindowExpired } from './useNotifyMessageWindowExpired';
 import { areMessagePropsEqual } from './utils';
 import { useStableCallback } from '../../utils';
 
@@ -160,12 +162,16 @@ export const Message = (props: MessageProps) => {
   const { handlePin } = usePinHandler(message);
   const handleOpenThread = useOpenThreadHandler(message, propOpenThread);
   const retryHandler = useRetryHandler();
-  const handleRetry = useCallback(
-    (retriedMessage: LocalMessage) =>
-      // A retry that fails again marks the message failed, which is how it reports the failure; the
-      // rejection itself would be unhandled at every click site.
-      retryHandler({ localMessage: retriedMessage }).catch(() => undefined),
-    [retryHandler],
+  const notifyMessageWindowExpired = useNotifyMessageWindowExpired('Message');
+  const handleRetry = useStableCallback((retriedMessage: LocalMessage) =>
+    // A retry that fails again marks the message failed, which is how it reports the failure; the
+    // rejection itself would be unhandled at every click site. A failed edit resent past the edit
+    // window can never succeed, and `stream-chat` may put the original message back instead of
+    // marking it failed, so that one is reported here.
+    retryHandler({ localMessage: retriedMessage }).catch((error: unknown) => {
+      if (isMessageWindowExpiredError(error))
+        notifyMessageWindowExpired(retriedMessage, 'edit');
+    }),
   );
 
   return (
