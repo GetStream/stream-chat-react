@@ -11,12 +11,6 @@ import { useTranslationContext } from '../../../context';
 type SeekParams = Parameters<AudioPlayerSeekFn>[0];
 
 type WaveProgressBarProps = {
-  /**
-   * Called with the position to seek to on click, drag and key press. `clientX` is measured from
-   * the left edge of the track in every layout direction, so `(clientX - left) / width` is the
-   * position in the audio. In RTL, where the track is drawn from the right edge, it is therefore the
-   * mirrored pointer position.
-   */
   seek: (params: SeekParams) => void;
   /** Amplitude bar heights as fractions between 0 and 1. */
   waveformData: number[];
@@ -32,6 +26,10 @@ type WaveProgressBarProps = {
   relativeAmplitudeGap?: number;
 };
 
+/**
+ * Waveform of an audio track, on which a click, drag or key press seeks. It runs from left to right
+ * in every layout direction, as media timelines do.
+ */
 export const WaveProgressBar = ({
   amplitudeBarGapWidthPx,
   durationSeconds,
@@ -53,7 +51,6 @@ export const WaveProgressBar = ({
   const lastMinAmplitudeBarWidthUsed = useRef<number | null>(null);
   const {
     availableTrackWidth,
-    handleClick,
     handleDrag,
     handleDragStart,
     handleDragStop,
@@ -151,7 +148,8 @@ export const WaveProgressBar = ({
         'str-chat__wave-progress-bar__track--playback-initiated': normalizedProgress > 0,
       })}
       data-testid='wave-progress-bar-track'
-      onClick={handleClick}
+      dir='ltr'
+      onClick={seek}
       onKeyDown={(event) =>
         handleProgressBarKeyboardSeek({ event, progress: normalizedProgress, seek })
       }

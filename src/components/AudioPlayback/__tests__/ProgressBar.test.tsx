@@ -57,66 +57,14 @@ describe('ProgressBar', () => {
     });
   });
 
-  describe('with a seek handler that measures from the left edge', () => {
-    // A 200px wide track that starts at x = 10.
-    const renderTrack = (dir: 'ltr' | 'rtl') => {
-      const soughtRatios: number[] = [];
-      render(
-        <div dir={dir}>
-          <ProgressBar
-            progress={40}
-            seek={({ clientX, currentTarget }) => {
-              const { width, x } = currentTarget.getBoundingClientRect();
-              soughtRatios.push((clientX - x) / width);
-            }}
-          />
-        </div>,
-      );
-      const track = screen.getByTestId('audio-progress');
-      vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
-        fromPartial<DOMRect>({ width: 200, x: 10 }),
-      );
-      return { soughtRatios, track };
-    };
+  it('runs from left to right in an RTL app', () => {
+    render(
+      <div dir='rtl'>
+        <ProgressBar progress={40} seek={vi.fn()} />
+      </div>,
+    );
 
-    // The point 25% into the audio is drawn 50px from the edge the track fills from.
-    it.each([
-      { clientX: 60, dir: 'ltr' as const },
-      { clientX: 160, dir: 'rtl' as const },
-    ])('seeks to the clicked point in $dir', ({ clientX, dir }) => {
-      const { soughtRatios, track } = renderTrack(dir);
-
-      fireEvent.click(track, { clientX });
-
-      expect(soughtRatios).toEqual([0.25]);
-    });
-
-    it.each([
-      { clientX: 60, dir: 'ltr' as const },
-      { clientX: 160, dir: 'rtl' as const },
-    ])('seeks to the dragged point in $dir', ({ clientX, dir }) => {
-      const { soughtRatios, track } = renderTrack(dir);
-
-      fireEvent.pointerDown(track);
-      fireEvent.pointerMove(track, { clientX });
-
-      expect(soughtRatios).toEqual([0.25]);
-    });
-
-    it.each([
-      { dir: 'ltr' as const, key: 'ArrowRight', ratio: 0.45 },
-      { dir: 'ltr' as const, key: 'ArrowLeft', ratio: 0.35 },
-      { dir: 'rtl' as const, key: 'ArrowLeft', ratio: 0.45 },
-      { dir: 'rtl' as const, key: 'ArrowRight', ratio: 0.35 },
-      { dir: 'rtl' as const, key: 'Home', ratio: 0 },
-      { dir: 'rtl' as const, key: 'End', ratio: 1 },
-    ])('seeks to $ratio with $key in $dir', ({ dir, key, ratio }) => {
-      const { soughtRatios, track } = renderTrack(dir);
-
-      fireEvent.keyDown(track, { key });
-
-      expect(soughtRatios).toEqual([ratio]);
-    });
+    expect(screen.getByRole('slider')).toHaveAttribute('dir', 'ltr');
   });
 
   it('adds time-based aria-valuetext when duration data is available', () => {

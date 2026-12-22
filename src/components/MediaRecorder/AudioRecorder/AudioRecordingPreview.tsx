@@ -4,7 +4,10 @@ import { useTimeElapsed } from './hooks/useTimeElapsed';
 import { useComponentContextIcons, useMessageComposerContext } from '../../../context';
 import { RecordingTimer } from './RecordingTimer';
 
-/** The latest amplitudes of the recording in progress, as many as fill the track. */
+/**
+ * The latest amplitudes of the recording in progress, as many as fill the track. The newest is on the
+ * right in every layout direction, like the end of the track in `WaveProgressBar`.
+ */
 const AudioRecordingWaveform = () => {
   const {
     recordingController: { recorder },
@@ -27,7 +30,7 @@ const AudioRecordingWaveform = () => {
 
   return (
     <div className='str-chat__waveform-box-container'>
-      <div className='str-chat__wave-progress-bar__track' ref={setTrack}>
+      <div className='str-chat__wave-progress-bar__track' dir='ltr' ref={setTrack}>
         {amplitudes.slice(-barCapacity).map((amplitude, i) => (
           <div
             className='str-chat__wave-progress-bar__amplitude-bar'

@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useMemo } from 'react';
 import { messageHasAttachments, messageTextHasEmojisOnly } from './utils';
 import { useStableId } from '../UtilityComponents/useStableId';
+import { getTextDirAttribute } from '../../utils/textDirection';
 
 import type { MessageContextValue } from '../../context';
 import { useMessageContext, useTranslationContext } from '../../context';
@@ -102,11 +103,7 @@ const UnMemoizedMessageTextComponent = (props: MessageTextProps) => {
 
   if (!messageTextToRender) return null;
 
-  // With `dir='auto'` the browser takes the direction from the first letter of the message outside
-  // its mentions, not from the app: an Arabic message reads right to left even in a left-to-right
-  // app. Without any letter it would fall back to left to right, so such a message (`123`, an
-  // emoji) gets no `dir` and follows the app.
-  const textDirection = /\p{L}/u.test(messageTextToRender) ? 'auto' : undefined;
+  const textDirection = getTextDirAttribute(messageTextToRender);
 
   // Two mutually exclusive focus models. Without interactive mentions the outer wrapper is the
   // only focus stop. With them the inner element takes focus, because its onClick, onKeyDown and

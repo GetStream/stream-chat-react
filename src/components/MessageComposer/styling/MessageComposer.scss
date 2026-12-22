@@ -246,6 +246,13 @@
       width: 100%;
       scrollbar-width: none;
 
+      // The text sits on the app's side whatever its own direction, so it does not jump across the
+      // field when the first letter sets the direction.
+      &[dir='auto'] {
+        text-align: -webkit-match-parent; // Chrome and Safari
+        text-align: match-parent;
+      }
+
       // The composer intentionally has no focus ring on the textarea itself.
       // Re-assert the reset on :focus-visible so it keeps outranking the global
       // `.str-chat *:not(:disabled):focus-visible` outline (base.scss, (0,3,0))

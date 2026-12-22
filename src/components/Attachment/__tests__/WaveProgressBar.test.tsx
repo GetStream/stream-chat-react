@@ -148,19 +148,14 @@ describe('WaveProgressBar', () => {
     });
   });
 
-  it('passes a click in RTL as a distance from the left edge', () => {
-    const seek = vi.fn();
+  it('runs from left to right in an RTL app', () => {
     render(
       <div dir='rtl'>
-        <WaveProgressBar progress={20} seek={seek} waveformData={originalSample} />
+        <WaveProgressBar progress={20} seek={vi.fn()} waveformData={originalSample} />
       </div>,
     );
 
-    // 30px from the right edge of the 120px track, where the audio starts in RTL.
-    fireEvent.click(screen.getByTestId(BAR_ROOT_TEST_ID), { clientX: 90 });
-
-    expect(seek).toHaveBeenCalledTimes(1);
-    expect(seek).toHaveBeenCalledWith(expect.objectContaining({ clientX: 30 }));
+    expect(screen.getByTestId(BAR_ROOT_TEST_ID)).toHaveAttribute('dir', 'ltr');
   });
 
   it('seeks backward with PageDown key using larger step', () => {

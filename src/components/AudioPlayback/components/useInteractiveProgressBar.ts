@@ -1,26 +1,12 @@
-import type { MouseEvent, MouseEventHandler, PointerEventHandler } from 'react';
+import type { PointerEventHandler } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SeekFn as AudioPlayerSeekFn } from '../AudioPlayer';
-import { isRightToLeft } from '../../../utils/textDirection';
 
 type SeekParams = Parameters<AudioPlayerSeekFn>[0];
 
 type UseInteractiveProgressBarParams = {
   progress?: number;
   seek: (params: SeekParams) => void;
-};
-
-/**
- * Seek params for the point of the track under the pointer. `seek` measures from the left edge,
- * but in RTL the track is drawn from its right edge, so there the pointer position is mirrored: a
- * pointer 50px from the right edge is passed as 50px from the left edge.
- */
-const getPointerSeekParams = (event: MouseEvent<HTMLDivElement>): SeekParams => {
-  if (!isRightToLeft(event.currentTarget)) return event;
-
-  const { width, x } = event.currentTarget.getBoundingClientRect();
-  const distanceFromRight = x + width - event.clientX;
-  return { ...event, clientX: x + distanceFromRight };
 };
 
 const getAvailableTrackWidth = (trackRoot: HTMLDivElement | null) => {
@@ -59,10 +45,6 @@ export const useInteractiveProgressBar = ({
   const [progressIndicator, setProgressIndicator] = useState<HTMLDivElement | null>(null);
   const lastIndicatorWidth = useRef(0);
 
-  const handleClick: MouseEventHandler<HTMLDivElement> = (e) => {
-    seek(getPointerSeekParams(e));
-  };
-
   const handleDragStart: PointerEventHandler<HTMLDivElement> = (e) => {
     e.preventDefault();
     if (!progressIndicator) return;
@@ -75,7 +57,7 @@ export const useInteractiveProgressBar = ({
   const handleDrag: PointerEventHandler<HTMLDivElement> = (e) => {
     if (!isDragging.current) return;
     // Snapshot the event because seek is throttled.
-    seek({ ...getPointerSeekParams(e) });
+    seek({ ...e });
   };
 
   const handleDragStop = useCallback(() => {
@@ -127,7 +109,6 @@ export const useInteractiveProgressBar = ({
 
   return {
     availableTrackWidth,
-    handleClick,
     handleDrag,
     handleDragStart,
     handleDragStop,
