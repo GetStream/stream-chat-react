@@ -62,3 +62,4 @@ export const unreadCountLabelPart: AccessibleLabelPart<
         defaultValue_other: '{{ count }} unread messages',
       })
     : undefined;
+// PLA-421: temporary change 1 to trigger a CodeQL scan.
