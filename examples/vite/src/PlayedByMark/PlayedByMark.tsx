@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MessageMarkPaginator, nsToDate } from 'stream-chat';
 import type { MessageMarkWithUserResponse, PaginatorState } from 'stream-chat';
 import {
+  asDynamicKey,
   Avatar,
   DialogAnchor,
   InfiniteScrollPaginator,
@@ -11,6 +12,7 @@ import {
   useMessageContext,
   useNearestDialogManagerContext,
   useStateStore,
+  useTranslationContext,
 } from 'stream-chat-react';
 
 const PLAYED_MARK_TYPE = 'played';
@@ -21,12 +23,6 @@ const playedByListSelector = ({
   isLoading,
   items,
 }: PaginatorState<MessageMarkWithUserResponse>) => ({ hasMoreTail, isLoading, items });
-
-const formatPlayedAt = (createdAt: MessageMarkWithUserResponse['created_at']) =>
-  nsToDate(createdAt).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
 const usePlayedByPaginator = (messageId: string) => {
   const { client } = useChatContext();
@@ -53,7 +49,27 @@ const usePlayedByPaginator = (messageId: string) => {
   return paginator;
 };
 
+const PlayedByItem = ({ mark }: { mark: MessageMarkWithUserResponse }) => {
+  const { t } = useTranslationContext();
+
+  const { created_at, user } = mark;
+  const userName = user.name || user.id;
+  const playedAt = nsToDate(created_at);
+
+  return (
+    <li className='app__played-by__item'>
+      <Avatar imageUrl={user.image} size='md' userName={userName} />
+      <span className='app__played-by__name'>{userName}</span>
+      <time className='app__played-by__time' dateTime={playedAt.toISOString()}>
+        {t('timestamp.MessageTimestamp', { timestamp: playedAt })}
+      </time>
+    </li>
+  );
+};
+
 const PlayedByList = ({ paginator }: { paginator: MessageMarkPaginator }) => {
+  const { t } = useTranslationContext();
+
   const {
     hasMoreTail,
     isLoading,
@@ -66,17 +82,19 @@ const PlayedByList = ({ paginator }: { paginator: MessageMarkPaginator }) => {
       loadNextOnScrollToBottom={paginator.toTailDebounced}
     >
       <ul>
-        {items.map(({ created_at, user }) => (
-          <li className='app__played-by__item' key={user.id}>
-            <Avatar imageUrl={user.image} size='md' userName={user.name || user.id} />
-            <span className='app__played-by__name'>{user.name || user.id}</span>
-            <span className='app__played-by__time'>{formatPlayedAt(created_at)}</span>
-          </li>
+        {items.map((mark) => (
+          <PlayedByItem key={mark.user.id} mark={mark} />
         ))}
       </ul>
-      {isLoading && <div className='app__played-by__status'>Loading…</div>}
+      {isLoading && (
+        <div className='app__played-by__status'>
+          {t(asDynamicKey('viteExample.playedBy.loading.text'), 'Loading…')}
+        </div>
+      )}
       {!isLoading && !hasMoreTail && !items.length && (
-        <div className='app__played-by__status'>No one played it yet</div>
+        <div className='app__played-by__status'>
+          {t(asDynamicKey('viteExample.playedBy.empty.text'), 'No one played it yet')}
+        </div>
       )}
     </InfiniteScrollPaginator>
   );
@@ -89,12 +107,14 @@ const PlayedByContent = ({
   messageId: string;
   titleId: string;
 }) => {
+  const { t } = useTranslationContext();
+
   const paginator = usePlayedByPaginator(messageId);
 
   return (
     <>
       <h2 className='app__played-by__title' id={titleId}>
-        Played by
+        {t(asDynamicKey('viteExample.playedBy.title'), 'Played by')}
       </h2>
       {paginator && <PlayedByList paginator={paginator} />}
     </>

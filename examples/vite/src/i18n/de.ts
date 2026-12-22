@@ -9,7 +9,11 @@
 // The side-effect import is what localizes month and weekday names.
 import 'dayjs/locale/de.js';
 
-import type { TranslationCatalog, TranslationDictionary } from 'stream-chat-react';
+import type {
+  LooseTranslationDictionary,
+  TranslationCatalog,
+  TranslationDictionary,
+} from 'stream-chat-react';
 
 export const deTranslations = {
   'a11y.accessibleLabel.active.ariaLabel': 'Aktiv',
@@ -955,6 +959,17 @@ type TranslatableKey = Exclude<
 type Untranslated = Exclude<TranslatableKey, keyof typeof deTranslations>;
 type AssertNoneMissing<T extends never> = T;
 export type GermanIsComplete = AssertNoneMissing<Untranslated>;
+
+/**
+ * The example app's own copy: keys of its own under `viteExample.*`, rendered through
+ * `asDynamicKey`. Kept apart from `deTranslations` and typed `LooseTranslationDictionary`, which
+ * admits any key, so the gate above keeps checking SDK keys only. ./index.ts merges both.
+ */
+export const deAppTranslations = {
+  'viteExample.playedBy.empty.text': 'Noch niemand hat es abgespielt',
+  'viteExample.playedBy.loading.text': 'Wird geladen…',
+  'viteExample.playedBy.title': 'Abgespielt von',
+} satisfies LooseTranslationDictionary;
 
 /**
  * Calendar wording for the keys that format against the locale's own calendar —
