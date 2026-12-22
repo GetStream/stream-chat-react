@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   lint:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     name: ESLint, Prettier & Types
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +37,7 @@ jobs:
         run: yarn types:scripts
 
   build:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     permissions:
       actions: write
       contents: read
@@ -75,7 +75,7 @@ jobs:
           key: '${{ env.BUILD_CACHE_KEY }}'
 
   test:
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     name: Test
     permissions:
       contents: read
@@ -109,7 +109,7 @@ jobs:
           - name: Vite Example Public
             project-id: prj_yBYBe1AJV0tbpTqxCMzcyRfFWXxP
             stream-api-key: xzwhhgtazy6h
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-2core }
     environment:
       name: "${{ matrix.projects.name }} (${{ github.ref_name == 'master' && 'Production' || 'Preview' }})"
       deployment: true

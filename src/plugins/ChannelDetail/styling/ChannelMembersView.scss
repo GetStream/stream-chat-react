@@ -41,7 +41,7 @@
 }
 
 .str-chat__channel-detail__channel-members-view__list-item--disabled {
-  color: var(--str-chat__text-low-emphasis);
+  color: var(--str-chat__text-disabled);
 }
 
 .str-chat__channel-detail__channel-members-view__list-item__trailing-slot {
@@ -67,7 +67,7 @@
   justify-content: center;
   gap: var(--str-chat__spacing-sm);
   color: var(--str-chat__text-secondary);
-  font: var(--str-chat__font-body);
+  font: var(--str-chat__font-body-default);
 
   svg {
     height: 32px;

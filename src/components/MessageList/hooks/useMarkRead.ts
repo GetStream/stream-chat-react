@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useChannel, useChatContext } from '../../../context';
 import { useMessagePaginator } from '../../../hooks';
 import { useStateStore } from '../../../store';
@@ -53,6 +53,14 @@ export const useMarkRead = ({
 
   const isThreadList = !!thread || messageListIsThread;
 
+  // Whether the hook may mark read a channel that is soft unread (`channel.state.softUnread`).
+  // Set when the channel opens soft unread or the list leaves the live bottom; cleared by every
+  // check at the live bottom. So a channel marked soft unread at the bottom stays unread until the
+  // user scrolls away and back or reopens the channel. A re-measure that moves the list off the
+  // bottom and back also allows it, as it looks like a scroll. The list remounts per channel
+  // (`getMessageSourceKey`), so the ref starts fresh for each channel.
+  const canClearSoftUnreadRef = useRef(channel.state.softUnread);
+
   const markRead = useCallback(() => {
     client.messageDeliveryReporter.throttledMarkRead(thread ?? channel);
   }, [channel, client.messageDeliveryReporter, thread]);
@@ -71,6 +79,14 @@ export const useMarkRead = ({
       unreadCount: 0,
     });
   }, [messagePaginator]);
+
+  useEffect(() => {
+    // Leaving the live bottom arms the ref. Hiding the tab does not, so the visibility is not part
+    // of this check.
+    if (!(isMessageListScrolledToBottom && isAtTrueBottom && !hasMoreNewer)) {
+      canClearSoftUnreadRef.current = true;
+    }
+  }, [hasMoreNewer, isAtTrueBottom, isMessageListScrolledToBottom]);
 
   useEffect(() => {
     // Live means the tab is visible, the list is at the bottom and no newer messages lie beyond the
@@ -103,14 +119,15 @@ export const useMarkRead = ({
 
       const hasUnreadMessages = isThreadList
         ? (thread?.ownUnreadCount ?? 0) > 0
-        : !!client.user?.id && !hasReadLastMessage(channel, client.user.id);
+        : !!client.user?.id &&
+          (!hasReadLastMessage(channel, client.user.id) ||
+            (canClearSoftUnreadRef.current && channel.state.softUnread));
 
-      return (
-        isAtTrueBottom &&
-        messagePaginator.isViewingLive &&
-        !wasMarkedUnread &&
-        hasUnreadMessages
-      );
+      const isAtLiveBottom = isAtTrueBottom && messagePaginator.isViewingLive;
+      // Every decision at the live bottom disarms the ref, whether or not it marks read.
+      if (isAtLiveBottom) canClearSoftUnreadRef.current = false;
+
+      return isAtLiveBottom && !wasMarkedUnread && hasUnreadMessages;
     };
 
     const onVisibilityChange = () => {

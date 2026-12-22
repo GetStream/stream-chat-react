@@ -12,6 +12,7 @@ import type {
   OpenResult,
   SlotName,
 } from './layoutControllerTypes';
+import { trimSlotHistory } from './utils';
 
 const DEFAULT_LAYOUT_STATE: ChatViewLayoutState = {
   activeView: 'channels',
@@ -184,7 +185,7 @@ const pushSlotHistory = (
     ...viewState,
     slotHistory: {
       ...(viewState.slotHistory ?? {}),
-      [slot]: [...slotHistory, binding],
+      [slot]: trimSlotHistory([...slotHistory, binding]),
     },
   };
 };
@@ -230,7 +231,7 @@ const pushSlotForwardHistory = (
     ...viewState,
     slotForwardHistory: {
       ...(viewState.slotForwardHistory ?? {}),
-      [slot]: [...slotForwardHistory, binding],
+      [slot]: trimSlotHistory([...slotForwardHistory, binding]),
     },
   };
 };

@@ -1752,7 +1752,7 @@ describe('<MessageActions />', () => {
       expect(queryEdit()).toBeInTheDocument();
     });
 
-    it('passes the message, authorship and thread reply flag to isVisible', async () => {
+    it('passes the channel, message, authorship and thread reply flag to isVisible', async () => {
       const isVisible = vi.fn(() => true);
       const message = pollMessage();
       await renderMessageActions({
@@ -1767,6 +1767,7 @@ describe('<MessageActions />', () => {
       });
 
       expect(isVisible).toHaveBeenCalledWith({
+        channel: expect.objectContaining({ cid: expect.any(String) }),
         isMyMessage: true,
         isThreadReply: false,
         message,

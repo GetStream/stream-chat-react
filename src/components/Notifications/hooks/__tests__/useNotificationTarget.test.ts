@@ -3,6 +3,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 
 import { useChannelListContext, useWorkspaceNavigation } from '../../../../context';
 import { useChannelInstanceContext } from '../../../../context/ChannelInstanceContext';
+import { useIsWithinChannelListItem } from '../../../../context/ChannelListItemContext';
 import { useNotificationTarget } from '../useNotificationTarget';
 import { useThreadContext } from '../../../Threads/ThreadContext';
 import { useLegacyThreadContext } from '../../../Thread';
@@ -19,6 +20,10 @@ vi.mock('../../../../context/ChannelInstanceContext', () => ({
   useChannelInstanceContext: vi.fn(),
 }));
 
+vi.mock('../../../../context/ChannelListItemContext', () => ({
+  useIsWithinChannelListItem: vi.fn(),
+}));
+
 vi.mock('../../../Threads/ThreadContext', () => ({
   useThreadContext: vi.fn(),
 }));
@@ -29,6 +34,7 @@ vi.mock('../../../Thread', () => ({
 
 const mockedUseChannelListContext = vi.mocked(useChannelListContext);
 const mockedUseChannelInstanceContext = vi.mocked(useChannelInstanceContext);
+const mockedUseIsWithinChannelListItem = vi.mocked(useIsWithinChannelListItem);
 const mockedUseWorkspaceNavigation = vi.mocked(useWorkspaceNavigation);
 const mockedUseLegacyThreadContext = vi.mocked(useLegacyThreadContext);
 const mockedUseThreadContext = vi.mocked(useThreadContext);
@@ -37,6 +43,7 @@ describe('useNotificationTarget', () => {
   beforeEach(() => {
     mockedUseChannelListContext.mockReturnValue(fromPartial({}));
     mockedUseChannelInstanceContext.mockReturnValue(fromPartial({}));
+    mockedUseIsWithinChannelListItem.mockReturnValue(false);
     mockedUseWorkspaceNavigation.mockReturnValue(fromPartial({ isThreadsView: false }));
     mockedUseLegacyThreadContext.mockReturnValue(fromPartial({}));
     mockedUseThreadContext.mockReturnValue(undefined);
@@ -69,6 +76,32 @@ describe('useNotificationTarget', () => {
     const { result } = renderHook(() => useNotificationTarget());
 
     expect(result.current).toBe('channel-list');
+  });
+
+  it('returns channel-list inside a channel-list row without a channel list context', () => {
+    mockedUseIsWithinChannelListItem.mockReturnValue(true);
+
+    const { result } = renderHook(() => useNotificationTarget());
+
+    expect(result.current).toBe('channel-list');
+  });
+
+  it('returns channel-list inside a channel-list row in the threads view', () => {
+    mockedUseWorkspaceNavigation.mockReturnValue(fromPartial({ isThreadsView: true }));
+    mockedUseIsWithinChannelListItem.mockReturnValue(true);
+
+    const { result } = renderHook(() => useNotificationTarget());
+
+    expect(result.current).toBe('channel-list');
+  });
+
+  it('returns channel inside a Channel subtree even within a channel-list row', () => {
+    mockedUseChannelInstanceContext.mockReturnValue(fromPartial({ channel: {} }));
+    mockedUseIsWithinChannelListItem.mockReturnValue(true);
+
+    const { result } = renderHook(() => useNotificationTarget());
+
+    expect(result.current).toBe('channel');
   });
 
   it('returns thread-list for threads view without thread or channel context', () => {
