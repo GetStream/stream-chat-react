@@ -40,6 +40,11 @@ class TestSource extends BaseSearchSource<Item> {
   protected filterQueryResults(items: Item[]) {
     return items;
   }
+
+  // As UnifiedSearch's sections do: an `unsupported` section can't be searched, so it is hidden.
+  isUnavailableError(error: Error) {
+    return error instanceof UnifiedSearchError && error.code === 'unsupported';
+  }
 }
 
 /**
