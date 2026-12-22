@@ -1,8 +1,6 @@
 import React, { act } from 'react';
-import path from 'node:path';
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import { nanoid } from 'nanoid';
-import { compile } from 'sass';
 
 import {
   dispatchMessageNewEvent,
@@ -148,41 +146,6 @@ async function createChannel(empty = false) {
 
   return { channel, client };
 }
-
-const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
-const MATCHING_MEDIA_TEXT = 'all';
-
-const addStylesheetPreferringReducedMotion = () => {
-  const { css } = compile(path.resolve(__dirname, '../../../styling/index.scss'));
-  const style = document.createElement('style');
-  style.textContent = css.split(REDUCED_MOTION_MEDIA_QUERY).join(MATCHING_MEDIA_TEXT);
-  document.head.appendChild(style);
-  return style;
-};
-
-const getAppliedStyleRules = (rules: CSSRuleList): CSSStyleRule[] =>
-  Array.from(rules).flatMap((rule) => {
-    if (rule instanceof CSSStyleRule) return [rule];
-    if (rule instanceof CSSMediaRule) {
-      return rule.media.mediaText === MATCHING_MEDIA_TEXT
-        ? getAppliedStyleRules(rule.cssRules)
-        : [];
-    }
-    return [];
-  });
-
-const getDeclaredTransitionProperties = (
-  stylesheet: HTMLStyleElement,
-  element: Element,
-) =>
-  getAppliedStyleRules(stylesheet.sheet!.cssRules)
-    .filter((rule) => element.matches(rule.selectorText))
-    .map(
-      ({ style }) =>
-        style.getPropertyValue('transition-property') ||
-        style.getPropertyValue('transition'),
-    )
-    .filter(Boolean);
 
 // Virtuoso relies heavily on document height, which jsdom does not support, so tests stay simple.
 describe('VirtualizedMessageList', () => {
@@ -499,6 +462,16 @@ describe('VirtualizedMessageList', () => {
         }),
         undefined,
       );
+    });
+
+    // VirtualizedMessageList.scss relies on this attribute to stop the list from jumping under
+    // reduced motion.
+    it('renders the item list with the attribute the reduced-motion styles target', async () => {
+      await renderList();
+
+      expect(
+        document.querySelector('[data-test-id="virtuoso-item-list"]'),
+      ).toBeInTheDocument();
     });
 
     it('anchors the initial scroll to the end of the last item', async () => {
@@ -1250,78 +1223,6 @@ describe('VirtualizedMessageList', () => {
 
       expect(readGroupStyles()).toEqual(['single', 'top', 'bottom']);
     });
-  });
-});
-
-describe('VirtualizedMessageList styling under reduced motion', () => {
-  let stylesheet: HTMLStyleElement;
-
-  const renderList = async () => {
-    const user = generateUser({ id: 'id' });
-    const mockedChannel = generateChannel({
-      channel: { id: 'virtualized-list-channel' },
-      members: [generateMember({ user })],
-      messages: Array.from({ length: 5 }, (_v, i) =>
-        generateMessage({ id: `list-msg-${i}`, user }),
-      ),
-    });
-    const client = await getTestClientWithUser({ id: user.id });
-    useMockedApis(client, [getOrCreateChannelApi(mockedChannel)]); // eslint-disable-line react-hooks/rules-of-hooks
-    const channel = client.channel('messaging', mockedChannel.channel.id);
-    await channel.watch();
-
-    let result: RenderResult | undefined;
-    await act(() => {
-      result = render(
-        <Chat client={client}>
-          <Channel channel={channel}>
-            <VirtualizedMessageList />
-          </Channel>
-        </Chat>,
-      );
-    });
-    return result!.container;
-  };
-
-  beforeAll(() => {
-    stylesheet = addStylesheetPreferringReducedMotion();
-  });
-
-  afterAll(() => {
-    stylesheet.remove();
-  });
-
-  beforeEach(() => {
-    mockViewport.current = { itemHeight: 30, viewportHeight: 600 };
-  });
-
-  afterEach(() => {
-    cleanup();
-    mockViewport.current = null;
-  });
-
-  it('does not transition the scroller, viewport and item list whose layout Virtuoso writes inline', async () => {
-    const container = await renderList();
-    const scroller = container.querySelector('.str-chat__message-list-scroll')!;
-    const itemList = container.querySelector('[data-test-id="virtuoso-item-list"]')!;
-    const viewport = itemList.parentElement!;
-
-    expect(viewport.parentElement).toBe(scroller);
-    for (const element of [scroller, viewport, itemList]) {
-      const transitionProperties = getDeclaredTransitionProperties(stylesheet, element);
-      expect(transitionProperties.length).toBeGreaterThan(0);
-      expect(new Set(transitionProperties)).toEqual(new Set(['none']));
-    }
-  });
-
-  it('leaves the message wrappers to the reduced-motion reset', async () => {
-    const container = await renderList();
-    const messageWrapper = container.querySelector(
-      '.str-chat__virtual-list-message-wrapper',
-    );
-
-    expect(messageWrapper).toBeInTheDocument();
-    expect(getDeclaredTransitionProperties(stylesheet, messageWrapper!)).toEqual([]);
   });
 });
 

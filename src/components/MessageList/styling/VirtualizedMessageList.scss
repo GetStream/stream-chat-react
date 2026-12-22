@@ -17,10 +17,12 @@
   .str-chat__message-list-scroll {
     overscroll-behavior: none;
 
+    // Virtuoso lays these out with inline styles. The reduced-motion reset would otherwise
+    // transition them, and a padding that lands a frame late makes the list jump up.
     @media (prefers-reduced-motion: reduce) {
       &,
-      > *,
-      > * > * {
+      [data-viewport-type],
+      [data-test-id='virtuoso-item-list'] {
         transition-property: none;
       }
     }
