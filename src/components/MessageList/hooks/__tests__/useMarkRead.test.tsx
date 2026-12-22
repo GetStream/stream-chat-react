@@ -6,6 +6,8 @@ import { Chat } from '../../../../components/Chat';
 import { Channel as ChannelComponent } from '../../../../components/Channel';
 import {
   dispatchMessageNewEvent,
+  dispatchNotificationMarkRead,
+  dispatchNotificationMarkUnread,
   generateChannel,
   generateMessage,
   generateUser,
@@ -705,12 +707,14 @@ describe('useMarkRead', () => {
       return { ...rendered, channel, client };
     };
 
-    const setOwnCapabilities = (channel: Channel, ownCapabilities: string[]) =>
+    const setOwnCapabilities = (
+      channel: Channel,
+      ownCapabilities: ChannelResponse['own_capabilities'],
+    ) =>
       act(() => {
         channel.data = {
           ...channel.data,
-          // `mark-read` is not in the generated `ChannelOwnCapability` union yet.
-          own_capabilities: ownCapabilities as ChannelResponse['own_capabilities'],
+          own_capabilities: ownCapabilities,
         };
       });
 
@@ -809,6 +813,371 @@ describe('useMarkRead', () => {
       });
 
       expect(markRead).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // D5: a dot (`channel.state.softUnread`) is cleared when the channel opens with it, or once the
+  // list has left the live bottom and come back. A dot set while the list sits at the bottom stays.
+  describe('channel marked soft unread', () => {
+    type ScrollProps = {
+      hasMoreNewer?: boolean;
+      isAtTrueBottom?: boolean;
+      isMessageListScrolledToBottom?: boolean;
+      messageListIsThread?: boolean;
+    };
+    const atLiveBottom: Required<ScrollProps> = {
+      hasMoreNewer: false,
+      isAtTrueBottom: true,
+      isMessageListScrolledToBottom: true,
+      messageListIsThread: false,
+    };
+
+    const setup = async ({
+      empty = false,
+      softUnread,
+    }: {
+      empty?: boolean;
+      softUnread: boolean;
+    }) => {
+      const channelData = empty ? emptyChannelData() : readLastMessageChannelData();
+      const [ownRead] = channelData.read;
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [
+          {
+            ...channelData,
+            channel: { config: { read_events: true } },
+            read: [{ ...ownRead, ...(softUnread ? { soft_unread: true } : {}) }],
+          },
+        ],
+        customUser: ownRead.user,
+      });
+      return { channel, client, ownUser: ownRead.user };
+    };
+
+    const renderWithProps = async ({
+      channel,
+      client,
+      initialProps = atLiveBottom,
+      strict = false,
+    }: {
+      channel: Channel;
+      client: StreamChat;
+      initialProps?: ScrollProps;
+      strict?: boolean;
+    }) => {
+      const markRead = vi
+        .spyOn(client.messageDeliveryReporter, 'throttledMarkRead')
+        .mockImplementation(() => undefined);
+      const Root = strict ? React.StrictMode : React.Fragment;
+      const wrapper = ({ children }: React.PropsWithChildren) => (
+        <Root>
+          <Chat client={client}>
+            <ChannelComponent channel={channel}>{children}</ChannelComponent>
+          </Chat>
+        </Root>
+      );
+      let view!: ReturnType<typeof renderHook<void, ScrollProps>>;
+      // eslint-disable-next-line require-await
+      await act(async () => {
+        view = renderHook(
+          (props: ScrollProps) =>
+            useMarkRead({
+              ...atLiveBottom,
+              ...props,
+            }),
+          { initialProps, wrapper },
+        );
+      });
+      const rerender = async (props: ScrollProps) => {
+        // eslint-disable-next-line require-await
+        await act(async () => {
+          view.rerender(props);
+        });
+      };
+      return { markRead, rerender, view };
+    };
+
+    // The server's mark without a message, as the LLC applies it.
+    const markSoftUnread = async ({
+      channel,
+      client,
+      ownUser,
+    }: Awaited<ReturnType<typeof setup>>) => {
+      await act(() => {
+        dispatchNotificationMarkUnread({
+          channel,
+          client,
+          payload: {
+            first_unread_message_id: undefined,
+            last_read_at: undefined,
+            last_read_message_id: undefined,
+            soft_unread: true,
+            unread_messages: 0,
+          },
+          user: ownUser,
+        });
+      });
+      expect(channel.state.softUnread).toBe(true);
+    };
+
+    const setDocumentHidden = (hidden: boolean) => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    it('marks read a channel opened with a dot', async () => {
+      const ctx = await setup({ softUnread: true });
+      const { markRead } = await renderWithProps(ctx);
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+      expect(markRead).toHaveBeenCalledWith(ctx.channel);
+    });
+
+    it('marks read an empty channel opened with a dot', async () => {
+      const ctx = await setup({ empty: true, softUnread: true });
+      const { markRead } = await renderWithProps(ctx);
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks read a channel opened with a dot once the list reaches the live bottom', async () => {
+      const ctx = await setup({ softUnread: true });
+      const { markRead, rerender } = await renderWithProps({
+        ...ctx,
+        initialProps: { isMessageListScrolledToBottom: false },
+      });
+      expect(markRead).not.toHaveBeenCalled();
+
+      await rerender(atLiveBottom);
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not mark read again at the live bottom after the dot of the opened channel was handled', async () => {
+      const ctx = await setup({ softUnread: true });
+      const { markRead } = await renderWithProps(ctx);
+      expect(markRead).toHaveBeenCalledTimes(1);
+
+      // `throttledMarkRead` is mocked, so the dot is still there: the next decision must not count it.
+      await act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks read a channel opened with a dot while the tab is hidden once the tab is shown', async () => {
+      const ctx = await setup({ softUnread: true });
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      const { markRead } = await renderWithProps(ctx);
+
+      // A check re-run while the tab is hidden neither marks read nor uses up the dot.
+      await act(() => {
+        ctx.channel.configState.partialNext({
+          readEvents: {
+            ...ctx.channel.config.readEvents,
+            localUnreadCountEnabled: true,
+          },
+        });
+      });
+      expect(markRead).not.toHaveBeenCalled();
+
+      await act(() => setDocumentHidden(false));
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks read a channel opened with a dot once in StrictMode', async () => {
+      const ctx = await setup({ softUnread: true });
+      const { markRead } = await renderWithProps({ ...ctx, strict: true });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    describe('dot set while the list sits at the live bottom', () => {
+      it('stays when the tab is hidden and shown again', async () => {
+        const ctx = await setup({ softUnread: false });
+        const { markRead } = await renderWithProps(ctx);
+        await markSoftUnread(ctx);
+
+        await act(() => setDocumentHidden(true));
+        expect(ctx.channel.messagePaginator.isViewingLive).toBe(false);
+        await act(() => setDocumentHidden(false));
+        expect(ctx.channel.messagePaginator.isViewingLive).toBe(true);
+
+        expect(markRead).not.toHaveBeenCalled();
+      });
+
+      it('stays when the read config re-runs the check at the bottom', async () => {
+        const ctx = await setup({ softUnread: false });
+        const { markRead } = await renderWithProps(ctx);
+        await markSoftUnread(ctx);
+
+        await act(() => {
+          ctx.channel.configState.partialNext({
+            readEvents: {
+              ...ctx.channel.config.readEvents,
+              localUnreadCountEnabled: true,
+            },
+          });
+        });
+        expect(markRead).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['scrolling up', { isMessageListScrolledToBottom: false }],
+        ['leaving the true bottom', { isAtTrueBottom: false }],
+        ['jumping to an older window', { hasMoreNewer: true }],
+      ])('clears after %s and coming back', async (_, away) => {
+        const ctx = await setup({ softUnread: false });
+        const { markRead, rerender } = await renderWithProps(ctx);
+        await markSoftUnread(ctx);
+
+        await rerender({ ...atLiveBottom, ...away });
+        expect(markRead).not.toHaveBeenCalled();
+
+        await rerender(atLiveBottom);
+        expect(markRead).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays after an earlier dot was cleared by scrolling away and back', async () => {
+        const ctx = await setup({ softUnread: false });
+        const { markRead, rerender } = await renderWithProps(ctx);
+        await markSoftUnread(ctx);
+        await rerender({ isMessageListScrolledToBottom: false });
+        await rerender(atLiveBottom);
+        expect(markRead).toHaveBeenCalledTimes(1);
+
+        // `throttledMarkRead` is mocked, so the dot is still there, as one set again would be.
+        await act(() => setDocumentHidden(true));
+        await act(() => setDocumentHidden(false));
+        await act(() => {
+          ctx.channel.configState.partialNext({
+            readEvents: {
+              ...ctx.channel.config.readEvents,
+              localUnreadCountEnabled: true,
+            },
+          });
+        });
+        expect(markRead).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('clears a dot set while the list was away from the bottom once it comes back', async () => {
+      const ctx = await setup({ softUnread: false });
+      const { markRead, rerender } = await renderWithProps({
+        ...ctx,
+        initialProps: { isMessageListScrolledToBottom: false },
+      });
+      await markSoftUnread(ctx);
+      expect(markRead).not.toHaveBeenCalled();
+
+      await rerender(atLiveBottom);
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears a dot set while the tab was hidden only after the list leaves the bottom and comes back', async () => {
+      const ctx = await setup({ softUnread: false });
+      const { markRead, rerender } = await renderWithProps(ctx);
+
+      await act(() => setDocumentHidden(true));
+      await markSoftUnread(ctx);
+      await act(() => setDocumentHidden(false));
+      expect(markRead).not.toHaveBeenCalled();
+
+      await rerender({ isMessageListScrolledToBottom: false });
+      await rerender(atLiveBottom);
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears a dot once the tab is shown when the list left the bottom while the tab was hidden', async () => {
+      const ctx = await setup({ softUnread: false });
+      const { markRead, rerender } = await renderWithProps(ctx);
+      await markSoftUnread(ctx);
+
+      await act(() => setDocumentHidden(true));
+      await rerender({ isAtTrueBottom: false });
+      await rerender(atLiveBottom);
+      expect(markRead).not.toHaveBeenCalled();
+
+      await act(() => setDocumentHidden(false));
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a dot set at the bottom of a channel opened while the tab was hidden', async () => {
+      const ctx = await setup({ softUnread: false });
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      const { markRead } = await renderWithProps(ctx);
+      await markSoftUnread(ctx);
+
+      await act(() => setDocumentHidden(false));
+      expect(markRead).not.toHaveBeenCalled();
+    });
+
+    // Known limitation (spec, UI design: "Mark as Read from the menu on the open channel"). A read
+    // that leaves the unread snapshot, then a mark without a message, leaves the separator up, and
+    // the hook marks nothing read while it is. The dot clears once the separator is dismissed and
+    // the list leaves the bottom and comes back.
+    it('keeps the dot while a separator from an earlier mark from a message is shown', async () => {
+      const ctx = await setup({ softUnread: false });
+      const { markRead, rerender } = await renderWithProps(ctx);
+      const lastMessageId = ctx.channel.messagePaginator.latestMessage?.id;
+
+      await act(() => {
+        dispatchNotificationMarkUnread({
+          channel: ctx.channel,
+          client: ctx.client,
+          payload: {
+            first_unread_message_id: lastMessageId,
+            unread_messages: 1,
+          },
+          user: ctx.ownUser,
+        });
+      });
+      expect(
+        ctx.channel.messagePaginator.unreadStateSnapshot.getLatestValue()
+          .firstUnreadMessageId,
+      ).toBe(lastMessageId);
+
+      // "Mark as Read" from the channel menu: the count goes to 0, the snapshot stays.
+      await act(() => {
+        dispatchNotificationMarkRead({
+          channel: ctx.channel,
+          client: ctx.client,
+          payload: { last_read_message_id: lastMessageId },
+          user: ctx.ownUser,
+        });
+      });
+      expect(ctx.channel.state.unreadCount).toBe(0);
+      expect(
+        ctx.channel.messagePaginator.unreadStateSnapshot.getLatestValue()
+          .firstUnreadMessageId,
+      ).toBe(lastMessageId);
+
+      await markSoftUnread(ctx);
+
+      await rerender({ isMessageListScrolledToBottom: false });
+      await rerender(atLiveBottom);
+      expect(markRead).not.toHaveBeenCalled();
+
+      await act(() => {
+        ctx.channel.messagePaginator.clearUnreadSnapshot();
+      });
+      await rerender({ isMessageListScrolledToBottom: false });
+      await rerender(atLiveBottom);
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores the dot in a thread list', async () => {
+      const ctx = await setup({ softUnread: true });
+      const { markRead, rerender } = await renderWithProps({
+        ...ctx,
+        initialProps: { messageListIsThread: true },
+      });
+      await rerender({ isMessageListScrolledToBottom: false, messageListIsThread: true });
+      await rerender({ messageListIsThread: true });
+
+      expect(markRead).not.toHaveBeenCalled();
     });
   });
 });

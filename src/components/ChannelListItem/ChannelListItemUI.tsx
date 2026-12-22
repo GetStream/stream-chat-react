@@ -35,6 +35,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
     onSelect: customOnSelectChannel,
     pinned,
     previewedMessage,
+    softUnread,
     unread,
   } = props;
 
@@ -47,6 +48,10 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   const { t, tDateTimeParser, userLanguage } = useTranslationContext();
   const { openChannel } = useWorkspaceNavigation();
   const { announceInteraction } = useInteractionAnnouncements();
+
+  const hasUnreadCount = typeof unread === 'number' && unread > 0;
+  // One indicator at a time: a count wins over the dot.
+  const showSoftUnreadDot = !!softUnread && !hasUnreadCount;
 
   const channelPreviewButton = useRef<HTMLButtonElement | null>(null);
   // The row's visible and accessible title. `displayTitle` stays undefined for a channel without a
@@ -66,6 +71,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
           isMessageAIGenerated,
           latestMessage: previewedMessage,
           messageDeliveryStatus,
+          softUnread,
           t,
           tDateTimeParser,
           unreadCount: unread,
@@ -86,6 +92,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
       muted,
       pinned,
       previewedMessage,
+      softUnread,
       t,
       tDateTimeParser,
       title,
@@ -128,8 +135,7 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
           {
             'str-chat__channel-list-item--muted': muted,
             'str-chat__channel-list-item--pinned': pinned,
-            'str-chat__channel-list-item--unread':
-              typeof unread === 'number' && unread > 0,
+            'str-chat__channel-list-item--unread': hasUnreadCount || showSoftUnreadDot,
           },
           customClassName,
         )}
@@ -155,10 +161,18 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
             </div>
             <div className='str-chat__channel-list-item-data__timestamp-and-badge'>
               <ChannelListItemTimestamp previewedMessage={previewedMessage} />
-              {typeof unread === 'number' && unread > 0 && (
+              {hasUnreadCount && (
                 <Badge data-testid='unread-badge' size='md' variant='primary'>
                   {unread}
                 </Badge>
+              )}
+              {showSoftUnreadDot && (
+                // Announced by the row's accessible label, which says "Marked as unread".
+                <span
+                  aria-hidden='true'
+                  className='str-chat__channel-list-item__soft-unread-dot'
+                  data-testid='soft-unread-dot'
+                />
               )}
             </div>
           </div>
@@ -174,7 +188,10 @@ const UnMemoizedChannelListItemUI = (props: ChannelListItemUIProps) => {
   );
 };
 
-/** Default row UI of `ChannelListItem`: avatar, title, timestamp, unread badge and preview. */
+/**
+ * Default row UI of `ChannelListItem`: avatar, title, timestamp, unread badge (or the dot of a
+ * channel marked unread) and preview.
+ */
 export const ChannelListItemUI = React.memo(
   UnMemoizedChannelListItemUI,
 ) as typeof UnMemoizedChannelListItemUI;

@@ -198,6 +198,64 @@ describe('ChannelPreviewMessenger', () => {
     ).toBeTruthy();
   });
 
+  describe('soft unread', () => {
+    const getDot = (container: HTMLElement) =>
+      container.querySelector('.str-chat__channel-list-item__soft-unread-dot');
+
+    it('draws the dot instead of the badge on a row marked unread without a count', async () => {
+      const { container } = render(renderComponent({ softUnread: true, unread: 0 }));
+      const button = screen.getByTestId(PREVIEW_TEST_ID);
+
+      const dot = getDot(container);
+      expect(dot).toBeInTheDocument();
+      expect(dot).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.queryByTestId('unread-badge')).not.toBeInTheDocument();
+      expect(button).toHaveClass('str-chat__channel-list-item--unread');
+      expect(button.getAttribute('aria-label')).toContain('Marked as unread');
+
+      const results = await axe(container.firstChild!.firstChild as Element);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('shows only the count when the row also has a count', () => {
+      const { container } = render(renderComponent({ softUnread: true, unread: 3 }));
+      const button = screen.getByTestId(PREVIEW_TEST_ID);
+
+      expect(getDot(container)).not.toBeInTheDocument();
+      expect(screen.getByTestId('unread-badge')).toHaveTextContent('3');
+      expect(button.getAttribute('aria-label')).not.toContain('Marked as unread');
+      expect(button.getAttribute('aria-label')).toContain('3 unread messages');
+    });
+
+    it('draws neither dot nor badge on a read row', () => {
+      const { container } = render(renderComponent({ softUnread: false, unread: 0 }));
+      const button = screen.getByTestId(PREVIEW_TEST_ID);
+
+      expect(getDot(container)).not.toBeInTheDocument();
+      expect(screen.queryByTestId('unread-badge')).not.toBeInTheDocument();
+      expect(button).not.toHaveClass('str-chat__channel-list-item--unread');
+      expect(button.getAttribute('aria-label')).not.toContain('Marked as unread');
+    });
+
+    it('updates the label when the flag changes', () => {
+      const { rerender } = render(renderComponent({ softUnread: false, unread: 0 }));
+      expect(
+        screen.getByTestId(PREVIEW_TEST_ID).getAttribute('aria-label'),
+      ).not.toContain('Marked as unread');
+
+      rerender(renderComponent({ softUnread: true, unread: 0 }));
+      expect(screen.getByTestId(PREVIEW_TEST_ID).getAttribute('aria-label')).toContain(
+        'Marked as unread',
+      );
+    });
+
+    it('says "Marked as unread" right after the unread count part', () => {
+      render(renderComponent({ active: true, softUnread: true, unread: 0 }, undefined));
+      const label = screen.getByTestId(PREVIEW_TEST_ID).getAttribute('aria-label') ?? '';
+      expect(label.startsWith('Channel name. Active. Marked as unread. ')).toBe(true);
+    });
+  });
+
   describe('pinned', () => {
     it('should not add pinned class or render pin icon when not pinned', () => {
       const { container } = render(renderComponent({ pinned: false }));

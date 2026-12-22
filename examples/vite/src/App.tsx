@@ -65,6 +65,7 @@ import {
 } from './ScheduledMessages';
 import { useAdditiveWorkspaceNavigation } from './ChatLayout/useAdditiveWorkspaceNavigation.ts';
 import { chatViewSlotRenderers } from './ChatLayout/Panels';
+import { CustomChannelListItemActionButtons } from './ChannelList';
 import { ChannelsView, ThreadsView } from './ChatLayout/Views';
 import { SidebarProvider } from './Sidebar/SidebarContext.tsx';
 import {
@@ -118,6 +119,7 @@ import {
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
 import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
+import { PlayedByMark } from './PlayedByMark';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
@@ -674,6 +676,7 @@ const App = () => {
         // channels-view effect resolves after navigation (works across the threads → channels
         // switch; closes the covering thread only when it actually covers).
         MessageAlsoSentInChannelIndicator: AlsoSentInChannelIndicator,
+        ChannelListItemActionButtons: CustomChannelListItemActionButtons,
         EmojiPicker: EmojiPickerWithCustomOptions,
         NotificationList: ConfigurableNotificationList,
         MessageReactions: CustomMessageReactions,
@@ -692,6 +695,7 @@ const App = () => {
         ScheduleTimeInput: TimeComboboxInput,
         StartRecordingAudioButton: ConfigurableStartRecordingAudioButton,
         MessageUI: InlineEditableMessage,
+        MessageMark: PlayedByMark,
         ...messageUiOverrides,
       }}
     >

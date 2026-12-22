@@ -1,7 +1,11 @@
 // Italian for the example app. Same shape as ./de.ts — see that file for the annotated version.
 import 'dayjs/locale/it.js';
 
-import type { TranslationCatalog, TranslationDictionary } from 'stream-chat-react';
+import type {
+  LooseTranslationDictionary,
+  TranslationCatalog,
+  TranslationDictionary,
+} from 'stream-chat-react';
 
 export const itTranslations = {
   'a11y.accessibleLabel.active.ariaLabel': 'Attivo',
@@ -232,6 +236,8 @@ export const itTranslations = {
   'channelListItem.delivered.ariaLabel': 'Consegnato',
   'channelListItem.deliveryStatus.ariaLabel': 'Stato di consegna: {{ deliveryStatus }}',
   'channelListItem.failedBlockUser.text': 'Impossibile bloccare l’utente',
+  'channelListItem.failedMarkRead.text': 'Impossibile segnare il canale come letto',
+  'channelListItem.failedMarkUnread.text': 'Impossibile segnare il canale come non letto',
   'channelListItem.failedUpdateChannelArchive.text':
     'Impossibile aggiornare lo stato di archiviazione del canale',
   'channelListItem.failedUpdateChannelMute.text':
@@ -246,6 +252,8 @@ export const itTranslations = {
   'channelListItem.lastMessage.withSenderAndMessagePreview.ariaLabel':
     'Ultimo messaggio da {{ sender }}: {{ messagePreview }}',
   'channelListItem.leaveChannel.title': 'Lascia il canale',
+  'channelListItem.markRead.title': 'Segna come letto',
+  'channelListItem.markUnread.title': 'Segna come non letto',
   'channelListItem.messageAttachments.ariaLabel': 'Messaggio con allegati',
   'channelListItem.noMessagesChat.ariaLabel': 'Non ci sono messaggi in questa chat.',
   'channelListItem.openChannelActionsMenu.ariaLabel':
@@ -258,6 +266,7 @@ export const itTranslations = {
     'Ha condiviso un link con titolo: {{ linkTitle }}',
   'channelListItem.sharedLocation.ariaLabel': 'Posizione condivisa',
   'channelListItem.sharedLocation.text': '📍Posizione condivisa',
+  'channelListItem.softUnread.ariaLabel': 'Segnato come non letto',
   'channelListItem.unarchive.title': 'Rimuovi dall’archivio',
   'channelListItem.unblockUser.title': 'Sblocca utente',
   'channelListItem.video.ariaLabel': 'video',
@@ -457,7 +466,11 @@ export const itTranslations = {
     '{{ commaSeparatedUsers }} e {{ lastUser }}',
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} e {{ secondUser }}',
   'message.blocked.text': 'Il messaggio è stato bloccato dalle norme di moderazione',
+  'message.deleteWindowExpired.text': 'Non puoi più eliminare questo messaggio',
+  'message.editWindowExpired.text': 'Non puoi più modificare questo messaggio',
   'message.editedIndicator.edited.text': 'Modificato',
+  'message.mark.played.text': 'Riprodotto',
+  'message.mark.playedBy.text': 'Riprodotto da {{ playedCount }}',
   'message.more.label': '{{ commaSeparatedUsers }} e altri {{ moreCount }}',
   'message.pinIndicator.pinned.label': 'Fissato da te',
   'message.pinIndicator.pinned.withName.label': 'Fissato da {{ name }}',
@@ -944,6 +957,12 @@ type TranslatableKey = Exclude<
 type Untranslated = Exclude<TranslatableKey, keyof typeof itTranslations>;
 type AssertNoneMissing<T extends never> = T;
 export type ItalianIsComplete = AssertNoneMissing<Untranslated>;
+
+export const itAppTranslations = {
+  'viteExample.playedBy.empty.text': 'Nessuno l’ha ancora riprodotto',
+  'viteExample.playedBy.loading.text': 'Caricamento…',
+  'viteExample.playedBy.title': 'Riprodotto da',
+} satisfies LooseTranslationDictionary;
 
 /**
  * Calendar wording for the keys that format against the locale's own calendar —

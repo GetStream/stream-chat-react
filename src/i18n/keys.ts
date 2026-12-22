@@ -185,6 +185,8 @@ export type TranslationCatalog = {
   'channelListItem.delivered.ariaLabel': 'Delivered';
   'channelListItem.deliveryStatus.ariaLabel': 'Delivery status: {{ deliveryStatus }}';
   'channelListItem.failedBlockUser.text': 'Failed to block user';
+  'channelListItem.failedMarkRead.text': 'Failed to mark channel as read';
+  'channelListItem.failedMarkUnread.text': 'Failed to mark channel as unread';
   'channelListItem.failedUpdateChannelArchive.text': 'Failed to update channel archive status';
   'channelListItem.failedUpdateChannelMute.text': 'Failed to update channel mute status';
   'channelListItem.failedUpdateChannelPinned.text': 'Failed to update channel pinned status';
@@ -194,6 +196,8 @@ export type TranslationCatalog = {
   'channelListItem.lastMessage.withMessagePreview.ariaLabel': 'Last message: {{ messagePreview }}';
   'channelListItem.lastMessage.withSenderAndMessagePreview.ariaLabel': 'Last message from {{ sender }}: {{ messagePreview }}';
   'channelListItem.leaveChannel.title': 'Leave Channel';
+  'channelListItem.markRead.title': 'Mark as Read';
+  'channelListItem.markUnread.title': 'Mark as Unread';
   'channelListItem.messageAttachments.ariaLabel': 'Message with attachments';
   'channelListItem.noMessagesChat.ariaLabel': 'There are no messages in this chat.';
   'channelListItem.openChannelActionsMenu.ariaLabel': 'Open Channel Actions Menu';
@@ -204,6 +208,7 @@ export type TranslationCatalog = {
   'channelListItem.sharedLinkTitle.ariaLabel': 'Shared a link with title: {{ linkTitle }}';
   'channelListItem.sharedLocation.ariaLabel': 'Shared location';
   'channelListItem.sharedLocation.text': '📍Shared location';
+  'channelListItem.softUnread.ariaLabel': 'Marked as unread';
   'channelListItem.unarchive.title': 'Unarchive';
   'channelListItem.unblockUser.title': 'Unblock User';
   'channelListItem.video.ariaLabel': 'video';
@@ -333,7 +338,11 @@ export type TranslationCatalog = {
   'message.and.withCommaSeparatedUsersAndLastUser.label': '{{ commaSeparatedUsers }}, and {{ lastUser }}';
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} and {{ secondUser }}';
   'message.blocked.text': 'Message was blocked by moderation policies';
+  'message.deleteWindowExpired.text': 'You can no longer delete this message';
+  'message.editWindowExpired.text': 'You can no longer edit this message';
   'message.editedIndicator.edited.text': 'Edited';
+  'message.mark.played.text': 'Played';
+  'message.mark.playedBy.text': 'Played by {{ playedCount }}';
   'message.more.label': '{{ commaSeparatedUsers }} and {{ moreCount }} more';
   'message.pinIndicator.pinned.label': 'Pinned by You';
   'message.pinIndicator.pinned.withName.label': 'Pinned by {{ name }}';
