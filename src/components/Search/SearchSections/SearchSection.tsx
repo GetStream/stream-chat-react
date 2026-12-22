@@ -320,7 +320,8 @@ export const SearchSection = ({
 
   // Closing the snackbar ends the pause, and the list loads at its end as it would on a scroll. The
   // paginator checks the end only on a scroll or a resize, and closing the floating snackbar causes
-  // neither, so a list too short to scroll would never load again. The section's own removals
+  // neither, so a list too short to scroll would never load again. It loads at once, not through
+  // `search()`, which loads nothing for a while after a failed page. The section's own removals
   // (a page loaded, "Try again", a new text, closing "See all") clear the id first, and don't get
   // here.
   // A newer search snackbar ("Opening…", "Couldn't open") that takes the snackbar's place removes it
@@ -338,7 +339,8 @@ export const SearchSection = ({
           getNotificationTargetPanels(notification).includes('search'),
         );
         if (searchNotificationShown) return;
-        if (isNearListEnd(scrollRootRef.current)) void source.search();
+        if (isNearListEnd(scrollRootRef.current))
+          void loadNextPageNow(source).catch(() => undefined);
       }),
     [client, source],
   );
