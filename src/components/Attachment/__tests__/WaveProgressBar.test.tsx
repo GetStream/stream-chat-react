@@ -148,6 +148,16 @@ describe('WaveProgressBar', () => {
     });
   });
 
+  it('runs from left to right in an RTL app', () => {
+    render(
+      <div dir='rtl'>
+        <WaveProgressBar progress={20} seek={vi.fn()} waveformData={originalSample} />
+      </div>,
+    );
+
+    expect(screen.getByTestId(BAR_ROOT_TEST_ID)).toHaveAttribute('dir', 'ltr');
+  });
+
   it('seeks backward with PageDown key using larger step', () => {
     const seek = vi.fn();
     render(<WaveProgressBar progress={20} seek={seek} waveformData={originalSample} />);

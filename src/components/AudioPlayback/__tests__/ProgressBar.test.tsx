@@ -57,6 +57,16 @@ describe('ProgressBar', () => {
     });
   });
 
+  it('runs from left to right in an RTL app', () => {
+    render(
+      <div dir='rtl'>
+        <ProgressBar progress={40} seek={vi.fn()} />
+      </div>,
+    );
+
+    expect(screen.getByRole('slider')).toHaveAttribute('dir', 'ltr');
+  });
+
   it('adds time-based aria-valuetext when duration data is available', () => {
     render(
       <ProgressBar

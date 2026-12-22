@@ -6,6 +6,7 @@ const NOTIFICATION_TARGET_PANELS = [
   'channel-list',
   'thread-list',
   'modal',
+  'search',
 ] as const;
 
 /** Panel where a notification is consumed. Set it in `origin.context.panel` to route by panel. */

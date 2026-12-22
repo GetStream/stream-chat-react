@@ -18,6 +18,10 @@ import {
   NotificationList as DefaultNotificationList,
   Search as DefaultSearch,
   IconChevronDown,
+  NavigationBackButton,
+  PanelNavigationProvider,
+  useActivePanelNavigationEntry,
+  useChannelListKeyboardNavigation,
   useChatContext,
   useComponentContext,
   useDialogIsOpen,
@@ -178,16 +182,28 @@ const sideloadedSelector = (state: PaginatorIntervalViews<Channel>) => ({
   tail: state.logicalTail,
 });
 const listedItemsSelector = (state: { items?: Channel[] }) => ({ items: state.items });
+// A listbox of its own, with the list's keyboard handling: the rows are `role="option"` and carry the
+// same action buttons, so ArrowUp/ArrowDown move between them and ArrowLeft/ArrowRight between a row
+// and its buttons. Tab moves on to the paginated list.
 const SideloadedChannels = ({ paginator }: { paginator: ChannelPaginator }) => {
   const { head, tail } = useStateStore(paginator.intervalViews, sideloadedSelector);
   const { items } = useStateStore(paginator.state, listedItemsSelector);
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const { onClickCapture, onKeyDown } = useChannelListKeyboardNavigation(listboxRef);
   // Head items sort newer than the loaded window, tail items older — concatenated they are all the
   // out-of-order (sideloaded) channels, newest first.
   const listed = new Set(items?.map((channel) => channel.cid));
   const channels = [...head, ...tail].filter((channel) => !listed.has(channel.cid));
   if (!channels.length) return null;
   return (
-    <div className='app-sideloaded-channels'>
+    <div
+      aria-label={`${labelFor(paginator.id)}: opened outside the list`}
+      className='app-sideloaded-channels'
+      onClickCapture={onClickCapture}
+      onKeyDown={onKeyDown}
+      ref={listboxRef}
+      role='listbox'
+    >
       {channels.map((channel) => (
         <ChannelListItem channel={channel} key={channel.cid} />
       ))}
@@ -195,15 +211,21 @@ const SideloadedChannels = ({ paginator }: { paginator: ChannelPaginator }) => {
   );
 };
 
-/**
- * Example channel navigation that shows exactly ONE channel list at a time plus a menu to
- * switch between the lists held by the `ChannelManager`. It mirrors the SDK's
- * `ChannelNavigation` (header, search, notifications) but replaces the SDK's stacked
- * `ChannelLists` (one `<ChannelList>` per paginator, empty ones included) with a switcher +
- * the active list. This keeps the empty "Opened" fallback from rendering below the primary
- * list until the user actually switches to it.
- */
-export const SwitchableChannelNavigation = () => {
+/** The header, with the sidebar toggle at its end. While a view is open in the panel, such as the
+ *  unified search, it shows that view's title and the SDK's back button, as `ChannelNavigation`
+ *  does. */
+const NavigationHeader = () => {
+  const activeEntry = useActivePanelNavigationEntry();
+  return (
+    <ChannelListHeader
+      EndContent={SidebarToggleWhileContentOpen}
+      StartContent={activeEntry ? NavigationBackButton : undefined}
+      title={activeEntry?.title}
+    />
+  );
+};
+
+const SwitchableChannelNavigationContent = () => {
   const { NotificationList = DefaultNotificationList, Search = DefaultSearch } =
     useComponentContext();
   const { channelManager, searchController } = useChatContext();
@@ -227,7 +249,7 @@ export const SwitchableChannelNavigation = () => {
 
   return (
     <div className='str-chat__channel-list'>
-      <ChannelListHeader EndContent={SidebarToggleWhileContentOpen} />
+      <NavigationHeader />
       <Search />
       {!isActive && activePaginator && (
         // Expose the active paginator through ChannelListContext (as the SDK's ChannelLists
@@ -257,3 +279,18 @@ export const SwitchableChannelNavigation = () => {
     </div>
   );
 };
+
+/**
+ * Example channel navigation that shows exactly ONE channel list at a time plus a menu to
+ * switch between the lists held by the `ChannelManager`. It mirrors the SDK's
+ * `ChannelNavigation` (header, search, notifications) but replaces the SDK's stacked
+ * `ChannelLists` (one `<ChannelList>` per paginator, empty ones included) with a switcher +
+ * the active list. This keeps the empty "Opened" fallback from rendering below the primary
+ * list until the user actually switches to it.
+ */
+export const SwitchableChannelNavigation = () => (
+  // Search pushes its title and back action here for the header to show.
+  <PanelNavigationProvider>
+    <SwitchableChannelNavigationContent />
+  </PanelNavigationProvider>
+);

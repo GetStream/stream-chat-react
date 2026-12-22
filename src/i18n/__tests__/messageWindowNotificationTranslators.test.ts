@@ -18,7 +18,8 @@ const createApiError = (code: number, status = 403) =>
     status,
   });
 
-// `stream-chat` passes the request's error as `originalError`.
+// `stream-chat` reports every failed composer edit, a 142 included, as `messageUpdateFailed` with
+// the request's error as `originalError`.
 const translateUpdateFailed = (originalError?: unknown) =>
   translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateFailed]({
     key: '',
@@ -33,6 +34,27 @@ const translateUpdateFailed = (originalError?: unknown) =>
     t: mockT,
     value: '',
   });
+
+describe('window-expired translator', () => {
+  it('shows the edit window copy', () => {
+    const type = 'api:message:update:window-expired';
+
+    expect(
+      translatorsByNotificationType[type]({
+        key: '',
+        options: {
+          notification: fromPartial<Notification>({
+            message: 'This message can no longer be edited',
+            severity: 'error',
+            type,
+          }),
+        },
+        t: mockT,
+        value: '',
+      }),
+    ).toBe(EDIT_WINDOW_EXPIRED_TEXT);
+  });
+});
 
 describe('messageUpdateFailed translator', () => {
   it('shows the edit window copy for an edit rejected with code 142', () => {
@@ -59,11 +81,20 @@ describe('messageUpdateFailed translator', () => {
 
 describe('messageUpdateWindowExpired translator', () => {
   it('shows the edit window copy', () => {
-    const translate =
-      translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired];
-
-    expect(translate({ key: '', options: {}, t: mockT, value: '' })).toBe(
-      EDIT_WINDOW_EXPIRED_TEXT,
-    );
+    expect(
+      translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired]({
+        key: '',
+        options: {
+          notification: fromPartial<Notification>({
+            message: 'This message can no longer be edited',
+            originalError: createApiError(142),
+            severity: 'error',
+            type: CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired,
+          }),
+        },
+        t: mockT,
+        value: '',
+      }),
+    ).toBe(EDIT_WINDOW_EXPIRED_TEXT);
   });
 });
