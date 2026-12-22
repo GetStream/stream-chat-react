@@ -16,6 +16,14 @@
 
   .str-chat__message-list-scroll {
     overscroll-behavior: none;
+
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      > *,
+      > * > * {
+        transition-property: none;
+      }
+    }
   }
 
   .str-chat__virtual-list-message-wrapper {
