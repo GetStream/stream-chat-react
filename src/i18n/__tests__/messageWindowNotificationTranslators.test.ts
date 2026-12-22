@@ -57,3 +57,23 @@ describe('messageUpdateFailed translator', () => {
     expect(translateUpdateFailed(error)).toBe(EDIT_FAILED_TEXT);
   });
 });
+
+describe('messageUpdateWindowExpired translator', () => {
+  it('shows the edit window copy', () => {
+    expect(
+      translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired]({
+        key: '',
+        options: {
+          notification: fromPartial<Notification>({
+            message: 'This message can no longer be edited',
+            originalError: createApiError(142),
+            severity: 'error',
+            type: CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired,
+          }),
+        },
+        t: mockT,
+        value: '',
+      }),
+    ).toBe(EDIT_WINDOW_EXPIRED_TEXT);
+  });
+});
