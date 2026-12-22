@@ -1167,7 +1167,7 @@ When writing your own: the counts are user-scoped (the unread message total from
 
 ### `markReadOnMount` is removed; the list marks read
 
-`Channel` no longer marks the channel read when it mounts. `MessageList` / `VirtualizedMessageList` mark it read (`useMarkRead`) while the list is at the bottom, showing the live head, the tab is visible and the channel is not flagged unread. **A `Channel` rendered without a message list is never marked read**; call `channel.markReadViaReporter()` yourself there. It goes through the delivery reporter and your `markReadRequest` handler, and resolves `null` when read events are off; `channel.markRead()` is the direct request, which skips both and throws when read events are off. `markReadOnMount={false}` has no direct equivalent. To change how read requests go out, register a `markReadRequest` handler ([section 14](#14-request-handlers)).
+`Channel` no longer marks the channel read when it mounts. `MessageList` / `VirtualizedMessageList` mark it read (`useMarkRead`) while the list is at the bottom, showing the live head, the tab is visible and the channel is not flagged unread. **A `Channel` rendered without a message list is never marked read**; call `channel.markReadViaReporter()` yourself there. It goes through the delivery reporter and your `markReadRequest` handler, and resolves `null` without a request while `channel.markReadEnabled` is false: read events are off, or the user lacks the `mark-read` capability, which only active members get. `channel.markRead()` is the direct request, which skips both and throws while `channel.markReadEnabled` is false. `markReadOnMount={false}` has no direct equivalent. To change how read requests go out, register a `markReadRequest` handler ([section 14](#14-request-handlers)).
 
 ### Props that moved off `Channel`
 
@@ -3520,7 +3520,7 @@ The client combines each server flag with what the integrator registers through 
 
 - the composer's attachment, poll and location actions ([section 13](#attachment-and-poll-availability))
 - the channel's typing, read, replies, reminders and commands gates ([section 9](#channel-configuration-channelconfig--channelconfigstate))
-- `useMarkRead` reads the resolved `readEvents.enabled`, so it honors `client.config.set({ channel: { readEvents: { enabled: false } } })` and re-runs when that changes
+- `useMarkRead` follows `channel.markReadEnabled`: the resolved `readEvents.enabled` and the `mark-read` capability, which only active members get. It honors `client.config.set({ channel: { readEvents: { enabled: false } } })` and re-runs when the config or the capabilities change. With `readEvents.localUnreadCountEnabled` on, it still clears the channel's local unread count, without a request
 
 `channel.serverConfig` (the renamed `channel.getConfig()`) has no callers left in the SDK. Either side can switch a feature off; neither can widen it.
 
