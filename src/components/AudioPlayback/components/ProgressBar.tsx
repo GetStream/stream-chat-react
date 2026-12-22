@@ -15,6 +15,12 @@ export type ProgressBarProps = {
   durationSeconds?: number;
   /** Current elapsed position in seconds. */
   secondsElapsed?: number;
+  /**
+   * Called with the position to seek to on click, drag and key press. `clientX` is measured from
+   * the left edge of the track in every layout direction, so `(clientX - left) / width` is the
+   * position in the audio. In RTL, where the track is drawn from the right edge, it is therefore the
+   * mirrored pointer position.
+   */
   seek: (params: SeekParams) => void;
 } & Pick<React.ComponentProps<'div'>, 'className'>;
 
@@ -27,6 +33,7 @@ export const ProgressBar = ({
 }: ProgressBarProps) => {
   const { t } = useTranslationContext();
   const {
+    handleClick,
     handleDrag,
     handleDragStart,
     handleDragStop,
@@ -59,7 +66,7 @@ export const ProgressBar = ({
       )}
       data-progress={normalizedProgress}
       data-testid='audio-progress'
-      onClick={seek}
+      onClick={handleClick}
       onKeyDown={(event) =>
         handleProgressBarKeyboardSeek({ event, progress: normalizedProgress, seek })
       }

@@ -80,8 +80,15 @@ export const elementIsPlaying = (audioElement: HTMLAudioElement | null) =>
 /** Whether `element.play()` rejected because something interrupted the start (`AbortError`). */
 const isPlayInterrupted = (error: unknown) => (error as Error)?.name === 'AbortError';
 
+/**
+ * Seeks to a position on a horizontal track, measured from the left edge of the track in every
+ * layout direction: `(clientX - left) / width`. `ProgressBar` and `WaveProgressBar` are drawn from
+ * the right edge in RTL and convert the position before they call `seek`.
+ */
 export type SeekFn = (params: {
+  /** Viewport x coordinate, where the left edge of the track is the start of the audio. */
   clientX: number;
+  /** The track element. */
   currentTarget: HTMLDivElement;
 }) => Promise<void>;
 

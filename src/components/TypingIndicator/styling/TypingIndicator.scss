@@ -39,10 +39,9 @@
   max-height: 36px;
   padding-block: var(--str-chat__spacing-xs);
   padding-inline: var(--str-chat__spacing-sm);
-  border-radius: var(--str-chat__message-bubble-radius-group-bottom)
-    var(--str-chat__message-bubble-radius-group-bottom)
-    var(--str-chat__message-bubble-radius-group-bottom)
-    var(--str-chat__message-bubble-radius-tail);
+  border-radius: var(--str-chat__message-bubble-radius-group-bottom);
+  // Tail corner at the bottom inline start, like an incoming message bubble.
+  border-end-start-radius: var(--str-chat__message-bubble-radius-tail);
   border: 1px solid var(--str-chat__chat-bg-incoming);
   background: var(--str-chat__chat-bg-incoming);
 }

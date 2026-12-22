@@ -102,6 +102,12 @@ const UnMemoizedMessageTextComponent = (props: MessageTextProps) => {
 
   if (!messageTextToRender) return null;
 
+  // With `dir='auto'` the browser takes the direction from the first letter of the message outside
+  // its mentions, not from the app: an Arabic message reads right to left even in a left-to-right
+  // app. Without any letter it would fall back to left to right, so such a message (`123`, an
+  // emoji) gets no `dir` and follows the app.
+  const textDirection = /\p{L}/u.test(messageTextToRender) ? 'auto' : undefined;
+
   // Two mutually exclusive focus models. Without interactive mentions the outer wrapper is the
   // only focus stop. With them the inner element takes focus, because its onClick, onKeyDown and
   // hover handlers live there, and the outer one is not focusable so it adds no dead focus stop.
@@ -128,9 +134,15 @@ const UnMemoizedMessageTextComponent = (props: MessageTextProps) => {
         tabIndex={isMentionsInteractionEnabled ? 0 : undefined}
       >
         {unsafeHTML && message.html ? (
-          <div dangerouslySetInnerHTML={{ __html: message.html }} id={messageTextId} />
+          <div
+            dangerouslySetInnerHTML={{ __html: message.html }}
+            dir={textDirection}
+            id={messageTextId}
+          />
         ) : (
-          <div id={messageTextId}>{messageText}</div>
+          <div dir={textDirection} id={messageTextId}>
+            {messageText}
+          </div>
         )}
       </div>
     </div>

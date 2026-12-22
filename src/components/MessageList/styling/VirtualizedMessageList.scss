@@ -24,8 +24,7 @@
       var(--str-chat__message-composer-max-width) +
         var(--str-chat__message-composer-padding)
     );
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline: auto;
   }
 
   // conditionally showing the header displaces items when prepending.

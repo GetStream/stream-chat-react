@@ -6,22 +6,11 @@
   --str-chat__message-composer-command-transition-duration: 280ms;
   --str-chat__message-composer-command-ease: cubic-bezier(0.22, 1, 0.32, 1);
 
-  @keyframes str-chat-command-chip-enter-ltr {
+  // The chip slides in from the inline start: from the left in LTR, from the right in RTL.
+  @keyframes str-chat-command-chip-enter {
     from {
       opacity: 0;
-      transform: translate3d(-0.75rem, 0, 0);
-    }
-
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
-  @keyframes str-chat-command-chip-enter-rtl {
-    from {
-      opacity: 0;
-      transform: translate3d(0.75rem, 0, 0);
+      transform: translate3d(var(--str-chat__command-chip-enter-offset, -0.75rem), 0, 0);
     }
 
     to {
@@ -99,13 +88,13 @@
   }
 
   .str-chat__message-composer--command-active .str-chat__command-chip {
-    animation: str-chat-command-chip-enter-ltr
+    animation: str-chat-command-chip-enter
       var(--str-chat__message-composer-command-transition-duration)
       var(--str-chat__message-composer-command-ease) both;
   }
 
-  [dir='rtl'] .str-chat__message-composer--command-active .str-chat__command-chip {
-    animation-name: str-chat-command-chip-enter-rtl;
+  [dir='rtl'] & .str-chat__command-chip {
+    --str-chat__command-chip-enter-offset: 0.75rem;
   }
 
   .str-chat__message-composer-compose-area {
@@ -230,13 +219,6 @@
       justify-content: center;
       height: var(--str-chat__button-visual-height-md);
       width: var(--str-chat__button-visual-height-md);
-    }
-
-    [dir='rtl'] .str-chat__send-button,
-    [dir='rtl'] .str-chat__start-recording-audio-button {
-      svg {
-        transform: scale(-1, 1);
-      }
     }
   }
 
