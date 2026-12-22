@@ -450,12 +450,19 @@ export const ServerSideClientPromptDialog = ({
             ))}
           </div>
 
-          {activeTab === 'channel-types' && (
-            <ChannelTypeConfigPanel
-              getServerClient={getServerClient}
-              hasSecret={hasSecret}
-              onOutcome={notifyOutcome}
-            />
+          {/* Hidden rather than unmounted, so switching tabs keeps the loaded configuration and
+              unsaved edits. Closing the dialog unmounts it, which drops both. */}
+          {dialogIsOpen && (
+            <div
+              className='app__server-client-dialog__tab-content'
+              hidden={activeTab !== 'channel-types'}
+            >
+              <ChannelTypeConfigPanel
+                getServerClient={getServerClient}
+                hasSecret={hasSecret}
+                onOutcome={notifyOutcome}
+              />
+            </div>
           )}
 
           {activeTab === 'requests' && (

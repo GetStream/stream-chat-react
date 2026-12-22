@@ -223,7 +223,9 @@ export const ChannelTypeConfigPanel = ({
         operation: 'listChannelTypes',
       });
     } finally {
-      setBusy(null);
+      // A configuration can be loaded or saved while the list loads. Only that request may end
+      // its own busy state: the picker relies on it to stay disabled for the whole save.
+      setBusy((current) => (current === 'types' ? null : current));
     }
   }, [getServerClient, onOutcome]);
 
@@ -331,6 +333,9 @@ export const ChannelTypeConfigPanel = ({
         </div>
         <SearchableSelect
           allowCustomValue
+          // A finished save replaces the configuration on screen, so the type must not change
+          // before that, or the result would be shown and edited under another type.
+          disabled={busy === 'save'}
           emptyLabel='Select a channel type…'
           emptyOptionsLabel='No channel types yet. Load them, or type a name.'
           onChange={loadConfig}

@@ -393,6 +393,11 @@
     outline-offset: 1px;
   }
 
+  .app__searchable-select__trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
   .app__searchable-select__trigger-value {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1798,6 +1803,16 @@
     background: var(--str-chat__background-utility-selected);
     border-color: var(--str-chat__border-utility-selected);
     color: var(--str-chat__text-primary);
+  }
+
+  .app__server-client-dialog__tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   .app__server-client-dialog__textarea--compact {
