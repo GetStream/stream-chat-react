@@ -423,6 +423,35 @@ describe('<Message /> component', () => {
     );
 
     await expect(context.handleRetry(message)).resolves.toBeUndefined();
+    expect(lastChannel.getClient().notifications.notifications).toHaveLength(0);
+  });
+
+  it('says the message can no longer be edited when a resent edit is past the edit window', async () => {
+    const message = generateMessage({ status: 'failed' });
+    let context: MessageContextValue;
+
+    await renderComponent({
+      contextCallback: (ctx) => {
+        context = ctx;
+      },
+      message,
+    });
+
+    vi.spyOn(lastChannel.messageOperations, 'retry').mockRejectedValue(
+      Object.assign(new Error('This message can no longer be edited'), {
+        code: 142,
+        status: 403,
+      }),
+    );
+
+    await expect(context.handleRetry(message)).resolves.toBeUndefined();
+    expect(lastChannel.getClient().notifications.notifications).toEqual([
+      expect.objectContaining({
+        message: 'You can no longer edit this message',
+        severity: 'info',
+        type: 'validation:message:edit:window-expired',
+      }),
+    ]);
   });
 
   it('should trigger channel mentions handler when there is one set and user clicks on a mention', async () => {

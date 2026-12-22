@@ -8,8 +8,8 @@ import type { OwnMessageWindowAction } from './utils';
 /**
  * The notification shown instead of editing or deleting a message once the channel type's edit or
  * delete window (`message_edit_window` / `message_delete_window`) has passed: when Edit or Delete is
- * picked, when an edit is submitted, and when the server rejects the request for that reason
- * (error code 142).
+ * picked, when an edit is submitted, and when the server rejects a delete or a resent edit for that
+ * reason (error code 142).
  *
  * @param emitter - The component that raises the notification.
  * @returns A callback that shows the notification for the given message and action.
