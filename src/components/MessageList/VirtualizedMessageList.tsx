@@ -198,6 +198,7 @@ function calculateInitialTopMostItemIndex(
 const VirtualizedMessageListWithContext = (
   props: VirtualizedMessageListWithContextProps,
 ) => {
+  const prefersReducedMotion = useReducedMotionPreference();
   const {
     additionalMessageComposerProps,
     additionalVirtuosoProps = {},
@@ -237,7 +238,7 @@ const VirtualizedMessageListWithContext = (
     showAvatar,
     showUnreadNotificationAlways,
     sortReactions,
-    stickToBottomScrollBehavior: stickToBottomScrollBehaviorFromProps,
+    stickToBottomScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth',
     suppressAutoscroll,
     thread,
     threadList,
@@ -266,9 +267,6 @@ const VirtualizedMessageListWithContext = (
   const MessageUIComponent = MessageUIComponentFromProps || MessageUIComponentFromContext;
 
   const { client, customClasses } = useChatContext('VirtualizedMessageList');
-  const prefersReducedMotion = useReducedMotionPreference();
-  const stickToBottomScrollBehavior =
-    stickToBottomScrollBehaviorFromProps ?? (prefersReducedMotion ? 'auto' : 'smooth');
   const notificationTarget = useNotificationTarget();
 
   const virtuoso = useRef<VirtuosoHandle>(null);

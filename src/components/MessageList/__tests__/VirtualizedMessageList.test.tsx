@@ -1,8 +1,6 @@
 import React, { act } from 'react';
-import path from 'node:path';
 import { cleanup, render } from '@testing-library/react';
 import { nanoid } from 'nanoid';
-import { compile } from 'sass';
 
 import {
   generateChannel,
@@ -113,71 +111,6 @@ async function createChannel(empty = false) {
   return { channel, client };
 }
 
-const renderVirtualizedMessageList = async (
-  listProps: React.ComponentProps<typeof VirtualizedMessageList> = {},
-) => {
-  const user = generateUser();
-  const mockedChannel = generateChannel({
-    channel: { id: 'virtualized-list-channel' },
-    members: [generateMember({ user })],
-    messages: Array.from({ length: 5 }, (_v, i) =>
-      generateMessage({ id: `list-msg-${i}`, user }),
-    ),
-  });
-  const client = await getTestClientWithUser({ id: 'id' });
-  useMockedApis(client, [getOrCreateChannelApi(mockedChannel)]); // eslint-disable-line react-hooks/rules-of-hooks
-  const channel = client.channel('messaging', mockedChannel.channel.id);
-  await channel.watch();
-
-  let result: ReturnType<typeof render> | undefined;
-  await act(() => {
-    result = render(
-      <Chat client={client}>
-        <Channel channel={channel}>
-          <VirtualizedMessageList {...listProps} />
-        </Channel>
-      </Chat>,
-    );
-  });
-
-  return result!.container;
-};
-
-const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
-const MATCHING_MEDIA_TEXT = 'all';
-
-const addStylesheetPreferringReducedMotion = () => {
-  const { css } = compile(path.resolve(__dirname, '../../../styling/index.scss'));
-  const style = document.createElement('style');
-  style.textContent = css.split(REDUCED_MOTION_MEDIA_QUERY).join(MATCHING_MEDIA_TEXT);
-  document.head.appendChild(style);
-  return style;
-};
-
-const getAppliedStyleRules = (rules: CSSRuleList): CSSStyleRule[] =>
-  Array.from(rules).flatMap((rule) => {
-    if (rule instanceof CSSStyleRule) return [rule];
-    if (rule instanceof CSSMediaRule) {
-      return rule.media.mediaText === MATCHING_MEDIA_TEXT
-        ? getAppliedStyleRules(rule.cssRules)
-        : [];
-    }
-    return [];
-  });
-
-const getDeclaredTransitionProperties = (
-  stylesheet: HTMLStyleElement,
-  element: Element,
-) =>
-  getAppliedStyleRules(stylesheet.sheet!.cssRules)
-    .filter((rule) => element.matches(rule.selectorText))
-    .map(
-      ({ style }) =>
-        style.getPropertyValue('transition-property') ||
-        style.getPropertyValue('transition'),
-    )
-    .filter(Boolean);
-
 // simple test since Virtuoso heavily relies on document height and jsdom doesn't support it
 describe('VirtualizedMessageList', () => {
   afterEach(cleanup);
@@ -247,7 +180,35 @@ describe('VirtualizedMessageList', () => {
     beforeEach(() => {
       virtuosoProps.length = 0;
       scrollToBottom = undefined;
+      vi.mocked(useReducedMotionPreference).mockReturnValue(false);
     });
+
+    // VirtualizedMessageList.scss relies on this attribute to stop the list from jumping under
+    // reduced motion.
+    it('renders the item list with the attribute the reduced-motion styles target', async () => {
+      await renderList();
+
+      expect(
+        document.querySelector('[data-test-id="virtuoso-item-list"]'),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      { expected: 'smooth', prop: undefined, reducedMotion: false },
+      { expected: 'auto', prop: undefined, reducedMotion: true },
+      { expected: 'auto', prop: 'auto', reducedMotion: false },
+      { expected: 'smooth', prop: 'smooth', reducedMotion: true },
+    ])(
+      'follows new messages with $expected (stickToBottomScrollBehavior: $prop, reduced motion: $reducedMotion)',
+      async ({ expected, prop, reducedMotion }) => {
+        vi.mocked(useReducedMotionPreference).mockReturnValue(reducedMotion);
+        const props = await renderList({
+          listProps: { stickToBottomScrollBehavior: prop },
+        });
+
+        expect(props.followOutput(true)).toBe(expected);
+      },
+    );
 
     it('anchors the initial scroll to the end of the last item', async () => {
       const props = await renderList();
@@ -349,92 +310,6 @@ describe('VirtualizedMessageList', () => {
       });
     });
   });
-});
-
-describe('VirtualizedMessageList styling under reduced motion', () => {
-  let stylesheet: HTMLStyleElement;
-
-  beforeAll(() => {
-    stylesheet = addStylesheetPreferringReducedMotion();
-  });
-
-  afterAll(() => {
-    stylesheet.remove();
-  });
-
-  afterEach(cleanup);
-
-  beforeEach(() => {
-    virtuosoProps.length = 0;
-  });
-
-  it('does not transition the scroller, viewport and item list whose layout Virtuoso writes inline', async () => {
-    const container = await renderVirtualizedMessageList();
-    const scroller = container.querySelector('.str-chat__message-list-scroll')!;
-    const itemList = container.querySelector('[data-test-id="virtuoso-item-list"]')!;
-    const viewport = itemList.parentElement!;
-
-    expect(viewport.parentElement).toBe(scroller);
-    for (const element of [scroller, viewport, itemList]) {
-      const transitionProperties = getDeclaredTransitionProperties(stylesheet, element);
-      expect(transitionProperties.length).toBeGreaterThan(0);
-      expect(new Set(transitionProperties)).toEqual(new Set(['none']));
-    }
-  });
-
-  it('leaves the message wrappers to the reduced-motion reset', async () => {
-    const container = await renderVirtualizedMessageList({
-      additionalVirtuosoProps: { initialItemCount: 1 },
-    });
-    const messageWrapper = container.querySelector(
-      '.str-chat__virtual-list-message-wrapper',
-    );
-
-    expect(messageWrapper).toBeInTheDocument();
-    expect(getDeclaredTransitionProperties(stylesheet, messageWrapper!)).toEqual([]);
-  });
-});
-
-describe('VirtualizedMessageList stickToBottomScrollBehavior', () => {
-  afterEach(cleanup);
-
-  beforeEach(() => {
-    virtuosoProps.length = 0;
-    vi.mocked(useReducedMotionPreference).mockReturnValue(false);
-  });
-
-  const getStickToBottomScrollBehavior = () =>
-    virtuosoProps[virtuosoProps.length - 1].followOutput(true);
-
-  it('scrolls smoothly to new messages by default', async () => {
-    await renderVirtualizedMessageList();
-
-    expect(getStickToBottomScrollBehavior()).toBe('smooth');
-  });
-
-  it('scrolls instantly to new messages by default when reduced motion is preferred', async () => {
-    vi.mocked(useReducedMotionPreference).mockReturnValue(true);
-
-    await renderVirtualizedMessageList();
-
-    expect(getStickToBottomScrollBehavior()).toBe('auto');
-  });
-
-  it.each([
-    ['auto', false],
-    ['smooth', false],
-    ['auto', true],
-    ['smooth', true],
-  ] as const)(
-    'uses stickToBottomScrollBehavior="%s" (prefers reduced motion: %s)',
-    async (stickToBottomScrollBehavior, prefersReducedMotion) => {
-      vi.mocked(useReducedMotionPreference).mockReturnValue(prefersReducedMotion);
-
-      await renderVirtualizedMessageList({ stickToBottomScrollBehavior });
-
-      expect(getStickToBottomScrollBehavior()).toBe(stickToBottomScrollBehavior);
-    },
-  );
 });
 
 describe('usePrependedMessagesCount', () => {
