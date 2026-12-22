@@ -237,7 +237,7 @@ const VirtualizedMessageListWithContext = (
     showAvatar,
     showUnreadNotificationAlways,
     sortReactions,
-    stickToBottomScrollBehavior = 'smooth',
+    stickToBottomScrollBehavior: stickToBottomScrollBehaviorFromProps,
     suppressAutoscroll,
     thread,
     threadList,
@@ -267,9 +267,8 @@ const VirtualizedMessageListWithContext = (
 
   const { client, customClasses } = useChatContext('VirtualizedMessageList');
   const prefersReducedMotion = useReducedMotionPreference();
-  const effectiveStickToBottomScrollBehavior = prefersReducedMotion
-    ? 'auto'
-    : stickToBottomScrollBehavior;
+  const stickToBottomScrollBehavior =
+    stickToBottomScrollBehaviorFromProps ?? (prefersReducedMotion ? 'auto' : 'smooth');
   const notificationTarget = useNotificationTarget();
 
   const virtuoso = useRef<VirtuosoHandle>(null);
@@ -502,10 +501,10 @@ const VirtualizedMessageListWithContext = (
     }
 
     if (shouldForceScrollToBottom()) {
-      return isAtBottom ? effectiveStickToBottomScrollBehavior : 'auto';
+      return isAtBottom ? stickToBottomScrollBehavior : 'auto';
     }
     // a message from another user has been received - don't scroll to bottom unless already there
-    return isAtBottom ? effectiveStickToBottomScrollBehavior : false;
+    return isAtBottom ? stickToBottomScrollBehavior : false;
   };
 
   const computeItemKey = useCallback<ComputeItemKey<UnknownType, VirtuosoContext>>(
@@ -768,7 +767,7 @@ export type VirtualizedMessageListProps = Partial<
    * is shown only when viewing unread messages.
    */
   showUnreadNotificationAlways?: boolean;
-  /** The scrollTo behavior when new messages appear. Use `"smooth"` for regular chat channels, and `"auto"` (which results in instant scroll to bottom) if you expect high throughput. Reduced-motion users are always treated as `"auto"`. */
+  /** The scrollTo behavior when new messages appear. Use `"smooth"` for regular chat channels, and `"auto"` (which results in instant scroll to bottom) if you expect high throughput. Defaults to `"smooth"`, or to `"auto"` when the user prefers reduced motion. */
   stickToBottomScrollBehavior?: 'smooth' | 'auto';
   /** stops the list from autoscrolling when new messages are loaded */
   suppressAutoscroll?: boolean;
