@@ -341,6 +341,8 @@ export type TranslationCatalog = {
   'message.deleteWindowExpired.text': 'You can no longer delete this message';
   'message.editWindowExpired.text': 'You can no longer edit this message';
   'message.editedIndicator.edited.text': 'Edited';
+  'message.mark.played.text': 'Played';
+  'message.mark.playedBy.text': 'Played by {{ playedCount }}';
   'message.more.label': '{{ commaSeparatedUsers }} and {{ moreCount }} more';
   'message.pinIndicator.pinned.label': 'Pinned by You';
   'message.pinIndicator.pinned.withName.label': 'Pinned by {{ name }}';

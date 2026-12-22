@@ -64,6 +64,8 @@ export type AudioPlayerOptions = AudioPlayerDescriptor & {
 
 const DEFAULT_PLAYBACK_RATES = [1.0, 1.5, 2.0];
 
+const PLAYBACK_START_HOOK_FAILED_MESSAGE = 'Playback start hook failed';
+
 const isSeekable = (audioElement: HTMLAudioElement) =>
   !(audioElement.duration === Infinity || isNaN(audioElement.duration));
 
@@ -99,6 +101,7 @@ export class AudioPlayer {
   private _metadataProbePromise?: Promise<void>;
   private _restoringPosition = false;
   private _removalTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
+  private _pluginIdsThatHandledPlaybackStart = new Set<string>();
 
   constructor({
     durationSeconds,
@@ -611,6 +614,33 @@ export class AudioPlayer {
     element.currentTime = currentTime;
   }, 16);
 
+  private reportPlaybackStart() {
+    if (!this.isPlaying || this.secondsElapsed <= 0) return;
+
+    this.plugins.forEach(({ id, onPlaybackStarted }) => {
+      if (!onPlaybackStarted || this._pluginIdsThatHandledPlaybackStart.has(id)) return;
+      if (this.pluginHandlesPlaybackStart(onPlaybackStarted)) {
+        this._pluginIdsThatHandledPlaybackStart.add(id);
+      }
+    });
+  }
+
+  private pluginHandlesPlaybackStart(
+    onPlaybackStarted: NonNullable<AudioPlayerPlugin['onPlaybackStarted']>,
+  ) {
+    try {
+      return onPlaybackStarted({ player: this });
+    } catch (error) {
+      defaultRegisterAudioPlayerError({
+        error:
+          error instanceof Error
+            ? error
+            : new Error(PLAYBACK_START_HOOK_FAILED_MESSAGE, { cause: error }),
+      });
+      return true;
+    }
+  }
+
   registerError = (params: RegisterAudioPlayerErrorParams) => {
     defaultRegisterAudioPlayerError(params);
     this.plugins.forEach(({ onError }) => onError?.({ player: this, ...params }));
@@ -706,6 +736,7 @@ export class AudioPlayer {
       // Also avoid regressing UI to zero if we already have non-zero progress and we're not playing
       if (!this.isPlaying && t === 0 && this.secondsElapsed > 0) return;
       this.setSecondsElapsed(t);
+      this.reportPlaybackStart();
     };
 
     const handleLoadedMetadata = () => {

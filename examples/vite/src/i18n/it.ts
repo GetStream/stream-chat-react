@@ -1,7 +1,11 @@
 // Italian for the example app. Same shape as ./de.ts — see that file for the annotated version.
 import 'dayjs/locale/it.js';
 
-import type { TranslationCatalog, TranslationDictionary } from 'stream-chat-react';
+import type {
+  LooseTranslationDictionary,
+  TranslationCatalog,
+  TranslationDictionary,
+} from 'stream-chat-react';
 
 export const itTranslations = {
   'a11y.accessibleLabel.active.ariaLabel': 'Attivo',
@@ -465,6 +469,8 @@ export const itTranslations = {
   'message.deleteWindowExpired.text': 'Non puoi più eliminare questo messaggio',
   'message.editWindowExpired.text': 'Non puoi più modificare questo messaggio',
   'message.editedIndicator.edited.text': 'Modificato',
+  'message.mark.played.text': 'Riprodotto',
+  'message.mark.playedBy.text': 'Riprodotto da {{ playedCount }}',
   'message.more.label': '{{ commaSeparatedUsers }} e altri {{ moreCount }}',
   'message.pinIndicator.pinned.label': 'Fissato da te',
   'message.pinIndicator.pinned.withName.label': 'Fissato da {{ name }}',
@@ -951,6 +957,12 @@ type TranslatableKey = Exclude<
 type Untranslated = Exclude<TranslatableKey, keyof typeof itTranslations>;
 type AssertNoneMissing<T extends never> = T;
 export type ItalianIsComplete = AssertNoneMissing<Untranslated>;
+
+export const itAppTranslations = {
+  'viteExample.playedBy.empty.text': 'Nessuno l’ha ancora riprodotto',
+  'viteExample.playedBy.loading.text': 'Caricamento…',
+  'viteExample.playedBy.title': 'Riprodotto da',
+} satisfies LooseTranslationDictionary;
 
 /**
  * Calendar wording for the keys that format against the locale's own calendar —

@@ -11,6 +11,7 @@ import {
 import { fromPartial } from '@total-typescript/shoehorn';
 import { axe } from '../../../../axe-helper';
 import {
+  dispatchMessageMarkAddedEvent,
   dispatchMessageNewEvent,
   dispatchNotificationMarkUnread,
   generateChannel,
@@ -259,6 +260,55 @@ describe('MessageList', () => {
     // MessageErrorIcon has a path with id "background", which a11y rules do not permit.
     // const results = await axe(container);
     // expect(results).toHaveNoViolations();
+  });
+
+  it('shows a played mark that arrives while the channel is open', async () => {
+    const author = generateUser({ id: 'author' });
+    const listeners = [
+      generateUser({ id: 'listener-1' }),
+      generateUser({ id: 'listener-2' }),
+    ];
+    const voiceNote = generateMessage({ text: 'voice note', user: author });
+    const {
+      channels: [markedChannel],
+      client,
+    } = await initClientWithChannels({
+      channelsData: [
+        {
+          channel: { config: { mark_types: ['played'] }, member_count: 3 },
+          members: [author, ...listeners].map((member) =>
+            generateMember({ user: member }),
+          ),
+          messages: [voiceNote],
+        },
+      ],
+      customUser: author,
+    });
+    vi.spyOn(markedChannel, 'markRead').mockResolvedValue(
+      fromPartial(markReadApi(markedChannel)),
+    );
+    renderComponent({ channelProps: { channel: markedChannel }, chatClient: client });
+    await screen.findByText('voice note');
+
+    act(() =>
+      dispatchMessageMarkAddedEvent({
+        channel: markedChannel,
+        client,
+        messageId: voiceNote.id,
+        user: listeners[0],
+      }),
+    );
+    expect(await screen.findByText('Played by 1')).toBeInTheDocument();
+
+    act(() =>
+      dispatchMessageMarkAddedEvent({
+        channel: markedChannel,
+        client,
+        messageId: voiceNote.id,
+        user: listeners[1],
+      }),
+    );
+    expect(await screen.findByText('Played by 2')).toBeInTheDocument();
   });
 
   it('renders after the current user is removed from its channel', async () => {
