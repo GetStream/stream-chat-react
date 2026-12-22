@@ -49,6 +49,8 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
     [CORE_NOTIFICATION_TYPE.messageTranscribeFailed]: ({ t }) =>
       t('notification.messageTranscribeFailed', 'Transcription failed'),
     [CORE_NOTIFICATION_TYPE.messageUpdateFailed]: translateMessageUpdateFailed,
+    [CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired]: ({ t }) =>
+      t('message.editWindowExpired.text', 'You can no longer edit this message'),
     [CORE_NOTIFICATION_TYPE.pollCastVoteLimit]: ({ t }) =>
       t(
         'notification.pollVoteLimit',

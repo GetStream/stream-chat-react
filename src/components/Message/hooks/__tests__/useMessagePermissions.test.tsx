@@ -45,7 +45,6 @@ async function renderMessagePermissionsHook({
   const channel = client.channel('messaging', 'permissions-test');
   channel.data = {
     ...channel.data,
-    // `mark-read` is not in the generated `ChannelOwnCapability` union yet.
     own_capabilities: toOwnCapabilities(
       channelStateContextValue.channelCapabilities,
     ) as ChannelResponse['own_capabilities'],

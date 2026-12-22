@@ -4,15 +4,13 @@ import type { Channel, ChannelResponse } from 'stream-chat';
 import { useMarkReadEnabled } from '../hooks/useMarkReadEnabled';
 import { generateUser, getTestClientWithUser } from '../../../mock-builders';
 
-// `mark-read` is not in the generated `ChannelOwnCapability` union yet.
-const asOwnCapabilities = (ownCapabilities: string[] | undefined) =>
-  ownCapabilities as ChannelResponse['own_capabilities'];
+type OwnCapabilities = ChannelResponse['own_capabilities'];
 
-const setOwnCapabilities = (channel: Channel, ownCapabilities: string[] | undefined) =>
+const setOwnCapabilities = (channel: Channel, ownCapabilities: OwnCapabilities) =>
   act(() => {
     channel.data = {
       ...channel.data,
-      own_capabilities: asOwnCapabilities(ownCapabilities),
+      own_capabilities: ownCapabilities,
     };
   });
 
@@ -23,12 +21,12 @@ const setReadEventsEnabled = (channel: Channel, enabled: boolean) =>
     });
   });
 
-const renderUseMarkReadEnabled = async (ownCapabilities?: string[]) => {
+const renderUseMarkReadEnabled = async (ownCapabilities?: OwnCapabilities) => {
   const client = await getTestClientWithUser(generateUser());
   const channel = client.channel('messaging', 'mark-read-enabled');
   channel.data = {
     ...channel.data,
-    own_capabilities: asOwnCapabilities(ownCapabilities),
+    own_capabilities: ownCapabilities,
   };
   const { result } = renderHook(() => useMarkReadEnabled(channel));
   return { channel, result };

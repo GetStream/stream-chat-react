@@ -18,8 +18,7 @@ const createApiError = (code: number, status = 403) =>
     status,
   });
 
-// `stream-chat` reports every failed composer edit, a 142 included, as `messageUpdateFailed` with
-// the request's error as `originalError`.
+// `stream-chat` passes the request's error as `originalError`.
 const translateUpdateFailed = (originalError?: unknown) =>
   translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateFailed]({
     key: '',
@@ -55,5 +54,16 @@ describe('messageUpdateFailed translator', () => {
     ['no error', undefined],
   ])('keeps the generic copy for %s', (_, error) => {
     expect(translateUpdateFailed(error)).toBe(EDIT_FAILED_TEXT);
+  });
+});
+
+describe('messageUpdateWindowExpired translator', () => {
+  it('shows the edit window copy', () => {
+    const translate =
+      translatorsByNotificationType[CORE_NOTIFICATION_TYPE.messageUpdateWindowExpired];
+
+    expect(translate({ key: '', options: {}, t: mockT, value: '' })).toBe(
+      EDIT_WINDOW_EXPIRED_TEXT,
+    );
   });
 });
