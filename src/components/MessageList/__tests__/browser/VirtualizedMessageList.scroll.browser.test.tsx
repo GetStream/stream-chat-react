@@ -12,6 +12,7 @@ import {
   readRenderedItems,
   readVisibleItems,
   receiveMessage,
+  sampleFrames,
   scrollBy,
   scrollToBottom,
   scrollToTop,
@@ -273,6 +274,41 @@ describe('VirtualizedMessageList in a real browser', () => {
       );
       expectAtBottom(mounted.frame);
     });
+  });
+
+  it('B-37 scrolls to a new message smoothly by default, and at once with auto', async () => {
+    // Distinct distances from the bottom on the way to the new message, both ends left out.
+    const stepsTo = async (behavior?: 'auto', growBy = 0) => {
+      const mounted = await mountList({
+        listProps: behavior && { stickToBottomScrollBehavior: behavior },
+      });
+      await wait(SCROLL_TARGET_RETRY_WINDOW_MS);
+      await settle(mounted.frame);
+      const samples = await sampleFrames(
+        mounted.frame,
+        async () => {
+          const id = await receiveMessage(mounted, mounted.other, 300);
+          if (!growBy) return;
+          // While the list is still scrolling to it.
+          await wait(100);
+          setMessageHeight(id, 300 + growBy);
+        },
+        { framesAfter: 90 },
+      );
+      await settle(mounted.frame);
+      expectAtBottom(mounted.frame);
+      mounted.unmount();
+      const distances = samples.map((sample) =>
+        Math.round(sample.distanceFromBottom ?? 0),
+      );
+      const furthest = Math.max(...distances);
+      return new Set(distances.filter((distance) => distance > 1 && distance < furthest))
+        .size;
+    };
+    expect(await stepsTo(), 'smooth').toBeGreaterThan(3);
+    expect(await stepsTo('auto'), 'auto').toBeLessThanOrEqual(1);
+    // A message that grows during the scroll still ends at the bottom.
+    await stepsTo(undefined, 250);
   });
 
   it('B-07 stays at the bottom when the last message grows', async () => {

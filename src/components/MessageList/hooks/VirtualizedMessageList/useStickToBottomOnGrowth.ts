@@ -129,13 +129,19 @@ export const useStickToBottomOnGrowth = ({
   // rendering, as Virtuoso (a child) reports the new height from its layout effects, before any of
   // this component's effects run; repeating it in a StrictMode double render changes nothing.
   const holdUntilScrollRef = useRef(false);
+  // New items arrived that are followed: Virtuoso scrolls to them with the configured behavior
+  // (`followOutput`), which a pin would cut short. Growth is left to it until that scroll starts.
+  const followScrollPendingRef = useRef(false);
   const itemCountRef = useRef(itemCount);
   const followNewItemsRef = useRef(followNewItems);
   // When the reader last gave input that may scroll the list, until a scroll follows it: only that
   // scroll is the reader's. A later one (the list compensating a new message) is not.
   const readerInputAtRef = useRef<number | null>(null);
-  if (itemCount > itemCountRef.current && !(followNewItems && followNewItemsRef.current))
-    holdUntilScrollRef.current = true;
+  if (itemCount > itemCountRef.current) {
+    if (followNewItems && followNewItemsRef.current)
+      followScrollPendingRef.current = true;
+    else holdUntilScrollRef.current = true;
+  }
   itemCountRef.current = itemCount;
   followNewItemsRef.current = followNewItems;
 
@@ -149,6 +155,7 @@ export const useStickToBottomOnGrowth = ({
     previousScrollRef.current = null;
     lastHeightRef.current = 0;
     holdUntilScrollRef.current = false;
+    followScrollPendingRef.current = false;
     pinRef.current = null;
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
@@ -166,6 +173,7 @@ export const useStickToBottomOnGrowth = ({
       };
     };
     const onScroll = () => {
+      followScrollPendingRef.current = false;
       const next = readSnapshot();
       const last = lastScrollRef.current;
       const inputAt = readerInputAtRef.current;
@@ -231,7 +239,13 @@ export const useStickToBottomOnGrowth = ({
       if (previousHeight === 0) return;
       const change = height - previousHeight;
       if (change === 0 || !element) return;
-      if (holdUntilScrollRef.current || listHiddenRef?.current) {
+      // Nothing to scroll in a list that still fits its viewport: no follow scroll will come.
+      if (height <= element.clientHeight) followScrollPendingRef.current = false;
+      if (
+        holdUntilScrollRef.current ||
+        followScrollPendingRef.current ||
+        listHiddenRef?.current
+      ) {
         if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
         pinRef.current = null;
@@ -264,9 +278,13 @@ export const useStickToBottomOnGrowth = ({
       const check = () => {
         frameRef.current = null;
         const current = pinRef.current;
-        // New items that are not to be followed may have arrived since this was scheduled, or the
-        // list is being positioned again.
-        if (!current || holdUntilScrollRef.current || listHiddenRef?.current) {
+        // New items may have arrived since this was scheduled, or the list is being positioned again.
+        if (
+          !current ||
+          holdUntilScrollRef.current ||
+          followScrollPendingRef.current ||
+          listHiddenRef?.current
+        ) {
           pinRef.current = null;
           return;
         }

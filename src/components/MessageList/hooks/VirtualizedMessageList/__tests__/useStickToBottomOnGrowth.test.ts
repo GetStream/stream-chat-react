@@ -109,6 +109,49 @@ describe('useStickToBottomOnGrowth', () => {
     expect(scroller.scrollTop).toBe(2300);
   });
 
+  it('leaves followed new items to the follow scroll, and pins growth again after it', async () => {
+    const { grow, scroller } = makeScroller();
+    const { rerender, result } = setup(scroller);
+    result.current(2000);
+    rerender({
+      followNewItems: true,
+      itemCount: 11,
+      listKey: 0,
+      scroller,
+      threshold: 50,
+    });
+    grow(300);
+    result.current(2300);
+    await flushFrame();
+    expect(scroller.scrollTop).toBe(1500);
+
+    // Virtuoso's follow scroll reaches the bottom; the message then grows (an image loading).
+    scroller.scrollTop = 1800;
+    scroller.dispatchEvent(new Event('scroll'));
+    grow(100);
+    result.current(2400);
+    await flushFrame();
+    expect(scroller.scrollTop).toBe(2400);
+  });
+
+  it('pins growth past the viewport after a new item that needed no scroll', async () => {
+    const { grow, scroller } = makeScroller({ scrollHeight: 500, scrollTop: 0 });
+    const { rerender, result } = setup(scroller);
+    result.current(200);
+    rerender({
+      followNewItems: true,
+      itemCount: 11,
+      listKey: 0,
+      scroller,
+      threshold: 50,
+    });
+    result.current(300);
+    grow(200);
+    result.current(700);
+    await flushFrame();
+    expect(scroller.scrollTop).toBe(700);
+  });
+
   it('with new items not followed, keeps still for new items but not for growth', async () => {
     const { grow, scroller } = makeScroller();
     const { rerender, result } = setup(scroller, { followNewItems: false });
