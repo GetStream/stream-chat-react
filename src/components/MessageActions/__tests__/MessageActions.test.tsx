@@ -965,6 +965,7 @@ describe('<MessageActions />', () => {
       'delete-any-message',
       'delete-own-message',
       'flag-message',
+      'mark-read',
       'mute-channel',
       'pin-message',
       'quote-message',
@@ -1752,7 +1753,7 @@ describe('<MessageActions />', () => {
       expect(queryEdit()).toBeInTheDocument();
     });
 
-    it('passes the message, authorship and thread reply flag to isVisible', async () => {
+    it('passes the channel, message, authorship and thread reply flag to isVisible', async () => {
       const isVisible = vi.fn(() => true);
       const message = pollMessage();
       await renderMessageActions({
@@ -1767,6 +1768,7 @@ describe('<MessageActions />', () => {
       });
 
       expect(isVisible).toHaveBeenCalledWith({
+        channel: expect.objectContaining({ cid: expect.any(String) }),
         isMyMessage: true,
         isThreadReply: false,
         message,

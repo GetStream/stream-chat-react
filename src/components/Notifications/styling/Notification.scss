@@ -60,6 +60,32 @@
     gap: var(--str-chat__spacing-xxs);
   }
 
+  // With actions, a pill that fits keeps one row: the message on one line, the actions taking the
+  // rest. In a panel too narrow for that, the actions and the close button move to a second row
+  // instead of running past the pill's edge, and a message too wide for the first row wraps.
+  &:has(.str-chat__notification-actions) {
+    flex-wrap: wrap;
+
+    .str-chat__notification-content {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    .str-chat__notification-message {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .str-chat__notification-actions {
+      flex: 1 0 auto;
+    }
+
+    // Wrapped alone onto the second row, the close button stays at the end edge.
+    .str-chat__notification-close-button {
+      margin-inline-start: auto;
+    }
+  }
+
   .str-chat__notification-close-button {
     align-self: center;
     padding: var(--str-chat__spacing-xxs);

@@ -49,6 +49,15 @@ export type InteractionAnnouncementParams = {
     allResultsLoaded?: boolean;
     count: number;
   };
+  /**
+   * The search sections view settled: each shown section with the rows it shows. `more` when the
+   * section has rows it doesn't show.
+   */
+  'search.sectionsResultCount': InteractionDeliveryOptions & {
+    /** Whether every shown section is fully loaded; appends an "all results loaded" clause. */
+    allResultsLoaded?: boolean;
+    sections: Array<{ count: number; more: boolean; title: string }>;
+  };
   'suggestions.count': InteractionDeliveryOptions & {
     count: number;
     suggestionsLabel?: string;
@@ -164,6 +173,28 @@ const INTERACTION_MESSAGES: {
       ? `${count}. ${t('common.resultsLoaded.label', 'All results loaded')}`
       : count;
   },
+  // Each section as "Channels, 2 results", or "Messages, 3 or more results" when it has more rows,
+  // joined into one announcement with the end-of-list status.
+  'search.sectionsResultCount': (t, params) => {
+    const sections = params.sections.map(({ count, more, title }) =>
+      more
+        ? t(
+            'a11y.interactionAnnouncements.searchSectionMoreResults.ariaLabel',
+            '{{ section }}, {{ count }} or more results',
+            { count, section: title },
+          )
+        : t('a11y.interactionAnnouncements.searchSectionResults.ariaLabel', {
+            count,
+            defaultValue_one: '{{ section }}, {{ count }} result',
+            defaultValue_other: '{{ section }}, {{ count }} results',
+            section: title,
+          }),
+    );
+    if (params.allResultsLoaded) {
+      sections.push(t('common.resultsLoaded.label', 'All results loaded'));
+    }
+    return sections.join('. ');
+  },
   // Names the suggestion type by reusing the already-localized list label (e.g. "5 Command
   // Suggestions"); without a label it is the bare count.
   'suggestions.count': (t, params) =>
@@ -246,6 +277,7 @@ const INTERACTION_DEBOUNCE_MS: Partial<Record<InteractionAnnouncementType, numbe
   // Same rationale as `suggestions.count`, but longer because search results arrive over the
   // network in bursts.
   'search.resultCount': 1000,
+  'search.sectionsResultCount': 1000,
   'suggestions.count': 500,
 };
 

@@ -21,6 +21,7 @@ export const GeneralTab = ({ close }: GeneralTabProps) => {
   const {
     language,
     messageList,
+    search,
     theme,
     theme: { direction, mode },
   } = useAppSettingsState();
@@ -196,6 +197,25 @@ export const GeneralTab = ({ close }: GeneralTabProps) => {
               }
             >
               Virtualized
+            </Button>
+          </div>
+        </div>
+        <div className='app__settings-modal__field'>
+          <div className='app__settings-modal__field-label'>Search results</div>
+          <div className='app__settings-modal__options-row'>
+            <Button
+              aria-pressed={search.ui === 'unified'}
+              className='app__settings-modal__option-button str-chat__button--outline str-chat__button--secondary str-chat__button--size-sm'
+              onClick={() => appSettingsStore.partialNext({ search: { ui: 'unified' } })}
+            >
+              Unified
+            </Button>
+            <Button
+              aria-pressed={search.ui === 'original'}
+              className='app__settings-modal__option-button str-chat__button--outline str-chat__button--secondary str-chat__button--size-sm'
+              onClick={() => appSettingsStore.partialNext({ search: { ui: 'original' } })}
+            >
+              Original
             </Button>
           </div>
         </div>

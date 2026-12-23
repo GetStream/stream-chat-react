@@ -275,6 +275,7 @@ describe('Streami18n - the calendar keys that carry English words', () => {
     'timestamp.SchedulePreset',
     'timestamp.ScheduledMessageConfirmation',
     'timestamp.ScheduledMessageSendTime',
+    'timestamp.SearchResultTimestamp',
   ];
 
   it('is exactly the set the migration guide documents', () => {
@@ -322,6 +323,23 @@ describe('Streami18n - the calendar keys that carry English words', () => {
     // One that passes its own calendarFormats does not: this is the documented gap.
     expect(stamp('timestamp.DateSeparator', relativeDay(0))).toBe('Today');
     expect(stamp('timestamp.ChannelPreviewTimestamp', relativeDay(-1))).toBe('Yesterday');
+  });
+
+  it('formats a search result time as a short day or date', async () => {
+    const i18n = new Streami18n({ language: 'en', logger: () => null });
+    const { t, tDateTimeParser } = await i18n.init();
+    const stamp = (when: string) =>
+      getDateString({
+        messageCreatedAt: when,
+        t,
+        tDateTimeParser,
+        timestampTranslationKey: 'timestamp.SearchResultTimestamp',
+      });
+
+    expect(stamp(relativeDay(-1))).toBe('Yesterday');
+    // `lastWeek` is the short weekday ("Mon"), not the full one.
+    expect(stamp(relativeDay(-3))).toMatch(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/);
+    expect(stamp('2026-11-12T10:30:00.000Z')).toBe('12 Nov');
   });
 
   it('translates once the key is overridden, exactly as documented', async () => {

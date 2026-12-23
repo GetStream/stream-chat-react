@@ -136,6 +136,7 @@ const SearchableSelectDropdownItems = <T extends string>({
 
 export const SearchableSelect = <T extends string>({
   allowCustomValue = false,
+  disabled = false,
   emptyLabel,
   emptyOptionsLabel = 'No matching options',
   filterOptions = true,
@@ -147,6 +148,8 @@ export const SearchableSelect = <T extends string>({
 }: {
   /** Offer the raw search query as a selectable option when it matches nothing. */
   allowCustomValue?: boolean;
+  /** Keeps the dropdown from being opened. */
+  disabled?: boolean;
   /** Trigger text when `value` matches no option. Defaults to the existing first-option fallback. */
   emptyLabel?: string;
   /** Shown in the dropdown when no option is listed. */
@@ -190,6 +193,7 @@ export const SearchableSelect = <T extends string>({
           <button
             {...props}
             className='app__searchable-select app__searchable-select__trigger'
+            disabled={disabled}
             onClick={onClick}
             ref={(element) => assignReferenceRef(referenceRef, element)}
             type='button'
@@ -201,7 +205,7 @@ export const SearchableSelect = <T extends string>({
           </button>
         );
       },
-    [triggerLabel],
+    [disabled, triggerLabel],
   );
 
   return (

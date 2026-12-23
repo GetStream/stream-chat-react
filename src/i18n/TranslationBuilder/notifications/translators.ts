@@ -8,6 +8,7 @@ import {
   getScheduledMessageErrorKey,
   SCHEDULED_MESSAGE_ERROR_TRANSLATIONS,
 } from '../../../components/ScheduledMessages/translations';
+import { isMessageWindowExpiredError } from '../../../components/Message/messageWindowExpiredError';
 import type { NotificationTranslatorOptions } from './types';
 import type { Translator } from '../../index';
 
@@ -102,6 +103,22 @@ export const translateCommandDisabled: Translator<NotificationTranslatorOptions>
 
   return t('notification.commandDisabled', 'Command not available');
 };
+
+/** An edit the server rejected because the channel type's edit window had passed. */
+export const translateMessageUpdateWindowExpired: Translator<
+  NotificationTranslatorOptions
+> = ({ t }) => t('message.editWindowExpired.text', 'You can no longer edit this message');
+
+/**
+ * A failed edit, emitted by the composer. One the server rejected because the channel type's edit
+ * window had passed (error code 142) shows the same copy as the Edit action clicked past the window.
+ */
+export const translateMessageUpdateFailed: Translator<NotificationTranslatorOptions> = (
+  params,
+) =>
+  isMessageWindowExpiredError(params.options.notification?.originalError)
+    ? translateMessageUpdateWindowExpired(params)
+    : params.t('notification.messageUpdateFailed', 'Edit message request failed');
 
 /** A failed request to schedule or edit a scheduled message, both emitted by the composer. */
 export const translateScheduledMessageRequestFailed: Translator<
