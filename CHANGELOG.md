@@ -1,3 +1,14 @@
+## [14.19.0](https://github.com/GetStream/stream-chat-react/compare/v14.18.1...v14.19.0) (2026-12-23)
+
+### Bug Fixes
+
+* **MessageList:** make the list a Tab stop only while it scrolls ([#3516](https://github.com/GetStream/stream-chat-react/issues/3516)) ([0b55746](https://github.com/GetStream/stream-chat-react/commit/0b557465a58877841d4e2d9e408d6b70b74b4048))
+* **VirtualizedMessageList:** keep the list at the newest message under reduced motion (v14) ([#3551](https://github.com/GetStream/stream-chat-react/issues/3551)) ([55f644c](https://github.com/GetStream/stream-chat-react/commit/55f644c89345967f94a66728345390f2e9090c10))
+
+### Features
+
+* remove the ai-components, a2ui and openui entry points (v14) ([#3521](https://github.com/GetStream/stream-chat-react/issues/3521)) ([5e2bc8a](https://github.com/GetStream/stream-chat-react/commit/5e2bc8aaa765c882b6ae9a6c154815ee23cc8eb3))
+
 ## [14.18.1](https://github.com/GetStream/stream-chat-react/compare/v14.18.0...v14.18.1) (2026-12-04)
 
 ### Bug Fixes
