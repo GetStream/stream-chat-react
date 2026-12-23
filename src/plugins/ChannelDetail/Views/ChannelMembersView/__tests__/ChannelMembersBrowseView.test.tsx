@@ -153,6 +153,14 @@ describe('ChannelMembersBrowseView', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not use the member's id as the avatar's DOM id", () => {
+    renderWithChannel(<ChannelMembersBrowseView />);
+
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
   it('keeps current results while a new member search query is loading', () => {
     renderWithChannel(<ChannelMembersBrowseView />);
 

@@ -1,17 +1,14 @@
 import React from 'react';
 
 import { useComponentContext, useTranslationContext } from '../../context';
-import { CHANNEL_CONTAINER_ID } from '../Channel/constants';
 import { Prompt } from '../Dialog';
 import { SearchInput } from '../Form';
 import { GlobalModal } from '../Modal';
-import { Portal } from '../Portal/Portal';
+import { ColumnPortal } from '../Portal/ColumnPortal';
 import { useChannelScheduledMessages, useScheduledMessagesSearch } from './hooks';
 import type { ScheduledMessagesView } from 'stream-chat';
 import type { ScheduledMessageItemProps } from './ScheduledMessageItem';
 import { ScheduledMessageList as DefaultScheduledMessageList } from './ScheduledMessageList';
-
-const getChannelContainer = () => document.getElementById(CHANNEL_CONTAINER_ID);
 
 export type ScheduledMessageListDialogProps = Pick<
   ScheduledMessageItemProps,
@@ -64,7 +61,7 @@ export const ScheduledMessageListDialog = ({
   const { Modal = GlobalModal } = useComponentContext();
 
   return (
-    <Portal getPortalDestination={getChannelContainer} isOpen={open}>
+    <ColumnPortal isOpen={open}>
       <Modal
         className='str-chat__scheduled-message-list-modal'
         onClose={close}
@@ -90,6 +87,6 @@ export const ScheduledMessageListDialog = ({
           </Prompt.Root>
         )}
       </Modal>
-    </Portal>
+    </ColumnPortal>
   );
 };

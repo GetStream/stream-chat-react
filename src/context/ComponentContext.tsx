@@ -198,6 +198,13 @@ export type ComponentContextValue = {
   AutocompleteSuggestionItem?: React.ComponentType<SuggestionItemProps>;
   /** List that displays the composer's suggestions. */
   AutocompleteSuggestionList?: React.ComponentType<SuggestionListProps>;
+  /**
+   * Maps a user to the display info of the user avatars in messages, poll votes, reactions,
+   * mentions, search results, the channel detail members, pinned and media lists, and the avatar
+   * stacks; group channel avatars always use the default mapping. Where the SDK renders the
+   * `Avatar` slot from it directly, every field except `id` reaches the slot; `AvatarStack`
+   * passes only `imageUrl` and `userName` and uses `id` as the React key.
+   */
   extractDisplayInfo?: (_: {
     user?: Partial<UserResponse>;
   }) => NonNullable<AvatarStackProps['displayInfo']>[number];

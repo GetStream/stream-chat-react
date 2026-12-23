@@ -5,7 +5,10 @@ import type { UserResponse } from 'stream-chat';
 import { useOpenUserSearchResult } from '../../hooks/useOpenUserSearchResult';
 import { useSearchResultOpenFeedback } from '../../hooks/useSearchResultOpenFeedback';
 import { Avatar as DefaultAvatar } from '../../../Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../Avatar/utils';
 import { ListItemLayout } from '../../../ListItemLayout';
 import { useStableId } from '../../../UtilityComponents/useStableId';
 import { useComponentContext } from '../../../../context';
@@ -54,7 +57,7 @@ export const SearchSectionUserItem = ({
       function SearchSectionUserItemAvatar() {
         return (
           <Avatar
-            {...extractDisplayInfo({ user: item })}
+            {...toAvatarProps(extractDisplayInfo({ user: item }))}
             aria-hidden='true'
             isOnline={item.online}
             size='md'

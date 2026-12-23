@@ -13,6 +13,7 @@ import { axe } from '../../../../axe-helper';
 import {
   dispatchMessageMarkAddedEvent,
   dispatchMessageNewEvent,
+  dispatchMessageUpdatedEvent,
   dispatchNotificationMarkUnread,
   generateChannel,
   generateMember,
@@ -30,7 +31,6 @@ import { MessageList } from '../MessageList';
 import { defaultRenderMessages } from '../renderMessages';
 import { Channel } from '../../Channel';
 import { Message } from '../../Message';
-import { CHANNEL_CONTAINER_ID } from '../../Channel/constants';
 import { MESSAGE_LIST_MAIN_PANEL_CLASS } from '../MessageListMainPanel';
 import { Thread as ThreadComponent } from '../../Thread';
 import { ThreadProvider } from '../../Threads';
@@ -41,7 +41,7 @@ import type { ListLoadingNextPageUIProps } from '../../ListStates';
 import { mockedApiResponse } from '../../../mock-builders/api/utils';
 import { nanoid } from 'nanoid';
 import { StateStore } from '@stream-io/state-store';
-import { msToNs } from 'stream-chat';
+import { AIStates, msToNs } from 'stream-chat';
 import type {
   ChannelResponse,
   Channel as ChannelType,
@@ -3202,7 +3202,7 @@ describe('MessageList notification area', () => {
         });
       });
 
-    const container = () => document.getElementById(CHANNEL_CONTAINER_ID);
+    const container = () => document.querySelector('.str-chat__channel');
 
     const renderWithList = (
       client: StreamChat,
@@ -3364,5 +3364,48 @@ describe('MessageList NewMessageNotification', () => {
 
       expect(setPruningSuspended).toHaveBeenLastCalledWith(false);
     });
+  });
+});
+
+describe('MessageList AI answer announcements', () => {
+  it('announces an answer that was running when the list mounted once it ends', async () => {
+    const assistant = generateUser({ id: 'ai-assistant', name: 'AI Assistant' });
+    const answer = generateMessage({ text: '', user: assistant });
+    const {
+      channels: [channel],
+      client,
+    } = await initClientWithChannels();
+    vi.spyOn(channel, 'markRead').mockResolvedValue(fromPartial(markReadApi(channel)));
+    const generating = {
+      ai_state: AIStates.Generating,
+      cid: channel.cid,
+      type: 'ai_indicator.update',
+    } as const;
+    dispatchMessageNewEvent(client, answer, channel);
+    client.dispatchEvent(fromPartial(generating));
+
+    await act(() => {
+      render(
+        <Chat
+          client={client}
+          isMessageAIGenerated={(message) => message.user?.id === assistant.id}
+        >
+          <Channel channel={channel}>
+            <MessageList />
+          </Channel>
+        </Chat>,
+      );
+    });
+    const liveRegion = screen.getByTestId('str-chat__aria-live-region--polite');
+    act(() => {
+      client.dispatchEvent(fromPartial(generating));
+      dispatchMessageUpdatedEvent(client, { ...answer, text: 'The answer' }, channel);
+    });
+    expect(liveRegion).not.toHaveTextContent('AI Assistant');
+
+    act(() => {
+      client.dispatchEvent(fromPartial({ cid: channel.cid, type: 'ai_indicator.clear' }));
+    });
+    expect(liveRegion).toHaveTextContent('Answer from AI Assistant is ready');
   });
 });

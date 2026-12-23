@@ -7,7 +7,6 @@ import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 
 import { Channel } from '../Channel';
-import { CHANNEL_CONTAINER_ID } from '../constants';
 import { Chat } from '../../Chat';
 import { MessageList } from '../../MessageList';
 import { initClientWithChannels } from '../../../mock-builders';
@@ -23,7 +22,7 @@ const renderChannel = (client: StreamChat, channel: ChannelType) => (
   </Chat>
 );
 
-const channelContainer = () => document.getElementById(CHANNEL_CONTAINER_ID);
+const channelContainer = () => document.querySelector('.str-chat__channel');
 // The list element, not the panel: the panel sits above the message list's key and survives a
 // switch, so it cannot witness the rebuild.
 const messageListElement = () => document.querySelector('.str-chat__message-list');

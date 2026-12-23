@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { PropsWithChildren } from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
   CORE_NOTIFICATION_TYPE,
@@ -26,6 +27,7 @@ import { axe } from '../../../../axe-helper';
 import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';
 import { WithComponents } from '../../../context/WithComponents';
+import type { ModalProps } from '../../Modal';
 import { MessageComposer } from '../../MessageComposer';
 import { enterDate, enterTime, getDateField, getTimeField } from './scheduleTimeFields';
 import type {
@@ -41,6 +43,8 @@ import {
   initClientWithChannels,
   sendScheduledMessageApi,
   setWSConnectionStatus,
+  STUB_MODAL_TEST_ID,
+  StubModal,
   useMockedApis,
 } from '../../../mock-builders';
 import { MediaRecorderMock } from '../../../mock-builders/browser';
@@ -49,6 +53,11 @@ const user = generateUser({ id: 'user-id' });
 
 const WEDNESDAY_MORNING = new Date(2026, 9, 28, 10, 30);
 const MONDAY_MORNING = new Date(2026, 10, 2, 13, 0);
+const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+
+const KeptMountedModal = ({ children, open }: PropsWithChildren<ModalProps>) => (
+  <div hidden={!open}>{children}</div>
+);
 
 const channelDataWith = (ownCapabilities: string[]) => ({
   channel: {
@@ -726,6 +735,70 @@ describe('ScheduleMessageButton', () => {
 
       expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument();
       expect(schedule).not.toHaveBeenCalled();
+    });
+
+    it('renders a non-portalling Modal inside the Channel of the composer it schedules from', async () => {
+      const ownCapabilities = ['send-message', 'schedule-message'];
+      const {
+        channels: [first, second],
+        client,
+      } = await initClientWithChannels({
+        channelsData: ['first', 'second'].map((id) => ({
+          channel: { id, own_capabilities: ownCapabilities, type: 'messaging' },
+        })),
+        customUser: user,
+      });
+
+      const { container } = await act(() =>
+        render(
+          <Chat client={client}>
+            <WithComponents overrides={{ Modal: StubModal }}>
+              <Channel channel={first}>
+                <MessageComposer />
+              </Channel>
+              <Channel channel={second}>
+                <MessageComposer />
+              </Channel>
+            </WithComponents>
+          </Chat>,
+        ),
+      );
+      await act(() => second.messageComposer.textComposer.setText('Reply on Monday'));
+      const [, secondChannelRoot] =
+        container.querySelectorAll<HTMLElement>('.str-chat__channel');
+      await act(() =>
+        fireEvent.click(within(secondChannelRoot).getByTestId('schedule-message-button')),
+      );
+      await act(() => fireEvent.click(screen.getByText('Custom time')));
+
+      const dialog = await screen.findByTestId('schedule-message-dialog');
+
+      expect(dialog).toHaveTextContent('Reply on Monday');
+      expect(screen.getByTestId(STUB_MODAL_TEST_ID).parentElement).toBe(
+        secondChannelRoot,
+      );
+    });
+
+    it('starts from the current time on every opening, with a Modal that keeps its children mounted', async () => {
+      vi.useFakeTimers({
+        now: WEDNESDAY_MORNING,
+        shouldAdvanceTime: true,
+        toFake: ['Date', 'setInterval', 'clearInterval'],
+      });
+      await renderComposer({ components: { Modal: KeptMountedModal } });
+      expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument();
+
+      await openDialog();
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
+      await act(() => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })));
+      await waitFor(() =>
+        expect(screen.getByTestId('schedule-message-button')).toHaveFocus(),
+      );
+      await act(() => vi.advanceTimersByTime(FOUR_HOURS_MS));
+      const reopenedDialog = await openDialog();
+
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
+      expect(reopenedDialog).not.toHaveTextContent('Choose a later time');
     });
 
     it('has no axe violations', async () => {

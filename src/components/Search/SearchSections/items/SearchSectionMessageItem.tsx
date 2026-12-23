@@ -20,7 +20,10 @@ import {
   Avatar as DefaultAvatar,
   ChannelAvatar as DefaultChannelAvatar,
 } from '../../../Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../Avatar/utils';
 import { useChannelPreviewInfo } from '../../../ChannelListItem/hooks/useChannelPreviewInfo';
 import { ListItemLayout } from '../../../ListItemLayout';
 import {
@@ -226,7 +229,7 @@ export const SearchSectionMessageItem = ({ item }: SearchSectionMessageItemProps
         }
         return (
           <Avatar
-            {...extractDisplayInfo({ user: item.user ?? undefined })}
+            {...toAvatarProps(extractDisplayInfo({ user: item.user ?? undefined }))}
             aria-hidden='true'
             size='lg'
           />

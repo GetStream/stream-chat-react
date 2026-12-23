@@ -61,6 +61,7 @@ const createChannelMock = () => {
   const handlers = new Set<(event: Event) => void>();
   const channel = fromPartial<Channel>({
     cid: 'messaging:test-channel',
+    getClient: () => fromPartial({ on: vi.fn(() => ({ unsubscribe: vi.fn() })) }),
     on: vi.fn((eventType: string, handler: (event: Event) => void) => {
       if (eventType === 'message.new') {
         handlers.add(handler);

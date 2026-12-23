@@ -12,7 +12,6 @@ import {
   useMessageComposerCommands,
   useMessageComposerController,
 } from '../hooks';
-import { CHANNEL_CONTAINER_ID } from '../../Channel/constants';
 import {
   ContextMenu,
   ContextMenuButton,
@@ -25,7 +24,7 @@ import {
 import { GlobalModal } from '../../Modal';
 import { ShareLocationDialog as DefaultLocationDialog } from '../../Location';
 import { PollCreationDialog as DefaultPollCreationDialog } from '../../Poll';
-import { Portal } from '../../Portal/Portal';
+import { ColumnPortal } from '../../Portal/ColumnPortal';
 import { UploadFileInput } from '../../ReactFileUtilities';
 import {
   useComponentContext,
@@ -371,6 +370,13 @@ export const defaultAttachmentSelectorActionSet: AttachmentSelectorAction[] = [
 export type AttachmentSelectorProps = {
   attachmentSelectorActionSet?: AttachmentSelectorAction[];
   buttonProps?: Omit<ButtonProps, 'onClick'>;
+  /**
+   * Returns the element where a custom `Modal` slot that does not portal by itself renders the
+   * action dialogs (poll, location, and any action with a `ModalContent`). Defaults to the closest
+   * channel or thread column. The default `Modal` portals into the dialog manager's host, so the
+   * returned element does not move it. While this returns `null`, no action dialog opens, with
+   * any `Modal`.
+   */
   getModalPortalDestination?: () => HTMLElement | null;
 };
 
@@ -494,11 +500,6 @@ export const AttachmentSelector = ({
     [actions, openModalForAction],
   );
 
-  const getDefaultPortalDestination = useCallback(
-    () => document.getElementById(CHANNEL_CONTAINER_ID),
-    [],
-  );
-
   if (actions.length === 0) return null;
 
   // The actions are already filtered by the availability rules, so the StandaloneButton renders
@@ -513,6 +514,7 @@ export const AttachmentSelector = ({
 
   const ModalContent = modalContentAction?.ModalContent;
   const modalIsOpen = !!ModalContent;
+
   return (
     <AttachmentSelectorContextProvider value={{ fileInput }}>
       <div className='str-chat__attachment-selector' {...inertProps}>
@@ -550,8 +552,8 @@ export const AttachmentSelector = ({
         >
           {contextMenuItems}
         </ContextMenuComponent>
-        <Portal
-          getPortalDestination={getModalPortalDestination ?? getDefaultPortalDestination}
+        <ColumnPortal
+          getPortalDestination={getModalPortalDestination}
           isOpen={modalIsOpen}
         >
           <Modal
@@ -569,7 +571,7 @@ export const AttachmentSelector = ({
           >
             {ModalContent && <ModalContent close={closeModal} />}
           </Modal>
-        </Portal>
+        </ColumnPortal>
       </div>
     </AttachmentSelectorContextProvider>
   );

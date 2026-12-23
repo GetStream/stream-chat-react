@@ -80,6 +80,7 @@ export const getRandomInt = (min: number, max: number) => {
 export * from './api';
 export * from './event';
 export * from './generator';
+export * from './StubModal';
 export * from './context';
 export * from './translator';
 export * from './utils';

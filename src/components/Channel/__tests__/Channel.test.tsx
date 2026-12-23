@@ -229,6 +229,20 @@ describe('Channel', () => {
     expect(await findByText('children')).toBeInTheDocument();
   });
 
+  it('gives the channel column no id of its own, but keeps one it is given', () => {
+    const { container } = render(
+      <ChatProvider value={fromPartial<ChatContextValue>({})}>
+        <ChannelPlaceholder />
+        <ChannelPlaceholder id='custom-channel-column' />
+      </ChatProvider>,
+    );
+
+    const columnIds = Array.from(container.children, (column) =>
+      column.getAttribute('id'),
+    );
+    expect(columnIds).toEqual([null, 'custom-channel-column']);
+  });
+
   it('releases every subscription it opened when the channel goes away', async () => {
     // Checks the invariant rather than the wiring: every subscription the component opens is
     // released. Fails if a subscription is added without a release.

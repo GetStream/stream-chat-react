@@ -14,7 +14,10 @@ import { useOpenChannelSearchResult } from '../hooks/useOpenChannelSearchResult'
 import { useOpenUserSearchResult } from '../hooks/useOpenUserSearchResult';
 import { reportSearchResultLoadFailed } from '../hooks/reportSearchResultLoadFailed';
 import { Avatar as DefaultAvatar } from '../../../components/Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../components/Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../components/Avatar/utils';
 import { ChannelListItem } from '../../../components/ChannelListItem';
 import {
   useChatContext,
@@ -191,7 +194,7 @@ export const UserSearchResultItem = ({ item, onSelect }: UserSearchResultItemPro
         role='option'
       >
         <Avatar
-          {...extractDisplayInfo({ user: item })}
+          {...toAvatarProps(extractDisplayInfo({ user: item }))}
           isOnline={item.online}
           size='xl'
         />

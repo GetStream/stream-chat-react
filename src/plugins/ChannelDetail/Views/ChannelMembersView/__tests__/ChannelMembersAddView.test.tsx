@@ -132,6 +132,21 @@ describe('ChannelMembersAddView', () => {
     expect(querySelectableMemberButton('Bob')).toBeNull();
   });
 
+  it("does not use the user's id as the avatar's DOM id", () => {
+    const { searchSource } = createUserSearchSource();
+
+    renderWithChannel(
+      <ChannelMembersAddView
+        modeController={{ mode: 'add', setMode }}
+        searchSource={searchSource}
+      />,
+    );
+
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
   it('shows selectable rows and add footer when update-channel-members is granted', async () => {
     const channel = createChannel({ ownCapabilities: ['update-channel-members'] });
     const { searchSource } = createUserSearchSource();

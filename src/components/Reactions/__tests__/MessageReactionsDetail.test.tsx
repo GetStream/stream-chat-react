@@ -154,6 +154,19 @@ describe('MessageReactionsDetail', () => {
     });
   });
 
+  it("does not use the reacting user's id as a DOM id", async () => {
+    const reactionGroups = { haha: { count: 1 } };
+    const reactions = generateReactionsFromReactionGroups(reactionGroups);
+
+    const { findByTestId } = renderComponent({
+      handleFetchReactions: vi.fn(() => Promise.resolve(reactions)),
+      reaction_groups: reactionGroups,
+      reactions,
+    });
+
+    expect(await findByTestId('avatar')).not.toHaveAttribute('id');
+  });
+
   it('should switch to display users of different reaction type', async () => {
     const reactionGroups = {
       haha: { count: 2 },

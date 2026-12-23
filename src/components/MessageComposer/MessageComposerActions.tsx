@@ -22,9 +22,8 @@ import type {
 } from 'stream-chat';
 import { useStateStore } from '../../store';
 import { useInertWhenHidden } from '../Accessibility';
-import { CHANNEL_CONTAINER_ID } from '../Channel/constants';
 import { GlobalModal } from '../Modal';
-import { Portal } from '../Portal/Portal';
+import { ColumnPortal } from '../Portal/ColumnPortal';
 import { useCanScheduleMessage } from '../ScheduledMessages/hooks/useCanScheduleMessage';
 import { useScheduleComposition } from '../ScheduledMessages/hooks/useScheduleComposition';
 import { useSubmitOrScheduleAgain } from '../ScheduledMessages/hooks/useSubmitOrScheduleAgain';
@@ -41,8 +40,6 @@ import { useDialogIsOpen, useDialogOnNearestManager } from '../Dialog';
 // Typed as `AIState[]` because an inferred array of the literal-typed `AIStates` members would
 // reject the wide `AIState` that `useAIState` returns.
 const STOPPABLE_AI_STATES: readonly AIState[] = [AIStates.Thinking, AIStates.Generating];
-
-const getChannelContainer = () => document.getElementById(CHANNEL_CONTAINER_ID);
 
 const createMessageComposerStateSelector =
   (messageComposer: MessageComposer) => (state: MessageComposerState) => ({
@@ -174,29 +171,28 @@ export const MessageComposerActions = () => {
   return (
     <div className='str-chat__message-composer__actions'>
       {content}
-      <Portal
-        getPortalDestination={getChannelContainer}
-        isOpen={isScheduleDialogRequested}
-      >
+      <ColumnPortal isOpen={isScheduleDialogRequested}>
         <Modal
           className='str-chat__schedule-message-modal'
           initialFocusStrategy='dialog'
           onClose={scheduleDialog.close}
           open={isScheduleDialogRequested}
         >
-          <ScheduleTimeDialog
-            channel={messageComposer.channel}
-            close={scheduleDialog.close}
-            errorMessage={t(
-              'scheduledMessages.couldntScheduleMessageTryAgain',
-              "Couldn't schedule message. Try again",
-            )}
-            previewMessage={toCompositionPreview(messageComposer)}
-            submit={scheduleFromDialog}
-            title={t('scheduledMessages.scheduleMessage', 'Schedule message')}
-          />
+          {isScheduleDialogRequested && (
+            <ScheduleTimeDialog
+              channel={messageComposer.channel}
+              close={scheduleDialog.close}
+              errorMessage={t(
+                'scheduledMessages.couldntScheduleMessageTryAgain',
+                "Couldn't schedule message. Try again",
+              )}
+              previewMessage={toCompositionPreview(messageComposer)}
+              submit={scheduleFromDialog}
+              title={t('scheduledMessages.scheduleMessage', 'Schedule message')}
+            />
+          )}
         </Modal>
-      </Portal>
+      </ColumnPortal>
     </div>
   );
 };

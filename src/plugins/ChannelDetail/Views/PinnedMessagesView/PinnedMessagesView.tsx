@@ -8,7 +8,10 @@ import {
 } from '../../../../context';
 import { getDateString } from '../../../../i18n/utils';
 import { Avatar as DefaultAvatar } from '../../../../components/Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../../components/Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../../components/Avatar/utils';
 import { ListItemLayout } from '../../../../components/ListItemLayout';
 import { VirtualizedList } from '../../VirtualizedList';
 import { Prompt } from '../../../../components/Dialog';
@@ -99,7 +102,9 @@ const PinnedMessagesViewItem = ({
   const LeadingSlot = useMemo(
     () =>
       function MessageAuthorAvatar() {
-        const displayInfo = extractDisplayInfo({ user: message.user ?? undefined });
+        const displayInfo = toAvatarProps(
+          extractDisplayInfo({ user: message.user ?? undefined }),
+        );
 
         return <Avatar {...displayInfo} size='md' />;
       },

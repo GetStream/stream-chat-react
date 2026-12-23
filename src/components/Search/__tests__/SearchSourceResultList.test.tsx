@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react';
+import { fromPartial } from '@total-typescript/shoehorn';
 import React from 'react';
 
 import { SearchSourceResultList } from '../SearchResults';
 import { useSearchSourceResultsContext } from '../SearchSourceResultsContext';
-import { useComponentContext } from '../../../context';
+import { useComponentContext, useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
+import { mockT } from '../../../mock-builders/translator';
+import type { InfiniteScrollPaginatorProps } from '../../InfiniteScrollPaginator/InfiniteScrollPaginator';
 
 vi.mock('../SearchSourceResultsContext');
 vi.mock('../../../context');
@@ -12,17 +15,22 @@ vi.mock('../../../store');
 vi.mock('../../../components/InfiniteScrollPaginator/InfiniteScrollPaginator', () => {
   const InfiniteScrollPaginator = ({
     children,
+    contentProps,
     loadNextDebounceMs,
     loadNextOnScrollToBottom,
     threshold,
-  }) => (
+    ...rest
+  }: InfiniteScrollPaginatorProps) => (
     <div
       data-debounce-ms={loadNextDebounceMs}
       data-testid='infinite-scroll'
       data-threshold={threshold}
-      onClick={() => loadNextOnScrollToBottom()}
+      onClick={() => loadNextOnScrollToBottom?.()}
+      {...rest}
     >
-      {children}
+      <div data-testid='infinite-scroll-content' {...contentProps}>
+        {children}
+      </div>
     </div>
   );
   return {
@@ -68,8 +76,11 @@ describe('SearchSourceResultList', () => {
     });
 
     useStateStore['mockReturnValue']({
+      isLoading: false,
       items: mockItems,
     });
+
+    vi.mocked(useTranslationContext).mockReturnValue(fromPartial({ t: mockT }));
   });
 
   it('renders nothing when SearchResultItem is not found for source type', () => {
@@ -180,5 +191,31 @@ describe('SearchSourceResultList', () => {
 
     expect(screen.getAllByTestId('mock-result-item')).toHaveLength(mockItems.length);
     expect(screen.queryByTestId('mock-footer')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['channels', 'Kanäle'],
+    ['messages', 'Nachrichten'],
+    ['users', 'Benutzer'],
+  ])('names the %s listbox after the translated source label', (type, label) => {
+    const germanCopy: Record<string, string> = {
+      [`search.resultsHeader.filterSource.${type}`]: label,
+      'search.sourceResultList.ariaLabel': 'Suchergebnisse: {{ source }}',
+    };
+    vi.mocked(useSearchSourceResultsContext).mockReturnValue(
+      fromPartial({ searchSource: { ...mockSearchSource, type } }),
+    );
+    vi.mocked(useTranslationContext).mockReturnValue(
+      fromPartial({
+        t: (key: string, defaultValue?: string, options?: Record<string, unknown>) =>
+          mockT(key, germanCopy[key] ?? defaultValue, options),
+      }),
+    );
+
+    render(<SearchSourceResultList SearchResultItems={DefaultSearchResultItems} />);
+
+    expect(
+      screen.getByRole('listbox', { name: `Suchergebnisse: ${label}` }),
+    ).toBeInTheDocument();
   });
 });

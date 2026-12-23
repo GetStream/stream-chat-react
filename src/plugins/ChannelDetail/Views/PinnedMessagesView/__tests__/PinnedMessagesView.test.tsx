@@ -318,6 +318,16 @@ describe('PinnedMessagesView', () => {
     expect(screen.getByText('Roadmap.pdf')).toBeInTheDocument();
   });
 
+  it("does not use the author's id as the avatar's DOM id", () => {
+    mockSearchSourceState({ messages: pinnedMessages });
+
+    renderWithChannel(<PinnedMessagesView layout='tabs' />);
+
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
   it('renders each message at its real instant, not the epoch', () => {
     // Fixtures must model the wire: a `Date` through `fromPartial` type-checks but renders as 1970.
     mockSearchSourceState({ messages: pinnedMessages });

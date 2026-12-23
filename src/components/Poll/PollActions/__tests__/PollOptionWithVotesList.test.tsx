@@ -161,6 +161,12 @@ describe('PollOptionWithVotesList', () => {
     expect(queryOptionVotesSpy.mock.calls[1][0]?.options?.next).toBeUndefined();
   });
 
+  it("does not use the voter's id as the avatar's DOM id", async () => {
+    await renderVotesList({ queryOptionVotes: () => votesPage([vote]) });
+
+    expect(await screen.findByTestId('avatar')).not.toHaveAttribute('id');
+  });
+
   it('keeps the loaded votes without an error when a further page fails', async () => {
     const queryOptionVotes = vi
       .fn<Poll['queryOptionVotes']>()

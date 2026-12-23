@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import { nanoid } from 'nanoid';
+import { AIStates } from 'stream-chat';
 
 import {
   dispatchMessageNewEvent,
@@ -1288,5 +1289,44 @@ describe('usePrependedMessagesCount', () => {
 
   it('calculates the prepended messages count for the messages of status undefined', async () => {
     await testPrependCount(undefined, 0, 2, 4);
+  });
+});
+
+describe('VirtualizedMessageList AI answer announcements', () => {
+  it('announces an answer that was running when the list mounted once it ends', async () => {
+    const assistant = generateUser({ id: 'ai-assistant', name: 'AI Assistant' });
+    const answer = generateMessage({ text: '', user: assistant });
+    const { channel, client } = await createChannel(true);
+    const generating = {
+      ai_state: AIStates.Generating,
+      cid: channel.cid,
+      type: 'ai_indicator.update',
+    } as const;
+    dispatchMessageNewEvent(client, answer, channel);
+    client.dispatchEvent(fromPartial(generating));
+
+    await act(() => {
+      render(
+        <Chat
+          client={client}
+          isMessageAIGenerated={(message) => message.user?.id === assistant.id}
+        >
+          <Channel channel={channel}>
+            <VirtualizedMessageList />
+          </Channel>
+        </Chat>,
+      );
+    });
+    const liveRegion = screen.getByTestId('str-chat__aria-live-region--polite');
+    act(() => {
+      client.dispatchEvent(fromPartial(generating));
+      dispatchMessageUpdatedEvent(client, { ...answer, text: 'The answer' }, channel);
+    });
+    expect(liveRegion).not.toHaveTextContent('AI Assistant');
+
+    act(() => {
+      client.dispatchEvent(fromPartial({ cid: channel.cid, type: 'ai_indicator.clear' }));
+    });
+    expect(liveRegion).toHaveTextContent('Answer from AI Assistant is ready');
   });
 });

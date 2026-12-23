@@ -20,6 +20,8 @@ export const deTranslations = {
   'a11y.accessibleLabel.unreadMessage.ariaLabel_one': '{{ count }} ungelesene Nachricht',
   'a11y.accessibleLabel.unreadMessage.ariaLabel_other':
     '{{ count }} ungelesene Nachrichten',
+  'a11y.incomingMessageAnnouncements.aiAnswerReady.label':
+    'Antwort von {{user}} ist fertig',
   'a11y.incomingMessageAnnouncements.newMessage.label': 'Neue Nachricht von {{user}}',
   'a11y.interactionAnnouncements.commandActivated.ariaLabel':
     'Befehl aktiviert: {{ command }}',
@@ -65,6 +67,15 @@ export const deTranslations = {
   'a11y.interactionAnnouncements.voiceMessageSent.ariaLabel': 'Sprachnachricht gesendet',
   'a11y.interactionAnnouncements.voiceRecordingAttached.ariaLabel':
     'Sprachaufnahme angehängt',
+  'a11y.notificationAnnouncements.error.ariaLabel':
+    'Fehlerbenachrichtigung: {{ message }}',
+  'a11y.notificationAnnouncements.info.ariaLabel': 'Info-Benachrichtigung: {{ message }}',
+  'a11y.notificationAnnouncements.notification.ariaLabel':
+    'Benachrichtigung: {{ message }}',
+  'a11y.notificationAnnouncements.success.ariaLabel':
+    'Erfolgsbenachrichtigung: {{ message }}',
+  'a11y.notificationAnnouncements.warning.ariaLabel':
+    'Warnbenachrichtigung: {{ message }}',
   'aiState.indicator.generating.label': 'Wird erstellt...',
   'aiState.indicator.thinking.label': 'Denkt nach...',
   'attachment.actions.giphyActions.ariaLabel': 'Giphy-Aktionen',
@@ -935,8 +946,10 @@ export const deTranslations = {
   'search.sections.title.messages': 'Nachrichten',
   'search.sections.title.users': 'Personen',
   'search.sections.tryAgain.ariaLabel': 'Erneut versuchen: {{ section }}',
+  'search.sourceResultList.ariaLabel': 'Suchergebnisse: {{ source }}',
   'search.sourceResults.noResultsFound.text': 'Keine Ergebnisse gefunden',
   'search.sourceResults.searching.text': 'Suche nach {{ searchSourceType }}...',
+  'skipNavigation.link.skipToTarget.label': 'Zu {{ targetId }} springen',
   'slotLayout.chatView.channels.text': 'Kanäle',
   'slotLayout.chatView.chatViewControls.ariaLabel': 'Chat-Ansichtssteuerung',
   'slotLayout.chatView.empty.channels.text': 'Kein Chat ausgewählt',

@@ -8,7 +8,10 @@ import {
 } from '../../../../context';
 import { useStateStore } from '../../../../store';
 import { Avatar as DefaultAvatar } from '../../../../components/Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../../components/Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../../components/Avatar/utils';
 import { Checkbox } from '../../../../components/Form';
 import { useComponentContextIcons } from '../../../../context';
 import { ListItemLayout } from '../../../../components/ListItemLayout';
@@ -81,7 +84,7 @@ const ChannelMembersAddViewItem = ({
   const LeadingSlot = useMemo(
     () =>
       function MemberAvatar() {
-        const displayInfo = extractDisplayInfo({ user });
+        const displayInfo = toAvatarProps(extractDisplayInfo({ user }));
 
         return <Avatar {...displayInfo} isOnline={isOnline} size='md' />;
       },

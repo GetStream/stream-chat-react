@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { Channel, EventPayload, LocalMessage, MessageResponse } from 'stream-chat';
+import type {
+  Channel,
+  EventPayload,
+  LocalMessage,
+  MessagePaginator,
+  MessageResponse,
+} from 'stream-chat';
 
+import { useHeldAIAnswers } from './useHeldAIAnswers';
+import type { MessageAnnouncement } from './useHeldAIAnswers';
 import { useAriaLiveAnnouncer } from '../useAriaLiveAnnouncer';
 import { useTranslationContext } from '../../../context/TranslationContext';
+import type { ChatContextValue } from '../../../context/ChatContext';
 
 const MESSAGE_ANNOUNCEMENT_THROTTLE_MS = 1000;
 
@@ -30,7 +39,7 @@ const isAnnounceableIncomingMessage = (
 };
 
 const getSenderName = (
-  message: MessageResponse,
+  message: LocalMessage | MessageResponse,
   t: ReturnType<typeof useTranslationContext>['t'],
 ) =>
   message.user?.name?.trim() ||
@@ -40,6 +49,25 @@ const getSenderName = (
 export type UseIncomingMessageAnnouncementsParams = {
   activeThreadId?: string;
   channel?: Channel;
+  /**
+   * Tells whether a message is AI-generated. An AI-generated message that arrives empty is not
+   * announced when it is created. Once it has content, "Answer from … is ready" is announced when
+   * the AI indicator is cleared or goes idle. An answer that was stopped, failed, or got its content
+   * while no AI indicator ran is announced as a new message, as it may be incomplete. One that stays
+   * empty or is deleted is not announced. A clear does not say which answer it ends, so answers that
+   * run at the same time are announced once each of them has ended. `MessageList` and
+   * `VirtualizedMessageList` pass the one given to `Chat`.
+   */
+  isMessageAIGenerated?: ChatContextValue['isMessageAIGenerated'];
+  /**
+   * The list's message paginator (`useMessagePaginator()`). When given, and an AI indicator runs
+   * when the list mounts or switches channel or thread, the list holds the newest message its
+   * paginator has loaded if that message is AI-generated, and announces it when the answer ends
+   * only if a `message.updated` or an AI indicator event for it arrived first, as it may not be the
+   * running answer. A reply
+   * list that loads after it mounts, as a thread opened for the first time does, holds nothing.
+   */
+  messagePaginator?: MessagePaginator;
   ownUserId?: string;
   threadList?: boolean;
 };
@@ -47,6 +75,8 @@ export type UseIncomingMessageAnnouncementsParams = {
 export const useIncomingMessageAnnouncements = ({
   activeThreadId,
   channel,
+  isMessageAIGenerated,
+  messagePaginator,
   ownUserId,
   threadList = false,
 }: UseIncomingMessageAnnouncementsParams) => {
@@ -55,43 +85,40 @@ export const useIncomingMessageAnnouncements = ({
   const lastAnnouncementTimestampRef = useRef(0);
   const flushTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const announcedMessageIdsRef = useRef(new Set<string>());
-  const pendingAnnouncementBatchRef = useRef<{
-    count: number;
-    firstSender: string | null;
-  }>({
-    count: 0,
-    firstSender: null,
-  });
+  const pendingAnnouncementsRef = useRef<MessageAnnouncement[]>([]);
 
   const flushPendingAnnouncements = useCallback(() => {
-    const pendingAnnouncementBatch = pendingAnnouncementBatchRef.current;
+    const pendingAnnouncements = pendingAnnouncementsRef.current;
 
-    if (pendingAnnouncementBatch.count <= 0) return;
+    if (!pendingAnnouncements.length) return;
 
-    if (pendingAnnouncementBatch.count === 1) {
+    if (pendingAnnouncements.length === 1) {
+      const [{ isAnswerReady, sender: user }] = pendingAnnouncements;
+
       announce(
-        t(
-          'a11y.incomingMessageAnnouncements.newMessage.label',
-          'New message from {{user}}',
-          {
-            user:
-              pendingAnnouncementBatch.firstSender ||
-              t('common.anonymous.label', 'Anonymous'),
-          },
-        ),
+        isAnswerReady
+          ? t(
+              'a11y.incomingMessageAnnouncements.aiAnswerReady.label',
+              'Answer from {{user}} is ready',
+              { user },
+            )
+          : t(
+              'a11y.incomingMessageAnnouncements.newMessage.label',
+              'New message from {{user}}',
+              { user },
+            ),
       );
     } else {
       announce(
         t('common.newMessages.label', {
-          count: pendingAnnouncementBatch.count,
+          count: pendingAnnouncements.length,
           defaultValue_one: '{{count}} new message',
           defaultValue_other: '{{count}} new messages',
         }),
       );
     }
 
-    pendingAnnouncementBatch.count = 0;
-    pendingAnnouncementBatch.firstSender = null;
+    pendingAnnouncementsRef.current = [];
     lastAnnouncementTimestampRef.current = Date.now();
   }, [announce, t]);
 
@@ -112,6 +139,48 @@ export const useIncomingMessageAnnouncements = ({
     }, MESSAGE_ANNOUNCEMENT_THROTTLE_MS - elapsedSinceLastAnnouncement);
   }, [flushPendingAnnouncements]);
 
+  const queueAnnouncements = useCallback(
+    (announcements: MessageAnnouncement[]) => {
+      pendingAnnouncementsRef.current.push(...announcements);
+      scheduleFlush();
+    },
+    [scheduleFlush],
+  );
+
+  const getAnnouncementSender = useCallback(
+    (message: LocalMessage | MessageResponse) => {
+      if (!isAnnounceableIncomingMessage(message, ownUserId)) return;
+
+      const isReply = !!message.parent_id;
+      const belongsToActiveThread =
+        !!activeThreadId && message.parent_id === activeThreadId;
+      const shouldAnnounceInThreadList = threadList && belongsToActiveThread;
+      const shouldAnnounceInMainList = !threadList && !isReply;
+
+      if (!shouldAnnounceInThreadList && !shouldAnnounceInMainList) return;
+
+      if (announcedMessageIdsRef.current.has(message.id)) return;
+
+      const sender = getSenderName(message, t);
+      return sender;
+    },
+    [activeThreadId, ownUserId, t, threadList],
+  );
+
+  const forgetMessages = useCallback((messageIds: string[]) => {
+    messageIds.forEach((messageId) => announcedMessageIdsRef.current.delete(messageId));
+  }, []);
+
+  const holdIfPendingAIAnswer = useHeldAIAnswers({
+    activeThreadId,
+    channel,
+    getAnnouncementSender,
+    isMessageAIGenerated,
+    messagePaginator,
+    onDrop: forgetMessages,
+    onRelease: queueAnnouncements,
+  });
+
   useEffect(
     () => () => {
       if (flushTimeoutRef.current) {
@@ -126,42 +195,20 @@ export const useIncomingMessageAnnouncements = ({
       return;
     }
 
-    const handleMessageNew = (event: EventPayload<'message.new'>) => {
-      const message = event.message;
-      if (!message) return;
+    const handleMessageNew = ({ cid, message }: EventPayload<'message.new'>) => {
+      if (!message || (cid && cid !== channel.cid)) return;
 
-      if (
-        (event.cid && event.cid !== channel.cid) ||
-        !isAnnounceableIncomingMessage(message, ownUserId)
-      ) {
-        return;
-      }
-
-      const isReply = !!message.parent_id;
-      const belongsToActiveThread =
-        !!activeThreadId && message.parent_id === activeThreadId;
-      const shouldAnnounceInThreadList = threadList && belongsToActiveThread;
-      const shouldAnnounceInMainList = !threadList && !isReply;
-
-      if (!shouldAnnounceInThreadList && !shouldAnnounceInMainList) {
-        return;
-      }
-
-      if (announcedMessageIdsRef.current.has(message.id)) {
-        return;
-      }
+      const sender = getAnnouncementSender(message);
+      if (sender === undefined) return;
 
       if (announcedMessageIdsRef.current.size > 500) {
         announcedMessageIdsRef.current.clear();
       }
       announcedMessageIdsRef.current.add(message.id);
 
-      pendingAnnouncementBatchRef.current.count += 1;
-      if (!pendingAnnouncementBatchRef.current.firstSender) {
-        pendingAnnouncementBatchRef.current.firstSender = getSenderName(message, t);
-      }
+      if (holdIfPendingAIAnswer(message, sender)) return;
 
-      scheduleFlush();
+      queueAnnouncements([{ isAnswerReady: false, sender }]);
     };
 
     const subscription = channel.on('message.new', handleMessageNew);
@@ -173,5 +220,5 @@ export const useIncomingMessageAnnouncements = ({
         flushTimeoutRef.current = undefined;
       }
     };
-  }, [activeThreadId, channel, ownUserId, scheduleFlush, t, threadList]);
+  }, [channel, getAnnouncementSender, holdIfPendingAIAnswer, queueAnnouncements]);
 };

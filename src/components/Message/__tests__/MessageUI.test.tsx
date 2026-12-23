@@ -576,6 +576,24 @@ describe('<MessageSimple />', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('passes every field of extractDisplayInfo except the id to the avatar', async () => {
+    await renderMessageSimple({
+      components: {
+        extractDisplayInfo: ({ user }) => ({
+          id: user?.id,
+          imageUrl: user?.image,
+          initials: 'QZ',
+          userName: user?.name,
+        }),
+      },
+      message: generateBobMessage(),
+    });
+
+    const avatarProps = vi.mocked(AvatarMock).mock.calls.at(-1)?.[0];
+    expect(avatarProps).toHaveProperty('initials', 'QZ');
+    expect(avatarProps).not.toHaveProperty('id');
+  });
+
   it('should render failed message with error styling', async () => {
     const message = generateAliceMessage({ status: 'failed' });
     const { container } = await renderMessageSimple({

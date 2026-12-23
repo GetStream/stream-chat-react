@@ -2,6 +2,17 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { SkipNavigation } from '../SkipNavigation';
+import { TranslationProvider } from '../../../context';
+import { mockTranslationContextValue } from '../../../mock-builders';
+import { axe } from '../../../../axe-helper';
+
+const SKIP_TO_TARGET_KEY = 'skipNavigation.link.skipToTarget.label';
+
+const translateSkipToTarget = (
+  key: string,
+  _defaultValue: string,
+  options: { targetId: string },
+) => (key === SKIP_TO_TARGET_KEY ? `Ir a ${options.targetId}` : key);
 
 describe('SkipNavigation', () => {
   it('renders one link for each provided id', () => {
@@ -136,5 +147,37 @@ describe('SkipNavigation', () => {
     expect(target).not.toHaveAttribute('tabindex');
 
     target.remove();
+  });
+
+  it('uses the translated default label for a target getLinkLabel returns undefined for', () => {
+    const skipLinkLabels: Record<string, string | undefined> = { composer: 'Custom' };
+
+    render(
+      <TranslationProvider
+        value={mockTranslationContextValue({ t: vi.fn(translateSkipToTarget) })}
+      >
+        <SkipNavigation
+          getLinkLabel={(targetId) => skipLinkLabels[targetId]}
+          targetIds={['composer', '#main-content']}
+        />
+      </TranslationProvider>,
+    );
+
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Custom',
+      'Ir a main-content',
+    ]);
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = render(
+      <>
+        <SkipNavigation targetIds={['main-content', 'composer']} />
+        <div id='main-content'>Main content</div>
+        <div id='composer'>Composer</div>
+      </>,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

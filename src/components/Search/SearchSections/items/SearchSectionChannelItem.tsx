@@ -11,7 +11,10 @@ import {
   Avatar as DefaultAvatar,
   ChannelAvatar as DefaultChannelAvatar,
 } from '../../../Avatar';
-import { extractDisplayInfo as defaultExtractDisplayInfo } from '../../../Avatar/utils';
+import {
+  extractDisplayInfo as defaultExtractDisplayInfo,
+  toAvatarProps,
+} from '../../../Avatar/utils';
 import { useChannelPreviewInfo } from '../../../ChannelListItem/hooks/useChannelPreviewInfo';
 import { ListItemLayout } from '../../../ListItemLayout';
 import {
@@ -91,7 +94,7 @@ export const SearchSectionChannelItem = ({ item }: SearchSectionChannelItemProps
         if (otherUser) {
           return (
             <Avatar
-              {...extractDisplayInfo({ user: otherUser })}
+              {...toAvatarProps(extractDisplayInfo({ user: otherUser }))}
               aria-hidden='true'
               isOnline={otherUser.online}
               size='lg'

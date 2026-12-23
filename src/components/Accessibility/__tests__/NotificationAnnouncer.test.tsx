@@ -211,4 +211,69 @@ describe('NotificationAnnouncer', () => {
       'Error notification: Error message',
     );
   });
+
+  it('announces in the assertive region when metadata.ariaLive is assertive', () => {
+    const { rerender } = renderNotificationAnnouncer();
+
+    currentNotifications = [
+      {
+        ...notificationBase,
+        id: 'poll-sent',
+        message: 'Poll sent',
+        metadata: { ariaLive: 'assertive' },
+        severity: 'success',
+      },
+    ];
+
+    rerender(notificationAnnouncerTree());
+
+    act(() => {
+      vi.advanceTimersByTime(60);
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Success notification: Poll sent',
+    );
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ['error', 'error', 'Error notification: Synced'],
+    ['info', 'info', 'Info notification: Synced'],
+    ['success', 'success', 'Success notification: Synced'],
+    ['warning', 'warning', 'Warning notification: Synced'],
+    ['loading', 'notification', 'Notification: Synced'],
+    [undefined, 'notification', 'Notification: Synced'],
+  ])(
+    'announces a notification of severity %s with its translatable prefix',
+    (severity, translationKeyName, expectedMessage) => {
+      const t = vi.fn(mockT);
+      const tree = () => (
+        <TranslationProvider
+          value={mockTranslationContextValue({ t: t as unknown as typeof mockT })}
+        >
+          <AriaLiveAnnouncerProvider>
+            <NotificationAnnouncer />
+            <AriaLiveOutlet />
+          </AriaLiveAnnouncerProvider>
+        </TranslationProvider>
+      );
+      const { rerender } = render(tree());
+
+      currentNotifications = [{ ...notificationBase, message: 'Synced', severity }];
+      rerender(tree());
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+
+      expect(
+        screen.getByRole(severity === 'error' ? 'alert' : 'status'),
+      ).toHaveTextContent(expectedMessage);
+      expect(t).toHaveBeenCalledWith(
+        `a11y.notificationAnnouncements.${translationKeyName}.ariaLabel`,
+        expect.any(String),
+        { message: 'Synced' },
+      );
+    },
+  );
 });

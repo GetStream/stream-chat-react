@@ -46,6 +46,22 @@ describe('UserItem', () => {
     expect(getByTestId('avatar')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it("does not use the user's id as the avatar's DOM id", () => {
+    const { getByTestId } = render(
+      <div role='listbox'>
+        <UserItem
+          entity={{
+            id: '123',
+            name: 'Frits Sissing',
+            tokenizedDisplayName: { parts: ['Frits Sissin', 'g'], token: 'g' },
+          }}
+        />
+      </div>,
+    );
+
+    expect(getByTestId('avatar')).not.toHaveAttribute('id');
+  });
+
   it('should render profile picture if provided', async () => {
     const { container, getByTestId } = render(
       <div role='menu'>

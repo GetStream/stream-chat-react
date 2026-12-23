@@ -209,6 +209,13 @@ describe('SearchSectionUserItem', () => {
     expect(within(row).getByText('@Mateo Alvarez')).toBeInTheDocument();
   });
 
+  it("does not use the user's id as the avatar's DOM id", async () => {
+    const { client } = await setup();
+    renderRow({ client, row: <SearchSectionUserItem item={mateo} /> });
+
+    expect(screen.getByTestId('avatar')).not.toHaveAttribute('id');
+  });
+
   it('shows what getSubtitle returns as the second line', async () => {
     const { client } = await setup();
     renderRow({
@@ -357,6 +364,16 @@ describe('SearchSectionChannelItem', () => {
     // The other person's avatar, not the channel's.
     expect(within(row).getByTitle('Mateo Alvarez')).toBeInTheDocument();
     expect(storedChannelCount(client)).toBe(0);
+  });
+
+  it("does not use the user's id as the avatar's DOM id", async () => {
+    const { client } = await setupWithoutChannels();
+    renderRow({
+      client,
+      row: <SearchSectionChannelItem item={channelResultOf(directChannelData())} />,
+    });
+
+    expect(screen.getByTestId('avatar')).not.toHaveAttribute('id');
   });
 
   it("shows an unnamed direct chat with the other person's name", async () => {
@@ -571,6 +588,14 @@ describe('SearchSectionMessageItem', () => {
       name: 'Mateo Alvarez: Can you ask Mateo about the launch date?, 12 Nov',
     });
     expect(within(row).queryByText(/mateo-and-me/)).not.toBeInTheDocument();
+  });
+
+  it("does not use the user's id as the avatar's DOM id", async () => {
+    const { client } = await setupWithoutChannels();
+    const item = messageIn(channelResultOf(directChannelData()), { user: mateo });
+    renderRow({ client, row: <SearchSectionMessageItem item={item} /> });
+
+    expect(screen.getByTestId('avatar')).not.toHaveAttribute('id');
   });
 
   it('shows a system message with the channel name on top and the system text below', async () => {

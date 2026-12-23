@@ -186,6 +186,14 @@ describe('ChannelMediaView', () => {
     expect(screen.getByText('00:08')).toBeInTheDocument();
   });
 
+  it("does not use the sender's id as the avatar's DOM id", () => {
+    renderView();
+
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
+    });
+  });
+
   it('opens the full-screen viewer when a media item is clicked', () => {
     renderView();
 

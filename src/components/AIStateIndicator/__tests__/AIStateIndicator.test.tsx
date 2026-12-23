@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { AIStates, Thread } from 'stream-chat';
 import type { AIState, Channel as ChannelType, Event, StreamChat } from 'stream-chat';
@@ -59,7 +59,7 @@ describe('AIStateIndicator', () => {
   });
 
   it.each([AIStates.Idle, AIStates.Error, AIStates.ExternalSources])(
-    'renders nothing for %s',
+    'shows no label for %s',
     async (aiState) => {
       renderInChat(
         client,
@@ -133,6 +133,21 @@ describe('AIStateIndicator', () => {
     expect(screen.queryByText(GENERATING_LABEL)).not.toBeInTheDocument();
   });
 
+  it('announces the state through one polite status region that stays mounted', async () => {
+    const { container } = renderInChat(client, <AIStateIndicator channel={channel} />);
+    const region = within(container).getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toHaveAttribute('aria-atomic', 'true');
+
+    await setAIState(channel, AIStates.Thinking);
+    expect(region).toHaveTextContent(THINKING_LABEL);
+
+    await setAIState(channel, AIStates.Idle);
+    expect(region).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
+  });
+
   it('throws without a given channel or one in context', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -143,6 +158,8 @@ describe('AIStateIndicator', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = renderInChat(client, <AIStateIndicator channel={channel} />);
+
+    expect(await axe(container)).toHaveNoViolations();
 
     await setAIState(channel, AIStates.Thinking);
 

@@ -10,6 +10,7 @@ import {
   type RenderResult,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { Thread } from 'stream-chat';
@@ -22,6 +23,8 @@ import {
   generateMessage,
   initClientWithChannels,
   mockMessageContext,
+  STUB_MODAL_TEST_ID,
+  StubModal,
 } from '../../../mock-builders';
 import {
   AttachmentSelector,
@@ -1137,6 +1140,67 @@ describe('AttachmentSelector', () => {
     await waitFor(() => {
       expect(getModalPortalDestination).toHaveBeenCalledWith();
     });
+  });
+
+  it('renders the modal into the portal destination it is given', async () => {
+    const destination = document.createElement('div');
+    document.body.appendChild(destination);
+    const CustomAttachmentSelector = () => (
+      <AttachmentSelector getModalPortalDestination={() => destination} />
+    );
+    await renderComponent({
+      componentContext: {
+        AttachmentSelector: CustomAttachmentSelector,
+        Modal: StubModal,
+      },
+    });
+    await invokeMenu();
+    act(() => {
+      fireEvent.click(screen.getByText('Poll'));
+    });
+
+    await waitFor(() => {
+      expect(within(destination).getByTestId(STUB_MODAL_TEST_ID)).toBeInTheDocument();
+    });
+    destination.remove();
+  });
+
+  it('renders the dialog of a non-portalling Modal into the channel column of its composer', async () => {
+    const { channels, client } = await initClientWithChannels({
+      channelsData: ['first', 'second'].map((id) => ({
+        channel: {
+          config: DEFAULT_CONFIG,
+          id,
+          own_capabilities: DEFAULT_OWN_CAPABILITIES,
+        },
+      })),
+    });
+    const { container } = await act(() =>
+      render(
+        <Chat client={client}>
+          <WithComponents overrides={{ Modal: StubModal }}>
+            {channels.map((channel) => (
+              <Channel channel={channel} key={channel.cid}>
+                <MessageComposer />
+              </Channel>
+            ))}
+          </WithComponents>
+        </Chat>,
+      ),
+    );
+    const [, secondColumn] =
+      container.querySelectorAll<HTMLElement>('.str-chat__channel');
+
+    await act(() =>
+      fireEvent.click(
+        within(secondColumn).getByTestId('invoke-attachment-selector-button'),
+      ),
+    );
+    await act(() => fireEvent.click(screen.getByText('Poll')));
+
+    expect((await screen.findByTestId(STUB_MODAL_TEST_ID)).parentElement).toBe(
+      secondColumn,
+    );
   });
 
   it('allows to override PollCreationDialog', async () => {

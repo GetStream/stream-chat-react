@@ -11,6 +11,8 @@ export const itTranslations = {
   'a11y.accessibleLabel.active.ariaLabel': 'Attivo',
   'a11y.accessibleLabel.unreadMessage.ariaLabel_one': '{{ count }} messaggio non letto',
   'a11y.accessibleLabel.unreadMessage.ariaLabel_other': '{{ count }} messaggi non letti',
+  'a11y.incomingMessageAnnouncements.aiAnswerReady.label':
+    'La risposta di {{user}} è pronta',
   'a11y.incomingMessageAnnouncements.newMessage.label': 'Nuovo messaggio da {{user}}',
   'a11y.interactionAnnouncements.commandActivated.ariaLabel':
     'Comando attivato: {{ command }}',
@@ -56,6 +58,12 @@ export const itTranslations = {
   'a11y.interactionAnnouncements.voiceMessageSent.ariaLabel': 'Messaggio vocale inviato',
   'a11y.interactionAnnouncements.voiceRecordingAttached.ariaLabel':
     'Registrazione vocale allegata',
+  'a11y.notificationAnnouncements.error.ariaLabel': 'Notifica di errore: {{ message }}',
+  'a11y.notificationAnnouncements.info.ariaLabel': 'Notifica informativa: {{ message }}',
+  'a11y.notificationAnnouncements.notification.ariaLabel': 'Notifica: {{ message }}',
+  'a11y.notificationAnnouncements.success.ariaLabel':
+    'Notifica di successo: {{ message }}',
+  'a11y.notificationAnnouncements.warning.ariaLabel': 'Notifica di avviso: {{ message }}',
   'aiState.indicator.generating.label': 'Generazione in corso...',
   'aiState.indicator.thinking.label': 'Sto pensando...',
   'attachment.actions.giphyActions.ariaLabel': 'Azioni Giphy',
@@ -931,8 +939,10 @@ export const itTranslations = {
   'search.sections.title.messages': 'Messaggi',
   'search.sections.title.users': 'Persone',
   'search.sections.tryAgain.ariaLabel': 'Riprova: {{ section }}',
+  'search.sourceResultList.ariaLabel': 'Risultati della ricerca: {{ source }}',
   'search.sourceResults.noResultsFound.text': 'Nessun risultato',
   'search.sourceResults.searching.text': 'Ricerca di {{ searchSourceType }}...',
+  'skipNavigation.link.skipToTarget.label': 'Vai a {{ targetId }}',
   'slotLayout.chatView.channels.text': 'Canali',
   'slotLayout.chatView.chatViewControls.ariaLabel': 'Controlli della vista chat',
   'slotLayout.chatView.empty.channels.text': 'Nessuna chat selezionata',
