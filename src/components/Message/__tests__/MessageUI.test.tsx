@@ -575,13 +575,7 @@ describe('<MessageSimple />', () => {
     expect(results).toHaveNoViolations();
   });
 
-  it("does not pass the message user's id to the avatar as its DOM id", async () => {
-    await renderMessageSimple({ message: generateBobMessage() });
-
-    expect(vi.mocked(AvatarMock).mock.calls.at(-1)?.[0]).not.toHaveProperty('id');
-  });
-
-  it('passes the extra fields of a custom extractDisplayInfo to the avatar', async () => {
+  it('passes every field of extractDisplayInfo except the id to the avatar', async () => {
     await renderMessageSimple({
       components: {
         extractDisplayInfo: ({ user }) => ({
@@ -594,7 +588,9 @@ describe('<MessageSimple />', () => {
       message: generateBobMessage(),
     });
 
-    expect(vi.mocked(AvatarMock).mock.calls.at(-1)?.[0]).toHaveProperty('initials', 'QZ');
+    const avatarProps = vi.mocked(AvatarMock).mock.calls.at(-1)?.[0];
+    expect(avatarProps).toHaveProperty('initials', 'QZ');
+    expect(avatarProps).not.toHaveProperty('id');
   });
 
   it('should render failed message with error styling', async () => {

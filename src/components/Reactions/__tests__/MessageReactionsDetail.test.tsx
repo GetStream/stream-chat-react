@@ -155,48 +155,16 @@ describe('MessageReactionsDetail', () => {
   });
 
   it("does not use the reacting user's id as a DOM id", async () => {
-    const reactionGroups = {
-      haha: { count: 2 },
-      love: { count: 2 },
-    };
-    const reactions = generateReactionsFromReactionGroups(reactionGroups);
-    const fetchReactions = vi.fn(() => Promise.resolve(reactions));
-
-    const { container, getAllByTestId } = renderComponent({
-      handleFetchReactions: fetchReactions,
-      reaction_groups: reactionGroups,
-      reactions,
-      selectedReactionType: null,
-    });
-
-    await waitFor(() => {
-      expect(getAllByTestId('reaction-user-username')).toHaveLength(4);
-    });
-    expect(container.querySelector('[id="mark-0"]')).toBeNull();
-    getAllByTestId('avatar').forEach((avatar) => {
-      expect(avatar).not.toHaveAttribute('id');
-    });
-  });
-
-  it('passes the extra fields of a custom extractDisplayInfo to the avatar', async () => {
     const reactionGroups = { haha: { count: 1 } };
     const reactions = generateReactionsFromReactionGroups(reactionGroups);
-    const fetchReactions = vi.fn(() => Promise.resolve(reactions));
 
     const { findByTestId } = renderComponent({
-      componentOverrides: {
-        extractDisplayInfo: ({ user }) => ({
-          id: user?.id,
-          initials: 'QZ',
-          userName: user?.name,
-        }),
-      },
-      handleFetchReactions: fetchReactions,
+      handleFetchReactions: vi.fn(() => Promise.resolve(reactions)),
       reaction_groups: reactionGroups,
       reactions,
     });
 
-    expect(await findByTestId('avatar-fallback')).toHaveTextContent('QZ');
+    expect(await findByTestId('avatar')).not.toHaveAttribute('id');
   });
 
   it('should switch to display users of different reaction type', async () => {

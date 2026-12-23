@@ -127,22 +127,4 @@ describe('Notification', () => {
     expect(message).toHaveAttribute('aria-live', 'assertive');
     expect(message).toHaveAttribute('role', 'alert');
   });
-
-  it('lets metadata.ariaLive polite override the assertive priority of an error', () => {
-    render(
-      <TranslationProvider value={mockTranslationContextValue({ t: mockTranslation })}>
-        <Notification
-          notification={{
-            ...baseNotification,
-            metadata: { ariaLive: 'polite' },
-            severity: 'error',
-          }}
-        />
-      </TranslationProvider>,
-    );
-
-    const message = screen.getByText('Hello');
-    expect(message).toHaveAttribute('aria-live', 'polite');
-    expect(message).toHaveAttribute('role', 'status');
-  });
 });

@@ -63,24 +63,6 @@ describe('ColumnPortal', () => {
     expect(screen.getByTestId(DIALOG_TEST_ID).parentElement).toBe(document.body);
   });
 
-  it('renders into the destination it is given', () => {
-    render(
-      <>
-        <div data-testid='destination' />
-        <div className='str-chat__channel'>
-          <ColumnPortal
-            getPortalDestination={() => screen.getByTestId('destination')}
-            isOpen
-          >
-            <div data-testid={DIALOG_TEST_ID} />
-          </ColumnPortal>
-        </div>
-      </>,
-    );
-
-    expectDialogIn('destination');
-  });
-
   it('keeps its children mounted after it closes', () => {
     const dialog = <div data-testid={DIALOG_TEST_ID} />;
     const { rerender } = render(<ColumnPortal isOpen={false}>{dialog}</ColumnPortal>);

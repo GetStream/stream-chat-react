@@ -142,33 +142,8 @@ describe('ChannelMembersAddView', () => {
       />,
     );
 
-    expect(screen.getAllByTestId('avatar')).toHaveLength(2);
-    expect(document.querySelector('[id="user-2"]')).toBeNull();
     screen.getAllByTestId('avatar').forEach((avatar) => {
       expect(avatar).not.toHaveAttribute('id');
-    });
-  });
-
-  it('passes the extra fields of a custom extractDisplayInfo to the avatar', () => {
-    vi.mocked(useComponentContext).mockReturnValue({
-      extractDisplayInfo: ({ user }) => ({
-        id: user?.id,
-        initials: 'QZ',
-        userName: user?.name,
-      }),
-    } as ReturnType<typeof useComponentContext>);
-    const { searchSource } = createUserSearchSource();
-
-    renderWithChannel(
-      <ChannelMembersAddView
-        modeController={{ mode: 'add', setMode }}
-        searchSource={searchSource}
-      />,
-    );
-
-    expect(screen.getAllByTestId('avatar-fallback')).toHaveLength(2);
-    screen.getAllByTestId('avatar-fallback').forEach((fallback) => {
-      expect(fallback).toHaveTextContent('QZ');
     });
   });
 

@@ -149,65 +149,24 @@ describe('SkipNavigation', () => {
     target.remove();
   });
 
-  it('translates the default link label', () => {
-    const t = vi.fn(translateSkipToTarget);
-
-    render(
-      <TranslationProvider value={mockTranslationContextValue({ t })}>
-        <SkipNavigation targetIds={['#composer']} />
-      </TranslationProvider>,
-    );
-
-    expect(screen.getByRole('link', { name: 'Ir a composer' })).toHaveAttribute(
-      'href',
-      '#composer',
-    );
-    expect(t).toHaveBeenCalledWith(SKIP_TO_TARGET_KEY, 'Skip to {{ targetId }}', {
-      targetId: 'composer',
-    });
-  });
-
-  it('prefers getLinkLabel over the translated default', () => {
-    const t = vi.fn(translateSkipToTarget);
-
-    render(
-      <TranslationProvider value={mockTranslationContextValue({ t })}>
-        <SkipNavigation getLinkLabel={() => 'Custom'} targetIds={['composer']} />
-      </TranslationProvider>,
-    );
-
-    expect(screen.getByRole('link', { name: 'Custom' })).toHaveAttribute(
-      'href',
-      '#composer',
-    );
-    expect(t).not.toHaveBeenCalledWith(
-      SKIP_TO_TARGET_KEY,
-      expect.anything(),
-      expect.anything(),
-    );
-  });
-
-  it('keeps the translated default for a target getLinkLabel returns undefined for', () => {
-    const t = vi.fn(translateSkipToTarget);
+  it('uses the translated default label for a target getLinkLabel returns undefined for', () => {
     const skipLinkLabels: Record<string, string | undefined> = { composer: 'Custom' };
 
     render(
-      <TranslationProvider value={mockTranslationContextValue({ t })}>
+      <TranslationProvider
+        value={mockTranslationContextValue({ t: vi.fn(translateSkipToTarget) })}
+      >
         <SkipNavigation
           getLinkLabel={(targetId) => skipLinkLabels[targetId]}
-          targetIds={['composer', 'main-content']}
+          targetIds={['composer', '#main-content']}
         />
       </TranslationProvider>,
     );
 
-    expect(screen.getByRole('link', { name: 'Custom' })).toHaveAttribute(
-      'href',
-      '#composer',
-    );
-    expect(screen.getByRole('link', { name: 'Ir a main-content' })).toHaveAttribute(
-      'href',
-      '#main-content',
-    );
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Custom',
+      'Ir a main-content',
+    ]);
   });
 
   it('has no accessibility violations', async () => {

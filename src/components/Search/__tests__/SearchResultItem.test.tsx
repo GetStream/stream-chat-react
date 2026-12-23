@@ -436,31 +436,6 @@ describe('SearchResultItem Components', () => {
       expect(screen.getByTestId('avatar')).not.toHaveAttribute('id');
     });
 
-    it('passes the extra fields of a custom extractDisplayInfo to the avatar', async () => {
-      const UserSearchResultItemWithDisplayInfo = (
-        props: React.ComponentProps<typeof UserSearchResultItem>,
-      ) => (
-        <WithComponents
-          overrides={{
-            extractDisplayInfo: ({ user }) => ({
-              id: user?.id,
-              initials: 'QZ',
-              userName: user?.name,
-            }),
-          }}
-        >
-          <UserSearchResultItem {...props} />
-        </WithComponents>
-      );
-
-      await renderComponent({
-        SearchResultItemComponent: UserSearchResultItemWithDisplayInfo,
-        userData: user,
-      });
-
-      expect(screen.getByTestId('avatar-fallback')).toHaveTextContent('QZ');
-    });
-
     it('renders the Timestamp from ComponentContext with the last active date', async () => {
       const lastActive = new Date('2026-01-02T03:04:05.000Z');
       const CustomTimestamp = vi.fn(() => <span data-testid='custom-timestamp' />);

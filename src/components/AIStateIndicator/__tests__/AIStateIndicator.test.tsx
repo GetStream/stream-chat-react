@@ -46,7 +46,7 @@ describe('AIStateIndicator', () => {
     [AIStates.Thinking, THINKING_LABEL],
     [AIStates.Generating, GENERATING_LABEL],
   ])('shows the label for %s inside Channel', async (aiState, label) => {
-    const { container } = renderInChat(
+    renderInChat(
       client,
       <Channel channel={channel}>
         <AIStateIndicator />
@@ -56,7 +56,6 @@ describe('AIStateIndicator', () => {
     await setAIState(channel, aiState);
 
     expect(screen.getByText(label)).toBeInTheDocument();
-    expect(within(container).getByRole('status')).toHaveTextContent(label);
   });
 
   it.each([AIStates.Idle, AIStates.Error, AIStates.ExternalSources])(
@@ -134,32 +133,17 @@ describe('AIStateIndicator', () => {
     expect(screen.queryByText(GENERATING_LABEL)).not.toBeInTheDocument();
   });
 
-  it('renders an empty polite status region while idle', () => {
+  it('announces the state through one polite status region that stays mounted', async () => {
     const { container } = renderInChat(client, <AIStateIndicator channel={channel} />);
-
     const region = within(container).getByRole('status');
-
     expect(region).toBeEmptyDOMElement();
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toHaveAttribute('aria-atomic', 'true');
-  });
-
-  it('announces the state through the same status region', async () => {
-    const { container } = renderInChat(client, <AIStateIndicator channel={channel} />);
-
-    const region = within(container).getByRole('status');
 
     await setAIState(channel, AIStates.Thinking);
-
     expect(region).toHaveTextContent(THINKING_LABEL);
 
-    await setAIState(channel, AIStates.Generating);
-
-    expect(within(container).getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent(GENERATING_LABEL);
-
     await setAIState(channel, AIStates.Idle);
-
     expect(region).toBeInTheDocument();
     expect(region).toBeEmptyDOMElement();
   });

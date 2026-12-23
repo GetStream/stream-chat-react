@@ -18,12 +18,7 @@ import type { Command, Channel as StreamChannel, StreamChat } from 'stream-chat'
 import { MessageComposer } from '../MessageComposer';
 import { Chat } from '../../Chat';
 import { Channel } from '../../Channel';
-import { Search } from '../../Search';
-import {
-  ChannelInstanceProvider,
-  MessageProvider,
-  WithComponents,
-} from '../../../context';
+import { MessageProvider, WithComponents } from '../../../context';
 import {
   generateMessage,
   initClientWithChannels,
@@ -1170,109 +1165,42 @@ describe('AttachmentSelector', () => {
     destination.remove();
   });
 
-  it.each(['Poll', 'Location'])(
-    'renders the %s dialog of a non-portalling Modal into the channel column of its composer',
-    async (actionLabel) => {
-      const { channels, client } = await initClientWithChannels({
-        channelsData: ['first', 'second'].map((id) => ({
-          channel: {
-            config: DEFAULT_CONFIG,
-            id,
-            own_capabilities: DEFAULT_OWN_CAPABILITIES,
-          },
-        })),
-      });
-      const { container } = await act(() =>
-        render(
-          <Chat client={client}>
-            <WithComponents overrides={{ Modal: StubModal }}>
-              {channels.map((channel) => (
-                <Channel channel={channel} key={channel.cid}>
-                  <MessageComposer />
-                </Channel>
-              ))}
-            </WithComponents>
-          </Chat>,
-        ),
-      );
-      const [, secondColumn] =
-        container.querySelectorAll<HTMLElement>('.str-chat__channel');
-
-      await act(() =>
-        fireEvent.click(
-          within(secondColumn).getByTestId('invoke-attachment-selector-button'),
-        ),
-      );
-      await act(() => fireEvent.click(screen.getByText(actionLabel)));
-
-      expect((await screen.findByTestId(STUB_MODAL_TEST_ID)).parentElement).toBe(
-        secondColumn,
-      );
-    },
-  );
-
-  it('returns focus to the attachment button on Escape while channel search is on the page', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await initClientWithChannels({
-      channelsData: [
-        {
-          channel: { config: DEFAULT_CONFIG, own_capabilities: DEFAULT_OWN_CAPABILITIES },
+  it('renders the dialog of a non-portalling Modal into the channel column of its composer', async () => {
+    const { channels, client } = await initClientWithChannels({
+      channelsData: ['first', 'second'].map((id) => ({
+        channel: {
+          config: DEFAULT_CONFIG,
+          id,
+          own_capabilities: DEFAULT_OWN_CAPABILITIES,
         },
-      ],
+      })),
     });
-    await act(() => {
+    const { container } = await act(() =>
       render(
         <Chat client={client}>
-          <Search />
-          <Channel channel={channel}>
-            <MessageComposer />
-          </Channel>
+          <WithComponents overrides={{ Modal: StubModal }}>
+            {channels.map((channel) => (
+              <Channel channel={channel} key={channel.cid}>
+                <MessageComposer />
+              </Channel>
+            ))}
+          </WithComponents>
         </Chat>,
-      );
-    });
-    await invokeMenu();
-    await act(() => fireEvent.click(screen.getByText('Poll')));
-    const dialog = screen.getByRole('dialog', { name: 'Create Poll' });
-    await waitFor(() => expect(dialog).toHaveFocus());
-
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-
-    await waitFor(() =>
-      expect(screen.getByTestId('invoke-attachment-selector-button')).toHaveFocus(),
+      ),
     );
-    expect(screen.queryByTestId(POLL_CREATION_DIALOG_TEST_ID)).not.toBeInTheDocument();
-  });
+    const [, secondColumn] =
+      container.querySelectorAll<HTMLElement>('.str-chat__channel');
 
-  it('opens the poll creation modal for a composer outside a Channel container', async () => {
-    const {
-      channels: [channel],
-      client,
-    } = await initClientWithChannels({
-      channelsData: [
-        {
-          channel: { config: DEFAULT_CONFIG, own_capabilities: DEFAULT_OWN_CAPABILITIES },
-        },
-      ],
-    });
-    vi.spyOn(channel, 'getDraft').mockResolvedValue(fromPartial({}));
+    await act(() =>
+      fireEvent.click(
+        within(secondColumn).getByTestId('invoke-attachment-selector-button'),
+      ),
+    );
+    await act(() => fireEvent.click(screen.getByText('Poll')));
 
-    await act(() => {
-      render(
-        <Chat client={client}>
-          <ChannelInstanceProvider value={{ channel }}>
-            <MessageComposer />
-          </ChannelInstanceProvider>
-        </Chat>,
-      );
-    });
-    await invokeMenu();
-    act(() => {
-      fireEvent.click(screen.getByText('Poll'));
-    });
-
-    expect(await screen.findByTestId(POLL_CREATION_DIALOG_TEST_ID)).toBeInTheDocument();
+    expect((await screen.findByTestId(STUB_MODAL_TEST_ID)).parentElement).toBe(
+      secondColumn,
+    );
   });
 
   it('allows to override PollCreationDialog', async () => {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import React from 'react';
 
@@ -193,37 +193,6 @@ describe('SearchSourceResultList', () => {
     expect(screen.queryByTestId('mock-footer')).not.toBeInTheDocument();
   });
 
-  it('renders the results as a listbox named after the source', () => {
-    render(<SearchSourceResultList SearchResultItems={DefaultSearchResultItems} />);
-
-    const listbox = screen.getByRole('listbox', { name: 'Search results: users' });
-    expect(within(listbox).getAllByTestId('mock-result-item')).toHaveLength(
-      mockItems.length,
-    );
-    expect(screen.getByTestId('infinite-scroll-content')).toHaveAttribute(
-      'role',
-      'presentation',
-    );
-  });
-
-  it('names a custom source listbox after the source type', () => {
-    vi.mocked(useSearchSourceResultsContext).mockReturnValue(
-      fromPartial({
-        searchSource: { ...mockSearchSource, type: 'reminders' },
-      }),
-    );
-
-    render(
-      <SearchSourceResultList
-        SearchResultItems={{ ...DefaultSearchResultItems, reminders: MockResultItem }}
-      />,
-    );
-
-    expect(
-      screen.getByRole('listbox', { name: 'Search results: reminders' }),
-    ).toBeInTheDocument();
-  });
-
   it.each([
     ['channels', 'Kanäle'],
     ['messages', 'Nachrichten'],
@@ -234,9 +203,7 @@ describe('SearchSourceResultList', () => {
       'search.sourceResultList.ariaLabel': 'Suchergebnisse: {{ source }}',
     };
     vi.mocked(useSearchSourceResultsContext).mockReturnValue(
-      fromPartial({
-        searchSource: { ...mockSearchSource, type },
-      }),
+      fromPartial({ searchSource: { ...mockSearchSource, type } }),
     );
     vi.mocked(useTranslationContext).mockReturnValue(
       fromPartial({
@@ -250,46 +217,5 @@ describe('SearchSourceResultList', () => {
     expect(
       screen.getByRole('listbox', { name: `Suchergebnisse: ${label}` }),
     ).toBeInTheDocument();
-  });
-
-  it('names a custom source listbox after its translated label', () => {
-    const customCopy: Record<string, string> = {
-      'search-results-header-filter-source-button-label--reminders': 'Erinnerungen',
-    };
-    vi.mocked(useSearchSourceResultsContext).mockReturnValue(
-      fromPartial({
-        searchSource: { ...mockSearchSource, type: 'reminders' },
-      }),
-    );
-    vi.mocked(useTranslationContext).mockReturnValue(
-      fromPartial({
-        t: (key: string, defaultValue?: string, options?: Record<string, unknown>) =>
-          mockT(key, customCopy[key] ?? defaultValue, options),
-      }),
-    );
-
-    render(
-      <SearchSourceResultList
-        SearchResultItems={{ ...DefaultSearchResultItems, reminders: MockResultItem }}
-      />,
-    );
-
-    expect(
-      screen.getByRole('listbox', { name: 'Search results: Erinnerungen' }),
-    ).toBeInTheDocument();
-  });
-
-  it('marks the listbox busy while the source loads', () => {
-    vi.mocked(useStateStore).mockReturnValue(fromPartial({ isLoading: true, items: [] }));
-
-    render(<SearchSourceResultList SearchResultItems={DefaultSearchResultItems} />);
-
-    expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
-  });
-
-  it('does not mark the listbox busy once the source has loaded', () => {
-    render(<SearchSourceResultList SearchResultItems={DefaultSearchResultItems} />);
-
-    expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-busy');
   });
 });

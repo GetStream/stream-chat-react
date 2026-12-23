@@ -237,143 +237,43 @@ describe('NotificationAnnouncer', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('announces an error in the polite region when metadata.ariaLive is polite', () => {
-    const { rerender } = renderNotificationAnnouncer();
-
-    currentNotifications = [
-      {
-        ...notificationBase,
-        id: 'polite-error',
-        message: 'Request failed',
-        metadata: { ariaLive: 'polite' },
-        severity: 'error',
-      },
-    ];
-
-    rerender(notificationAnnouncerTree());
-
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Error notification: Request failed',
-    );
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-  });
-
   it.each([
-    ['error', 'a11y.notificationAnnouncements.error.ariaLabel', 'alert'],
-    ['info', 'a11y.notificationAnnouncements.info.ariaLabel', 'status'],
-    ['success', 'a11y.notificationAnnouncements.success.ariaLabel', 'status'],
-    ['warning', 'a11y.notificationAnnouncements.warning.ariaLabel', 'status'],
-    ['loading', 'a11y.notificationAnnouncements.notification.ariaLabel', 'status'],
-  ] as const)(
-    'translates the prefix of a %s notification',
-    (severity, translationKey, regionRole) => {
-      const translate = ((key: string, ...rest: unknown[]) =>
-        key === translationKey
-          ? mockT(key, 'Übersetzt: {{ message }}', rest[1] as Record<string, unknown>)
-          : (mockT as (...args: unknown[]) => string)(key, ...rest)) as typeof mockT;
-      const buildNotificationAnnouncement = vi
-        .fn<NotificationAnnouncementBuilder>()
-        .mockImplementation(({ defaultMessage }) => defaultMessage);
-      const translatedTree = () => (
-        <TranslationProvider value={mockTranslationContextValue({ t: translate })}>
+    ['error', 'error', 'Error notification: Synced'],
+    ['info', 'info', 'Info notification: Synced'],
+    ['success', 'success', 'Success notification: Synced'],
+    ['warning', 'warning', 'Warning notification: Synced'],
+    ['loading', 'notification', 'Notification: Synced'],
+    [undefined, 'notification', 'Notification: Synced'],
+  ])(
+    'announces a notification of severity %s with its translatable prefix',
+    (severity, translationKeyName, expectedMessage) => {
+      const t = vi.fn(mockT);
+      const tree = () => (
+        <TranslationProvider
+          value={mockTranslationContextValue({ t: t as unknown as typeof mockT })}
+        >
           <AriaLiveAnnouncerProvider>
-            <NotificationAnnouncer
-              buildNotificationAnnouncement={buildNotificationAnnouncement}
-            />
+            <NotificationAnnouncer />
             <AriaLiveOutlet />
           </AriaLiveAnnouncerProvider>
         </TranslationProvider>
       );
-      const { rerender } = render(translatedTree());
+      const { rerender } = render(tree());
 
-      currentNotifications = [
-        {
-          ...notificationBase,
-          id: `translated-${severity}`,
-          message: 'Request failed',
-          severity,
-        },
-      ];
-
-      rerender(translatedTree());
-
+      currentNotifications = [{ ...notificationBase, message: 'Synced', severity }];
+      rerender(tree());
       act(() => {
         vi.advanceTimersByTime(60);
       });
 
-      expect(buildNotificationAnnouncement).toHaveBeenCalledWith(
-        expect.objectContaining({ defaultMessage: 'Übersetzt: Request failed' }),
+      expect(
+        screen.getByRole(severity === 'error' ? 'alert' : 'status'),
+      ).toHaveTextContent(expectedMessage);
+      expect(t).toHaveBeenCalledWith(
+        `a11y.notificationAnnouncements.${translationKeyName}.ariaLabel`,
+        expect.any(String),
+        { message: 'Synced' },
       );
-      expect(screen.getByRole(regionRole)).toHaveTextContent('Übersetzt: Request failed');
     },
   );
-
-  it.each([
-    ['info', 'Info notification: Synced'],
-    ['success', 'Success notification: Synced'],
-    ['warning', 'Warning notification: Synced'],
-  ])('keeps the English prefix for a %s notification', (severity, expectedMessage) => {
-    const { rerender } = renderNotificationAnnouncer();
-
-    currentNotifications = [
-      { ...notificationBase, id: `known-${severity}`, message: 'Synced', severity },
-    ];
-
-    rerender(notificationAnnouncerTree());
-
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-
-    expect(screen.getByRole('status')).toHaveTextContent(expectedMessage);
-  });
-
-  it('uses the generic prefix for a severity without its own wording, such as loading', () => {
-    const { rerender } = renderNotificationAnnouncer();
-
-    currentNotifications = [
-      {
-        ...notificationBase,
-        id: 'loading-1',
-        message: 'Waiting for network...',
-        severity: 'loading',
-      },
-    ];
-
-    rerender(notificationAnnouncerTree());
-
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Notification: Waiting for network...',
-    );
-    expect(screen.getByRole('status')).not.toHaveTextContent('Loading notification');
-  });
-
-  it('uses the generic prefix without a severity', () => {
-    const { rerender } = renderNotificationAnnouncer();
-
-    currentNotifications = [
-      {
-        ...notificationBase,
-        id: 'no-severity',
-        message: 'Saved',
-        severity: undefined,
-      },
-    ];
-
-    rerender(notificationAnnouncerTree());
-
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-
-    expect(screen.getByRole('status')).toHaveTextContent('Notification: Saved');
-  });
 });

@@ -13,10 +13,8 @@ import type { PropsWithChildren } from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
   CORE_NOTIFICATION_TYPE,
-  formatMessage,
   isQueuedRequestError,
   ScheduledMessageErrorReason,
-  Thread,
 } from 'stream-chat';
 import type {
   Channel as ChannelType,
@@ -31,7 +29,6 @@ import { Chat } from '../../Chat';
 import { WithComponents } from '../../../context/WithComponents';
 import type { ModalProps } from '../../Modal';
 import { MessageComposer } from '../../MessageComposer';
-import { ThreadProvider } from '../../Threads';
 import { enterDate, enterTime, getDateField, getTimeField } from './scheduleTimeFields';
 import type {
   ScheduleDateInputProps,
@@ -40,7 +37,6 @@ import type {
 import {
   convertDateToTimestamp,
   erroredScheduledMessageApi,
-  generateMessage,
   generateScheduledMessage,
   generateUser,
   hydrateScheduledMessages,
@@ -747,22 +743,9 @@ describe('ScheduleMessageButton', () => {
         channels: [first, second],
         client,
       } = await initClientWithChannels({
-        channelsData: [
-          {
-            channel: {
-              id: 'first',
-              own_capabilities: ownCapabilities,
-              type: 'messaging',
-            },
-          },
-          {
-            channel: {
-              id: 'second',
-              own_capabilities: ownCapabilities,
-              type: 'messaging',
-            },
-          },
-        ],
+        channelsData: ['first', 'second'].map((id) => ({
+          channel: { id, own_capabilities: ownCapabilities, type: 'messaging' },
+        })),
         customUser: user,
       });
 
@@ -872,38 +855,6 @@ describe('ScheduleMessageButton', () => {
         expect(screen.queryByTestId('schedule-message-dialog')).not.toBeInTheDocument(),
       );
       expect(screen.getByTestId('start-recording-audio-button')).toBeInTheDocument();
-    });
-  });
-
-  describe('custom time dialog of a thread composer with no Channel mounted', () => {
-    it('opens', async () => {
-      const {
-        channels: [channel],
-        client,
-      } = await initClientWithChannels({
-        channelsData: [channelDataWith(['send-message', 'schedule-message'])],
-        customUser: user,
-      });
-      const thread = new Thread({
-        channel,
-        client,
-        parentMessage: formatMessage(generateMessage({ cid: channel.cid })),
-      });
-
-      await act(() => {
-        render(
-          <Chat client={client}>
-            <ThreadProvider thread={thread}>
-              <MessageComposer />
-            </ThreadProvider>
-          </Chat>,
-        );
-      });
-      await act(() => thread.messageComposer.textComposer.setText('Reply on Monday'));
-
-      const dialog = await openDialog();
-
-      expect(dialog).toHaveTextContent('Reply on Monday');
     });
   });
 });

@@ -1,64 +1,25 @@
+import { fromPartial } from '@total-typescript/shoehorn';
 import type { Notification } from 'stream-chat';
 
 import { getNotificationAriaLivePriority } from '../utils';
 
-const notificationBase: Notification = {
-  createdAt: Date.now(),
-  id: 'notification-id',
-  message: 'Notification message',
-  origin: { emitter: 'test' },
-  severity: 'info',
-};
-
 describe('getNotificationAriaLivePriority', () => {
-  it('is assertive for an error notification', () => {
-    expect(
-      getNotificationAriaLivePriority({ ...notificationBase, severity: 'error' }),
-    ).toBe('assertive');
-  });
+  it.each([
+    { expected: 'assertive', severity: 'error' },
+    { expected: 'polite', severity: 'warning' },
+    { expected: 'polite', severity: undefined },
+    { ariaLive: 'assertive', expected: 'assertive', severity: 'success' },
+    { ariaLive: 'polite', expected: 'polite', severity: 'error' },
+    { ariaLive: 'off', expected: 'assertive', severity: 'error' },
+  ])(
+    'is $expected for severity $severity with metadata.ariaLive $ariaLive',
+    ({ ariaLive, expected, severity }) => {
+      const notification = fromPartial<Notification>({
+        metadata: { ariaLive },
+        severity,
+      });
 
-  it.each(['info', 'loading', 'success', 'warning', 'custom'])(
-    'is polite for a %s notification',
-    (severity) => {
-      expect(getNotificationAriaLivePriority({ ...notificationBase, severity })).toBe(
-        'polite',
-      );
+      expect(getNotificationAriaLivePriority(notification)).toBe(expected);
     },
   );
-
-  it('is polite for a notification without a severity', () => {
-    expect(
-      getNotificationAriaLivePriority({ ...notificationBase, severity: undefined }),
-    ).toBe('polite');
-  });
-
-  it('lets metadata.ariaLive assertive override a polite severity', () => {
-    expect(
-      getNotificationAriaLivePriority({
-        ...notificationBase,
-        metadata: { ariaLive: 'assertive' },
-        severity: 'success',
-      }),
-    ).toBe('assertive');
-  });
-
-  it('lets metadata.ariaLive polite override the error severity', () => {
-    expect(
-      getNotificationAriaLivePriority({
-        ...notificationBase,
-        metadata: { ariaLive: 'polite' },
-        severity: 'error',
-      }),
-    ).toBe('polite');
-  });
-
-  it('ignores a metadata.ariaLive value that is not a live priority', () => {
-    expect(
-      getNotificationAriaLivePriority({
-        ...notificationBase,
-        metadata: { ariaLive: 'off' },
-        severity: 'error',
-      }),
-    ).toBe('assertive');
-  });
 });

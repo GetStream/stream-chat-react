@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { UserSearchSource } from 'stream-chat';
@@ -49,21 +49,13 @@ const renderUserResults = async ({ isLoading = false } = {}) => {
 };
 
 describe('SearchSourceResultList accessibility', () => {
-  it('places every user result option inside the source listbox', async () => {
-    await renderUserResults();
-
-    const listbox = screen.getByRole('listbox', { name: 'Search results: users' });
-    const options = screen.getAllByRole('option');
-
-    expect(options).toHaveLength(USER_COUNT);
-    options.forEach((option) => {
-      expect(option.closest('[role="listbox"]')).toBe(listbox);
-    });
-  });
-
-  it('has no axe violations with user results', async () => {
+  it('places every user result option inside the listbox of its source', async () => {
     const { container } = await renderUserResults();
 
+    const listbox = screen.getByRole('listbox', { name: 'Search results: users' });
+
+    expect(within(listbox).getAllByRole('option')).toHaveLength(USER_COUNT);
+    expect(listbox.firstElementChild).toHaveAttribute('role', 'presentation');
     expect(await axe(container)).toHaveNoViolations();
   });
 

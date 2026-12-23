@@ -115,13 +115,6 @@ const messages: MessageResponse[] = [
 
 const channel = fromPartial<Channel>({ cid: 'messaging:test-channel' });
 
-const componentContext = {
-  BaseImage: (props: React.ComponentProps<'img'>) => <img {...props} />,
-  Gallery: () => <div data-testid='gallery' />,
-  Modal: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
-    open ? <div data-testid='media-viewer'>{children}</div> : null,
-} as unknown as ReturnType<typeof useComponentContext>;
-
 const renderView = () =>
   render(
     <ChannelDetailProvider channel={channel}>
@@ -146,7 +139,12 @@ describe('ChannelMediaView', () => {
       client: { userID: 'user-1' },
     } as ReturnType<typeof useChatContext>);
 
-    vi.mocked(useComponentContext).mockReturnValue(componentContext);
+    vi.mocked(useComponentContext).mockReturnValue({
+      BaseImage: (props: React.ComponentProps<'img'>) => <img {...props} />,
+      Gallery: () => <div data-testid='gallery' />,
+      Modal: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
+        open ? <div data-testid='media-viewer'>{children}</div> : null,
+    } as unknown as ReturnType<typeof useComponentContext>);
 
     vi.mocked(useStateStore).mockReturnValue({
       hasNext: false,
@@ -188,37 +186,11 @@ describe('ChannelMediaView', () => {
     expect(screen.getByText('00:08')).toBeInTheDocument();
   });
 
-  it("does not use the sender's id as a DOM id for media items from one user", () => {
-    vi.mocked(useStateStore).mockReturnValue({
-      hasNext: false,
-      isLoading: false,
-      messages: messages.map((message) => ({ ...message, user: messages[0].user })),
-    });
-
-    const { container } = renderView();
-
-    expect(screen.getAllByTestId('avatar')).toHaveLength(2);
-    expect(container.querySelector('[id="user-1"]')).toBeNull();
-    screen.getAllByTestId('avatar').forEach((avatar) => {
-      expect(avatar).not.toHaveAttribute('id');
-    });
-  });
-
-  it('passes the extra fields of a custom extractDisplayInfo to the avatar', () => {
-    vi.mocked(useComponentContext).mockReturnValue({
-      ...componentContext,
-      extractDisplayInfo: ({ user }) => ({
-        id: user?.id,
-        initials: 'QZ',
-        userName: user?.name,
-      }),
-    } as ReturnType<typeof useComponentContext>);
-
+  it("does not use the sender's id as the avatar's DOM id", () => {
     renderView();
 
-    expect(screen.getAllByTestId('avatar-fallback')).toHaveLength(2);
-    screen.getAllByTestId('avatar-fallback').forEach((fallback) => {
-      expect(fallback).toHaveTextContent('Q');
+    screen.getAllByTestId('avatar').forEach((avatar) => {
+      expect(avatar).not.toHaveAttribute('id');
     });
   });
 
