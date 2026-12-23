@@ -11,6 +11,7 @@ import {
 
 import { DraggableDialog } from '../DraggableDialog';
 import { SearchableSelect, type SearchableSelectOption } from '../../SearchableSelect';
+import { ChannelTypeConfigPanel, type ServerSideOutcome } from './ChannelTypeConfigPanel';
 import { createServerSideClient, verifyServerSideClient } from './serverSideClient';
 import {
   type ChannelMemberSummary,
@@ -56,6 +57,13 @@ const StepHeading = ({ index, title }: { index: number; title: string }) => (
   </div>
 );
 
+type ServerSideClientTab = 'channel-types' | 'requests';
+
+const tabs: { label: string; value: ServerSideClientTab }[] = [
+  { label: 'Requests', value: 'requests' },
+  { label: 'Channel types', value: 'channel-types' },
+];
+
 const entityOptions: SearchableSelectOption<ServerSideEntity>[] = serverSideEntities.map(
   ({ label, value }) => ({ label, value }),
 );
@@ -73,6 +81,7 @@ export const ServerSideClientPromptDialog = ({
   const dialogIsOpen = useDialogIsOpen(serverSideClientPromptDialogId, dialogManager?.id);
 
   const [secret, setSecret] = useState('');
+  const [activeTab, setActiveTab] = useState<ServerSideClientTab>('requests');
   const [entity, setEntity] = useState<ServerSideEntity>('channel');
   const [cid, setCid] = useState('');
   const [methodId, setMethodId] = useState('');
@@ -159,6 +168,7 @@ export const ServerSideClientPromptDialog = ({
 
   const resetState = useCallback(() => {
     setSecret('');
+    setActiveTab('requests');
     setEntity('channel');
     setCid('');
     setMethodId('');
@@ -284,6 +294,41 @@ export const ServerSideClientPromptDialog = ({
     setRunError(null);
   }, [selectedMethod]);
 
+  // Outcomes surface inside this dialog rather than over the channel (see the list at the bottom).
+  const notifyOutcome = useCallback(
+    ({ entity: outcomeEntity, error, operation }: ServerSideOutcome) => {
+      if (error === undefined) {
+        addNotification({
+          duration: 4000,
+          emitter: serverSideClientEmitter,
+          incident: {
+            domain: 'api',
+            entity: outcomeEntity,
+            operation,
+            status: 'success',
+          },
+          message: `${operation} succeeded`,
+          severity: 'success',
+          targetPanels: ['modal'],
+        });
+        return;
+      }
+
+      const message = toMessage(error);
+      addNotification({
+        // Stays until dismissed — a failure message is worth reading.
+        duration: 0,
+        emitter: serverSideClientEmitter,
+        error: error instanceof Error ? error : new Error(message),
+        incident: { domain: 'api', entity: outcomeEntity, operation, status: 'failed' },
+        message: `${operation} failed — ${message}`,
+        severity: 'error',
+        targetPanels: ['modal'],
+      });
+    },
+    [addNotification],
+  );
+
   const run = useCallback(async () => {
     if (!selectedMethod) return;
 
@@ -306,41 +351,18 @@ export const ServerSideClientPromptDialog = ({
       });
 
       setResult(JSON.stringify(response, null, 2));
-      addNotification({
-        duration: 4000,
-        emitter: serverSideClientEmitter,
-        incident: {
-          domain: 'api',
-          entity: selectedMethod.entity,
-          operation: selectedMethod.id,
-          status: 'success',
-        },
-        message: `${selectedMethod.id} succeeded`,
-        severity: 'success',
-        targetPanels: ['modal'],
-      });
+      notifyOutcome({ entity: selectedMethod.entity, operation: selectedMethod.id });
     } catch (error) {
-      const message = toMessage(error);
-      setRunError(message);
-      addNotification({
-        // Stays until dismissed — a failure message is worth reading.
-        duration: 0,
-        emitter: serverSideClientEmitter,
-        error: error instanceof Error ? error : new Error(message),
-        incident: {
-          domain: 'api',
-          entity: selectedMethod.entity,
-          operation: selectedMethod.id,
-          status: 'failed',
-        },
-        message: `${selectedMethod.id} failed — ${message}`,
-        severity: 'error',
-        targetPanels: ['modal'],
+      setRunError(toMessage(error));
+      notifyOutcome({
+        entity: selectedMethod.entity,
+        error,
+        operation: selectedMethod.id,
       });
     } finally {
       setIsRunning(false);
     }
-  }, [addNotification, cid, entity, getServerClient, payload, selectedMethod]);
+  }, [cid, entity, getServerClient, notifyOutcome, payload, selectedMethod]);
 
   const hasSecret = !!secret.trim();
   const needsCid = entity === 'channel';
@@ -409,109 +431,157 @@ export const ServerSideClientPromptDialog = ({
             </p>
           </section>
 
-          <section className='app__server-client-dialog__step'>
-            <StepHeading index={2} title='Entity' />
-            <Field label='Entity type'>
-              <SearchableSelect
-                onChange={setEntity}
-                options={entityOptions}
-                searchPlaceholder='Search entities'
-                value={entity}
-              />
-            </Field>
-            {needsCid && (
-              <Field
-                hint='Lists the channels this client has loaded. Type any other CID to target a channel that is not in the list.'
-                label='Channel CID'
+          <div
+            aria-label='Server-side client tools'
+            className='app__server-client-dialog__tabs'
+            role='tablist'
+          >
+            {tabs.map((tab) => (
+              <button
+                aria-selected={activeTab === tab.value}
+                className='app__server-client-dialog__tab'
+                key={tab.value}
+                onClick={() => setActiveTab(tab.value)}
+                role='tab'
+                type='button'
               >
-                <SearchableSelect
-                  allowCustomValue
-                  emptyLabel='Select a channel…'
-                  onChange={setCid}
-                  options={channelOptions}
-                  searchPlaceholder='Search channels or type a CID'
-                  value={cid}
-                />
-              </Field>
-            )}
-          </section>
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-          <section className='app__server-client-dialog__step'>
-            <StepHeading index={3} title='Method' />
-            <Field
-              hint={selectedMethod?.description}
-              label={`Method (${methods.length} available)`}
+          {/* Hidden rather than unmounted, so switching tabs keeps the loaded configuration and
+              unsaved edits. Closing the dialog unmounts it, which drops both. */}
+          {dialogIsOpen && (
+            <div
+              className='app__server-client-dialog__tab-content'
+              hidden={activeTab !== 'channel-types'}
             >
-              <SearchableSelect
-                emptyLabel={methods.length ? 'Select a method…' : 'No methods registered'}
-                onChange={selectMethod}
-                options={methodOptions}
-                searchPlaceholder='Search methods'
-                value={methodId}
+              <ChannelTypeConfigPanel
+                getServerClient={getServerClient}
+                hasSecret={hasSecret}
+                onOutcome={notifyOutcome}
               />
-            </Field>
-          </section>
+            </div>
+          )}
 
-          <section className='app__server-client-dialog__step'>
-            <StepHeading index={4} title='Payload' />
-            {selectedMethod?.targetsMember && (
-              <Field
-                hint={`Writes \`${MEMBER_USER_ID_KEY}\` into the payload below. Lists members of the selected channel that this app has already loaded — fetch the rest with the button, or type a raw user id.`}
-                label='Member'
-              >
-                <SearchableSelect
-                  allowCustomValue
-                  emptyLabel='Select a member…'
-                  onChange={selectMember}
-                  options={memberOptions}
-                  searchPlaceholder='Search members or type a user id'
-                  value={payloadUserId}
-                />
-                <div className='app__server-client-dialog__inline-actions'>
-                  <Prompt.FooterControlsButtonSecondary
-                    disabled={!hasSecret || !cid.trim() || isFetchingMembers}
-                    onClick={loadMembers}
+          {activeTab === 'requests' && (
+            <>
+              <section className='app__server-client-dialog__step'>
+                <StepHeading index={2} title='Entity' />
+                <Field label='Entity type'>
+                  <SearchableSelect
+                    onChange={setEntity}
+                    options={entityOptions}
+                    searchPlaceholder='Search entities'
+                    value={entity}
+                  />
+                </Field>
+                {needsCid && (
+                  <Field
+                    hint='Lists the channels this client has loaded. Type any other CID to target a channel that is not in the list.'
+                    label='Channel CID'
                   >
-                    {isFetchingMembers ? 'Fetching…' : 'Fetch members'}
-                  </Prompt.FooterControlsButtonSecondary>
-                  <span className='app__server-client-dialog__note'>
-                    {memberOptions.length
-                      ? `${memberOptions.length} member${memberOptions.length === 1 ? '' : 's'} listed`
-                      : 'No members loaded yet'}
-                  </span>
-                </div>
-                {memberError && (
-                  <p className='app__server-client-dialog__error'>{memberError}</p>
+                    <SearchableSelect
+                      allowCustomValue
+                      emptyLabel='Select a channel…'
+                      onChange={setCid}
+                      options={channelOptions}
+                      searchPlaceholder='Search channels or type a CID'
+                      value={cid}
+                    />
+                  </Field>
                 )}
-              </Field>
-            )}
-            <textarea
-              className='app__server-client-dialog__textarea'
-              disabled={!selectedMethod}
-              onChange={(event) => setPayload(event.target.value)}
-              rows={10}
-              spellCheck={false}
-              value={payload}
-            />
-            {runError && <p className='app__server-client-dialog__error'>{runError}</p>}
-            {result && <pre className='app__server-client-dialog__result'>{result}</pre>}
-          </section>
+              </section>
+
+              <section className='app__server-client-dialog__step'>
+                <StepHeading index={3} title='Method' />
+                <Field
+                  hint={selectedMethod?.description}
+                  label={`Method (${methods.length} available)`}
+                >
+                  <SearchableSelect
+                    emptyLabel={
+                      methods.length ? 'Select a method…' : 'No methods registered'
+                    }
+                    onChange={selectMethod}
+                    options={methodOptions}
+                    searchPlaceholder='Search methods'
+                    value={methodId}
+                  />
+                </Field>
+              </section>
+
+              <section className='app__server-client-dialog__step'>
+                <StepHeading index={4} title='Payload' />
+                {selectedMethod?.targetsMember && (
+                  <Field
+                    hint={`Writes \`${MEMBER_USER_ID_KEY}\` into the payload below. Lists members of the selected channel that this app has already loaded — fetch the rest with the button, or type a raw user id.`}
+                    label='Member'
+                  >
+                    <SearchableSelect
+                      allowCustomValue
+                      emptyLabel='Select a member…'
+                      onChange={selectMember}
+                      options={memberOptions}
+                      searchPlaceholder='Search members or type a user id'
+                      value={payloadUserId}
+                    />
+                    <div className='app__server-client-dialog__inline-actions'>
+                      <Prompt.FooterControlsButtonSecondary
+                        disabled={!hasSecret || !cid.trim() || isFetchingMembers}
+                        onClick={loadMembers}
+                      >
+                        {isFetchingMembers ? 'Fetching…' : 'Fetch members'}
+                      </Prompt.FooterControlsButtonSecondary>
+                      <span className='app__server-client-dialog__note'>
+                        {memberOptions.length
+                          ? `${memberOptions.length} member${memberOptions.length === 1 ? '' : 's'} listed`
+                          : 'No members loaded yet'}
+                      </span>
+                    </div>
+                    {memberError && (
+                      <p className='app__server-client-dialog__error'>{memberError}</p>
+                    )}
+                  </Field>
+                )}
+                <textarea
+                  className='app__server-client-dialog__textarea'
+                  disabled={!selectedMethod}
+                  onChange={(event) => setPayload(event.target.value)}
+                  rows={10}
+                  spellCheck={false}
+                  value={payload}
+                />
+                {runError && (
+                  <p className='app__server-client-dialog__error'>{runError}</p>
+                )}
+                {result && (
+                  <pre className='app__server-client-dialog__result'>{result}</pre>
+                )}
+              </section>
+            </>
+          )}
         </div>
       </Prompt.Body>
       <Prompt.Footer className='app__server-client-dialog__footer'>
         <Prompt.FooterControls className='app__server-client-dialog__footer-controls'>
-          <Prompt.FooterControlsButtonSecondary
-            disabled={!selectedMethod}
-            onClick={resetPayload}
-          >
-            Reset payload
-          </Prompt.FooterControlsButtonSecondary>
+          {activeTab === 'requests' && (
+            <Prompt.FooterControlsButtonSecondary
+              disabled={!selectedMethod}
+              onClick={resetPayload}
+            >
+              Reset payload
+            </Prompt.FooterControlsButtonSecondary>
+          )}
           <Prompt.FooterControlsButtonSecondary onClick={dialog.close}>
             Close
           </Prompt.FooterControlsButtonSecondary>
-          <Prompt.FooterControlsButtonPrimary disabled={!canRun} onClick={run}>
-            {isRunning ? 'Running…' : 'Run'}
-          </Prompt.FooterControlsButtonPrimary>
+          {activeTab === 'requests' && (
+            <Prompt.FooterControlsButtonPrimary disabled={!canRun} onClick={run}>
+              {isRunning ? 'Running…' : 'Run'}
+            </Prompt.FooterControlsButtonPrimary>
+          )}
         </Prompt.FooterControls>
       </Prompt.Footer>
       {/* Run outcomes surface inside this dialog rather than over the channel. Scoped by emitter:

@@ -19,7 +19,15 @@ export type ChatViewLayoutViewState = {
   availableSlots: SlotName[];
   hiddenSlots: Record<SlotName, boolean | undefined>;
   slotBindings: Record<SlotName, LayoutSlotBinding | undefined>;
+  /**
+   * Per-slot back history, oldest first: an open that replaces a slot's binding adds the replaced
+   * one. When the built-in layout controller adds an entry, it keeps the newest 50.
+   */
   slotHistory: Record<SlotName, LayoutSlotBinding[] | undefined>;
+  /**
+   * Per-slot forward history, filled by `goBack` with the next binding last. When the built-in
+   * layout controller adds an entry, it keeps the newest 50.
+   */
   slotForwardHistory: Record<SlotName, LayoutSlotBinding[] | undefined>;
   /**
    * Per-slot layers stacked above the base `slotBindings[slot]`, bottom layer first. While a slot
@@ -107,11 +115,24 @@ export type DeserializeLayoutEntityBinding = (
 ) => LayoutSlotBinding | undefined;
 
 export type SerializeLayoutStateOptions = {
+  /**
+   * The most entries saved for each slot's back and forward history, the newest kept, before
+   * `serializeEntityBinding` runs; an entry it leaves out still counts, and `0` saves none.
+   * Defaults to 50, which a negative or invalid value also gets; a fraction is rounded down.
+   */
+  historyLimit?: number;
   serializeEntityBinding?: SerializeLayoutEntityBinding;
 };
 
 export type RestoreLayoutStateOptions = {
   deserializeEntityBinding?: DeserializeLayoutEntityBinding;
+  /**
+   * The most entries restored for each slot's back and forward history, the newest kept, before
+   * `deserializeEntityBinding` runs; an entry it leaves out still counts, and `0` restores none.
+   * Defaults to 50, which a negative or invalid value also gets; above 50, the built-in layout
+   * controller cuts a list to the newest 50 when it next adds an entry to that list.
+   */
+  historyLimit?: number;
 };
 
 /**

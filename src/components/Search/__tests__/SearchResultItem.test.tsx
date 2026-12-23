@@ -38,7 +38,9 @@ const directMessagingChannelType = 'X';
 
 // Selection opens the channel in the workspace; the item's "active" highlight comes from
 // isChannelActive (stubbed inactive here).
-vi.mock('../../../context', async (importOriginal) => ({
+// The leaf module, not the `context` barrel: the barrel is in an import cycle with the components
+// barrel, so a module first loaded inside that cycle would keep the unmocked hook.
+vi.mock('../../../context/WorkspaceNavigationContext', async (importOriginal) => ({
   ...((await importOriginal()) as object),
   useWorkspaceNavigation: () => ({
     isChannelActive: () => false,
@@ -179,9 +181,37 @@ describe('SearchResultItem Components', () => {
               originalError: error,
               type: 'api:channel:watch:failed',
             }),
+            origin: expect.objectContaining({ emitter: 'ChannelSearchResultItem' }),
           }),
         ),
       );
+      expect(client.notifications.notifications.map(({ message }) => message)).toEqual([
+        'Failed to load the channel',
+      ]);
+    });
+
+    it('shows no "Opening…" while a slow watch runs', async () => {
+      const channelSearchData = generateChannel();
+      const { client } = await renderComponent({
+        channelSearchData,
+        SearchResultItemComponent,
+      });
+      const channel = client.channelManager.get(channelSearchData.channel.cid);
+      if (!channel) throw new Error('the result channel is not stored');
+      channel.watchStatus = ChannelWatchStatus.NotWatching;
+      const watch = vi.spyOn(channel, 'watch').mockReturnValue(new Promise(() => null));
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByTestId(CHANNEL_PREVIEW_BUTTON_TEST_ID));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(client.notifications.notifications).toEqual([]);
     });
 
     it('sends no watch query for an opened channel already watched and loaded', async () => {
@@ -488,9 +518,36 @@ describe('SearchResultItem Components', () => {
               originalError: error,
               type: 'api:channel:watch:failed',
             }),
+            origin: expect.objectContaining({ emitter: 'UserSearchResultItem' }),
           }),
         ),
       );
+      expect(client.notifications.notifications.map(({ message }) => message)).toEqual([
+        'Failed to load the channel',
+      ]);
+      watch.mockRestore();
+    });
+
+    it('shows no "Opening…" while a slow watch runs', async () => {
+      const { client } = await renderComponent({
+        SearchResultItemComponent,
+        userData: user,
+      });
+      const watch = vi
+        .spyOn(Channel.prototype, 'watch')
+        .mockReturnValue(new Promise(() => null));
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByRole('option'));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(client.notifications.notifications).toEqual([]);
       watch.mockRestore();
     });
 

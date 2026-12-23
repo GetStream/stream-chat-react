@@ -12,8 +12,11 @@ import {
 } from '../../../mock-builders';
 import {
   areMessagePropsEqual,
+  areMessageUIPropsEqual,
+  formatPlayedCount,
   getImages,
   getNonImageAttachments,
+  getPlayedCount,
   getReadByTooltipText,
   isMessageBlocked,
   isUserMuted,
@@ -142,6 +145,31 @@ describe('Message utils', () => {
               message: { ...message, updated_at: (message.updated_at as number) + 1e9 },
             }),
             fromPartial<MessageProps>({ message }),
+          ),
+        ).toBe(false);
+      });
+
+      it('sees a new played mark', () => {
+        const message = generateMessage({ id: 'm' });
+        const playedBy = (count: number) => ({
+          ...message,
+          mark_groups: { played: { count, latest_by: [] } },
+        });
+
+        expect(
+          areMessagePropsEqual(
+            fromPartial<MessageProps>({ message: playedBy(2) }),
+            fromPartial<MessageProps>({ message: playedBy(1) }),
+          ),
+        ).toBe(false);
+        expect(
+          areMessageUIPropsEqual(
+            fromPartial<Parameters<typeof areMessageUIPropsEqual>[0]>({
+              message: playedBy(2),
+            }),
+            fromPartial<Parameters<typeof areMessageUIPropsEqual>[0]>({
+              message: playedBy(1),
+            }),
           ),
         ).toBe(false);
       });
@@ -576,6 +604,38 @@ describe('Message utils', () => {
         type: 'regular',
       });
       expect(isMessageBlocked(message)).toBe(false);
+    });
+  });
+
+  describe('getPlayedCount', () => {
+    it('is the count of the played marks', () => {
+      const message = fromPartial<LocalMessage>({
+        mark_groups: { played: { count: 3, latest_by: [] } },
+      });
+
+      expect(getPlayedCount(message)).toBe(3);
+    });
+
+    it('is 0 without played marks', () => {
+      expect(getPlayedCount(fromPartial<LocalMessage>({}))).toBe(0);
+      expect(
+        getPlayedCount(
+          fromPartial<LocalMessage>({
+            mark_groups: { other: { count: 2, latest_by: [] } },
+          }),
+        ),
+      ).toBe(0);
+    });
+  });
+
+  describe('formatPlayedCount', () => {
+    it('shows counts up to 99 as they are', () => {
+      expect(formatPlayedCount(1)).toBe('1');
+      expect(formatPlayedCount(99)).toBe('99');
+    });
+
+    it('caps counts above 99 at 99+', () => {
+      expect(formatPlayedCount(100)).toBe('99+');
     });
   });
 });

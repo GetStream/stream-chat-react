@@ -20,9 +20,14 @@ import { useStateStore } from '../../../store';
 import type { SearchContextValue } from '../SearchContext';
 import { mockT } from '../../../mock-builders/translator';
 
-// vi.mock('../SearchContext');
 vi.mock('../../../context');
 vi.mock('../../../store');
+// The search snackbars' list reads the notification and navigation contexts this file mocks.
+vi.mock('../../Notifications/NotificationList', () => ({
+  NotificationList: ({ panel }: { panel: string }) => (
+    <div data-panel={panel} data-testid='notification-list' />
+  ),
+}));
 
 const SEARCH_TEST_ID = 'search';
 const SEARCH_BAR_TEST_ID = 'search-bar';
@@ -64,6 +69,7 @@ describe('Search', () => {
 
     vi.mocked(useChatContext).mockReturnValue(
       fromPartial<ChatContextValue>({
+        client: { notifications: { notifications: [], remove: vi.fn() } },
         searchController: mockSearchController,
       }),
     );

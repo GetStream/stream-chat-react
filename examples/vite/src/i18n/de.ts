@@ -9,7 +9,11 @@
 // The side-effect import is what localizes month and weekday names.
 import 'dayjs/locale/de.js';
 
-import type { TranslationCatalog, TranslationDictionary } from 'stream-chat-react';
+import type {
+  LooseTranslationDictionary,
+  TranslationCatalog,
+  TranslationDictionary,
+} from 'stream-chat-react';
 
 export const deTranslations = {
   'a11y.accessibleLabel.active.ariaLabel': 'Aktiv',
@@ -46,6 +50,12 @@ export const deTranslations = {
   'a11y.interactionAnnouncements.searchResults.ariaLabel_one': '{{ count }} Suchergebnis',
   'a11y.interactionAnnouncements.searchResults.ariaLabel_other':
     '{{ count }} Suchergebnisse',
+  'a11y.interactionAnnouncements.searchSectionMoreResults.ariaLabel':
+    '{{ section }}, {{ count }} oder mehr Ergebnisse',
+  'a11y.interactionAnnouncements.searchSectionResults.ariaLabel_one':
+    '{{ section }}, {{ count }} Ergebnis',
+  'a11y.interactionAnnouncements.searchSectionResults.ariaLabel_other':
+    '{{ section }}, {{ count }} Ergebnisse',
   'a11y.interactionAnnouncements.suggestions.ariaLabel_one': '{{ count }} Vorschlag',
   'a11y.interactionAnnouncements.suggestions.ariaLabel_other': '{{ count }} Vorschläge',
   'a11y.interactionAnnouncements.suggestionsWithLabel.ariaLabel_one':
@@ -256,6 +266,9 @@ export const deTranslations = {
   'channelListItem.delivered.ariaLabel': 'Zugestellt',
   'channelListItem.deliveryStatus.ariaLabel': 'Zustellstatus: {{ deliveryStatus }}',
   'channelListItem.failedBlockUser.text': 'Benutzer konnte nicht blockiert werden',
+  'channelListItem.failedMarkRead.text': 'Kanal konnte nicht als gelesen markiert werden',
+  'channelListItem.failedMarkUnread.text':
+    'Kanal konnte nicht als ungelesen markiert werden',
   'channelListItem.failedUpdateChannelArchive.text':
     'Archivstatus des Kanals konnte nicht aktualisiert werden',
   'channelListItem.failedUpdateChannelMute.text':
@@ -270,6 +283,8 @@ export const deTranslations = {
   'channelListItem.lastMessage.withSenderAndMessagePreview.ariaLabel':
     'Letzte Nachricht von {{ sender }}: {{ messagePreview }}',
   'channelListItem.leaveChannel.title': 'Kanal verlassen',
+  'channelListItem.markRead.title': 'Als gelesen markieren',
+  'channelListItem.markUnread.title': 'Als ungelesen markieren',
   'channelListItem.messageAttachments.ariaLabel': 'Nachricht mit Anhängen',
   'channelListItem.noMessagesChat.ariaLabel': 'In diesem Chat gibt es keine Nachrichten.',
   'channelListItem.openChannelActionsMenu.ariaLabel': 'Menü mit Kanalaktionen öffnen',
@@ -281,6 +296,7 @@ export const deTranslations = {
     'Hat einen Link geteilt mit dem Titel: {{ linkTitle }}',
   'channelListItem.sharedLocation.ariaLabel': 'Standort geteilt',
   'channelListItem.sharedLocation.text': '📍Standort geteilt',
+  'channelListItem.softUnread.ariaLabel': 'Als ungelesen markiert',
   'channelListItem.unarchive.title': 'Aus Archiv holen',
   'channelListItem.unblockUser.title': 'Blockierung aufheben',
   'channelListItem.video.ariaLabel': 'Video',
@@ -476,7 +492,11 @@ export const deTranslations = {
     '{{ commaSeparatedUsers }} und {{ lastUser }}',
   'message.and.withFirstUserAndSecondUser.label': '{{ firstUser }} und {{ secondUser }}',
   'message.blocked.text': 'Die Nachricht wurde durch Moderationsrichtlinien blockiert',
+  'message.deleteWindowExpired.text': 'Du kannst diese Nachricht nicht mehr löschen',
+  'message.editWindowExpired.text': 'Du kannst diese Nachricht nicht mehr bearbeiten',
   'message.editedIndicator.edited.text': 'Bearbeitet',
+  'message.mark.played.text': 'Abgespielt',
+  'message.mark.playedBy.text': 'Abgespielt von {{ playedCount }}',
   'message.more.label': '{{ commaSeparatedUsers }} und {{ moreCount }} weitere',
   'message.pinIndicator.pinned.label': 'Von dir angepinnt',
   'message.pinIndicator.pinned.withName.label': 'Von {{ name }} angepinnt',
@@ -625,6 +645,7 @@ export const deTranslations = {
   'messagePreview.latestMessagePreview.voiceMessageCount.label_one': 'Sprachnachricht',
   'messagePreview.latestMessagePreview.voiceMessageCount.label_other':
     '{{ count }} Sprachnachrichten',
+  'navigation.back.ariaLabel': 'Zurück',
   'notification.attachmentFileMissing': 'Für den Anhang ist eine Datei erforderlich',
   'notification.attachmentIdMissing': 'Dem lokalen Anhang fehlt die lokale ID',
   'notification.attachmentUploadBlockedWithReason':
@@ -880,6 +901,7 @@ export const deTranslations = {
   'scheduledMessages.youreNoLongerAllowedToPostHere': 'Du darfst hier nicht mehr posten',
   'search.bar.clearSearch.ariaLabel': 'Suche leeren',
   'search.bar.exitSearch.ariaLabel': 'Suche beenden',
+  'search.header.title.text': 'Suche',
   'search.resultItem.selectUserChannel.ariaLabel': 'Benutzerkanal auswählen: {{ name }}',
   'search.results.loadChannelFailed.text': 'Der Kanal konnte nicht geladen werden',
   'search.results.searchResults.ariaLabel': 'Suchergebnisse',
@@ -889,6 +911,41 @@ export const deTranslations = {
   'search.resultsHeader.filterSource.messages': 'Nachrichten',
   'search.resultsHeader.filterSource.users': 'Benutzer',
   'search.resultsPresearch.startTypingSearch.text': 'Tippen, um zu suchen',
+  'search.sections.back.ariaLabel': 'Zurück zu allen Ergebnissen',
+  'search.sections.channelMembers.text_one': '{{ count }} Mitglied',
+  'search.sections.channelMembers.text_other': '{{ count }} Mitglieder',
+  'search.sections.channelRow.ariaLabel': '{{ name }}, {{ members }}',
+  'search.sections.channelRow.directMessage.text': 'Direktnachricht',
+  'search.sections.directMessageRow.ariaLabel': '{{ sender }}: {{ text }}, {{ time }}',
+  'search.sections.loadError.text': '{{ section }} konnten nicht geladen werden',
+  'search.sections.loadMoreFailed.text': 'Fehler beim Laden weiterer Ergebnisse',
+  'search.sections.messageRow.ariaLabel':
+    '{{ sender }} in {{ channel }}: {{ text }}, {{ time }}',
+  'search.sections.name.channels': 'Kanäle',
+  'search.sections.name.messages': 'Nachrichten',
+  'search.sections.name.users': 'Personen',
+  'search.sections.noResults.text':
+    'Prüfe die Schreibweise oder versuche einen anderen Namen.',
+  'search.sections.noResults.title': 'Keine Ergebnisse für „{{ searchQuery }}“',
+  'search.sections.noSectionResults.ariaLabel': '{{ section }}: keine Ergebnisse',
+  'search.sections.openResultFailed.text': 'Konnte nicht geöffnet werden',
+  'search.sections.openingResult.text': 'Wird geöffnet…',
+  'search.sections.otherResultsAvailable.text':
+    'Deine anderen Ergebnisse sind weiterhin verfügbar.',
+  'search.sections.partialResults.text':
+    'Nur deine neuesten Unterhaltungen wurden durchsucht.',
+  'search.sections.queryTooLong.text':
+    'Suchen können bis zu {{ maxQueryLength }} Zeichen lang sein',
+  'search.sections.searchFailed.text':
+    'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
+  'search.sections.searchFailed.title': 'Ergebnisse konnten nicht geladen werden',
+  'search.sections.seeAll.ariaLabel': 'Alle {{ section }} anzeigen',
+  'search.sections.seeAll.label': 'Alle anzeigen',
+  'search.sections.systemMessageRow.ariaLabel': '{{ channel }}: {{ text }}, {{ time }}',
+  'search.sections.title.channels': 'Kanäle',
+  'search.sections.title.messages': 'Nachrichten',
+  'search.sections.title.users': 'Personen',
+  'search.sections.tryAgain.ariaLabel': 'Erneut versuchen: {{ section }}',
   'search.sourceResultList.ariaLabel': 'Suchergebnisse: {{ source }}',
   'search.sourceResults.noResultsFound.text': 'Keine Ergebnisse gefunden',
   'search.sourceResults.searching.text': 'Suche nach {{ searchSourceType }}...',
@@ -966,6 +1023,17 @@ type TranslatableKey = Exclude<
 type Untranslated = Exclude<TranslatableKey, keyof typeof deTranslations>;
 type AssertNoneMissing<T extends never> = T;
 export type GermanIsComplete = AssertNoneMissing<Untranslated>;
+
+/**
+ * The example app's own copy: keys of its own under `viteExample.*`, rendered through
+ * `asDynamicKey`. Kept apart from `deTranslations` and typed `LooseTranslationDictionary`, which
+ * admits any key, so the gate above keeps checking SDK keys only. ./index.ts merges both.
+ */
+export const deAppTranslations = {
+  'viteExample.playedBy.empty.text': 'Noch niemand hat es abgespielt',
+  'viteExample.playedBy.loading.text': 'Wird geladen…',
+  'viteExample.playedBy.title': 'Abgespielt von',
+} satisfies LooseTranslationDictionary;
 
 /**
  * Calendar wording for the keys that format against the locale's own calendar —

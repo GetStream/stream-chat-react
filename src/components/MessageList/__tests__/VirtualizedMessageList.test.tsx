@@ -466,6 +466,16 @@ describe('VirtualizedMessageList', () => {
       );
     });
 
+    // VirtualizedMessageList.scss relies on this attribute to stop the list from jumping under
+    // reduced motion.
+    it('renders the item list with the attribute the reduced-motion styles target', async () => {
+      await renderList();
+
+      expect(
+        document.querySelector('[data-test-id="virtuoso-item-list"]'),
+      ).toBeInTheDocument();
+    });
+
     it('anchors the initial scroll to the end of the last item', async () => {
       const props = await renderList();
 
