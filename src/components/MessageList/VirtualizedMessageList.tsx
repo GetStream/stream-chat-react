@@ -21,10 +21,7 @@ import { usePruningSuspension } from './hooks/usePruningSuspension';
 import { useScrollerViewport } from './hooks/VirtualizedMessageList/useScrollerViewport';
 import { useMessageFocusSignalViewed } from './hooks/VirtualizedMessageList/useMessageFocusSignalViewed';
 
-import {
-  NotificationList as DefaultNotificationList,
-  useNotificationTarget,
-} from '../Notifications';
+import { NotificationList as DefaultNotificationList } from '../Notifications';
 import { useIncomingMessageAnnouncements } from '../Accessibility';
 import { NewMessageNotification as DefaultNewMessageNotification } from './NewMessageNotification';
 import { MessageListMainPanel as DefaultMessageListMainPanel } from './MessageListMainPanel';
@@ -779,7 +776,7 @@ export type VirtualizedMessageListProps = Partial<
 export function VirtualizedMessageList(props: VirtualizedMessageListProps) {
   const channel = useChannel();
   const thread = useThreadContext();
-  const notificationTarget = useNotificationTarget();
+  const notificationPanel = thread ? 'thread' : 'channel';
   const {
     MessageListMainPanel = DefaultMessageListMainPanel,
     NotificationList = DefaultNotificationList,
@@ -800,7 +797,7 @@ export function VirtualizedMessageList(props: VirtualizedMessageListProps) {
         read={read}
         {...props}
       />
-      <NotificationList panel={notificationTarget} />
+      <NotificationList key={thread?.id} panel={notificationPanel} />
     </MessageListMainPanel>
   );
 }

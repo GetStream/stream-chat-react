@@ -229,6 +229,15 @@ Every paginated list shows its empty, loading, error and end states through the 
   Example: `ThreadList.tsx`, `ChannelList.tsx`.
 - A failed message shows its failed state from the message itself (`status: 'failed'`), set by the
   LLC.
+- A notice targets the panel of the nearest `NotificationTargetProvider`
+  ([`NotificationTargetContext.tsx`](../src/components/Notifications/NotificationTargetContext.tsx));
+  a component that owns a panel wraps its subtree in one (example: `ThreadList.tsx`). A notice
+  `stream-chat` publishes is routed by its tags and `origin.context` instead
+  (`getNotificationTargetPanels()` in
+  [`notificationTarget.ts`](../src/components/Notifications/notificationTarget.ts)).
+- A thread's notice shows only in that thread, or in the `channel` panel while the thread is closed
+  ([`notificationThread.ts`](../src/components/Notifications/notificationThread.ts)). Every other
+  target waits for a list of its panel and never falls back.
 
 **Avoid:** a component-local error list or toast, calling `client.notifications` directly from a
 component (the notice gets no target panel), matching error messages by their English text.

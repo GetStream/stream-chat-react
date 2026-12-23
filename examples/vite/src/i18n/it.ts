@@ -508,8 +508,8 @@ export const itTranslations = {
     'Scarica allegato {{ number }}',
   'messageActions.editMessage.ariaLabel': 'Modifica messaggio',
   'messageActions.errorAddingFlag.text': 'Errore durante la segnalazione',
-  'messageActions.errorMarkingMessageUnread.text':
-    'Errore durante la marcatura come non letto. Non è possibile marcare come non letti i messaggi più vecchi dei 100 più recenti del canale.',
+  'messageActions.errorMarkingUnread.text':
+    'Errore durante la marcatura del messaggio come non letto',
   'messageActions.errorRemovingReminder.text':
     'Errore durante la rimozione del promemoria',
   'messageActions.errorRemovingSaveLater.text':

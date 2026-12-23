@@ -1586,7 +1586,7 @@
       "prose": true
     },
     "Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.": {
-      "key": "messageActions.errorMarkingMessageUnread.text",
+      "key": "messageActions.errorMarkingUnread.text",
       "prose": true
     },
     "Flag": {

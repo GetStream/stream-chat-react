@@ -39,6 +39,7 @@ import clsx from 'clsx';
 import type { LocalMessage } from 'stream-chat';
 import { DeleteMessageAlert } from './DeleteMessageAlert';
 import { downloadAttachment, isDownloadableAttachment } from './downloadUtils';
+import { getNotificationError } from './utils';
 
 const msgActionsBoxButtonClassName =
   'str-chat__message-actions-list-item-button' as const;
@@ -46,19 +47,6 @@ const msgActionsBoxButtonClassName =
 const MessageActionsMenuItemButton = (
   props: React.ComponentProps<typeof ContextMenuButton>,
 ) => <ContextMenuButton {...props} />;
-
-const getErrorMessage = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
-
-const getNotificationError = (error: unknown): Error | undefined => {
-  if (error instanceof Error) return error;
-  if (typeof error === 'string') return new Error(error);
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = error.message;
-    if (typeof message === 'string') return new Error(message);
-  }
-  return undefined;
-};
 
 const COMPOSER_TEXTAREA_SELECTOR = '.str-chat__textarea__textarea';
 
@@ -290,15 +278,12 @@ const DefaultMessageActionComponents = {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  isPinned
-                    ? t(
-                        'common.errorRemovingMessagePin.label',
-                        'Error removing message pin',
-                      )
-                    : t('common.errorPinningMessage.label', 'Error pinning message'),
-                ),
+                message: isPinned
+                  ? t(
+                      'common.errorRemovingMessagePin.label',
+                      'Error removing message pin',
+                    )
+                  : t('common.errorPinningMessage.label', 'Error pinning message'),
                 severity: 'error',
                 type: isPinned ? 'api:message:unpin:failed' : 'api:message:pin:failed',
               });
@@ -417,12 +402,9 @@ const DefaultMessageActionComponents = {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  t(
-                    'messageActions.errorMarkingMessageUnread.text',
-                    'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.',
-                  ),
+                message: t(
+                  'messageActions.errorMarkingUnread.text',
+                  'Error marking message as unread',
                 ),
                 severity: 'error',
                 type: 'api:message:markUnread:failed',
@@ -477,12 +459,9 @@ const DefaultMessageActionComponents = {
                   },
                   emitter: 'MessageActions',
                   error: getNotificationError(error),
-                  message: getErrorMessage(
-                    error,
-                    t(
-                      'messageActions.errorRemovingReminder.text',
-                      'Error removing reminder',
-                    ),
+                  message: t(
+                    'messageActions.errorRemovingReminder.text',
+                    'Error removing reminder',
                   ),
                   severity: 'error',
                   type: 'api:message:reminder:delete:failed',
@@ -560,18 +539,15 @@ const DefaultMessageActionComponents = {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  reminder
-                    ? t(
-                        'messageActions.errorRemovingSaveLater.text',
-                        'Error removing message from saved for later',
-                      )
-                    : t(
-                        'messageActions.errorSavingLater.text',
-                        'Error saving message for later',
-                      ),
-                ),
+                message: reminder
+                  ? t(
+                      'messageActions.errorRemovingSaveLater.text',
+                      'Error removing message from saved for later',
+                    )
+                  : t(
+                      'messageActions.errorSavingLater.text',
+                      'Error saving message for later',
+                    ),
                 severity: 'error',
                 type: reminder
                   ? 'api:message:saveForLater:delete:failed'
@@ -621,10 +597,7 @@ const DefaultMessageActionComponents = {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  t('messageActions.errorAddingFlag.text', 'Error adding flag'),
-                ),
+                message: t('messageActions.errorAddingFlag.text', 'Error adding flag'),
                 severity: 'error',
                 type: 'api:message:flag:failed',
               });
@@ -679,12 +652,9 @@ const DefaultMessageActionComponents = {
                 },
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
-                message: getErrorMessage(
-                  error,
-                  isMuted
-                    ? t('common.errorUnmutingUser.label', 'Error unmuting a user ...')
-                    : t('common.errorMutingUser.label', 'Error muting a user ...'),
-                ),
+                message: isMuted
+                  ? t('common.errorUnmutingUser.label', 'Error unmuting a user ...')
+                  : t('common.errorMutingUser.label', 'Error muting a user ...'),
                 severity: 'error',
                 type: isMuted ? 'api:user:unmute:failed' : 'api:user:mute:failed',
               });
@@ -757,9 +727,9 @@ const DefaultMessageActionComponents = {
                     },
                     emitter: 'MessageActions',
                     error: getNotificationError(error),
-                    message: getErrorMessage(
-                      error,
-                      t('common.errorDeletingMessage.label', 'Error deleting message'),
+                    message: t(
+                      'common.errorDeletingMessage.label',
+                      'Error deleting message',
                     ),
                     severity: 'error',
                     type: 'api:message:delete:failed',

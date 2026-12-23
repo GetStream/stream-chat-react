@@ -1,6 +1,6 @@
 import type { Notification } from 'stream-chat';
 
-const NOTIFICATION_TARGET_PANELS = [
+const BUILT_IN_NOTIFICATION_TARGET_PANELS = [
   'channel',
   'thread',
   'channel-list',
@@ -9,66 +9,74 @@ const NOTIFICATION_TARGET_PANELS = [
   'search',
 ] as const;
 
-/** Panel where a notification is consumed. Set it in `origin.context.panel` to route by panel. */
-export type NotificationTargetPanel = (typeof NOTIFICATION_TARGET_PANELS)[number];
+/** A panel the SDK renders a `NotificationList` for. */
+type BuiltInNotificationTargetPanel =
+  (typeof BUILT_IN_NOTIFICATION_TARGET_PANELS)[number];
 
+/**
+ * App-defined panel names, registered by augmenting this interface, e.g.
+ * `declare module 'stream-chat-react' { interface CustomNotificationTargetPanels { 'side-panel': true } }`.
+ * Each key becomes a `NotificationTargetPanel` that a `NotificationList` and a
+ * `NotificationTargetProvider` accept.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled in by apps through declaration merging
+export interface CustomNotificationTargetPanels {}
+
+/**
+ * Panel where a notification is consumed: one of the built-in panels or an app-defined panel name
+ * registered in {@link CustomNotificationTargetPanels}, shown by a `NotificationList` with that
+ * `panel`. Set it in a `target:` tag or in `origin.context.panel` to route by panel.
+ */
+export type NotificationTargetPanel =
+  | BuiltInNotificationTargetPanel
+  | Extract<keyof CustomNotificationTargetPanels, string>;
+
+/** Whether `value` is one of the built-in panels. App-defined panel names are not. */
 export const isNotificationTargetPanel = (
   value: unknown,
-): value is NotificationTargetPanel =>
+): value is BuiltInNotificationTargetPanel =>
   typeof value === 'string' &&
-  (NOTIFICATION_TARGET_PANELS as readonly string[]).includes(value);
+  (BUILT_IN_NOTIFICATION_TARGET_PANELS as readonly string[]).includes(value);
 
-// Panel implied by the composer in `origin.context`, so a thread composer's upload failure shows
-// in the thread, not its channel. Only the `thread` and `channel` contexts map to a panel.
-const getPanelFromComposerContext = (
-  notification: Notification,
-): NotificationTargetPanel | undefined => {
-  const composer = notification.origin.context?.composer as
-    | { contextType?: unknown }
-    | undefined;
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0;
 
-  if (composer?.contextType === 'thread') return 'thread';
-  if (composer?.contextType === 'channel') return 'channel';
-  return undefined;
-};
-
-export const getNotificationTargetPanel = (
-  notification: Notification,
-): NotificationTargetPanel | undefined => {
-  const targetTag = notification.tags?.find((tag) => tag.startsWith('target:'));
-  if (targetTag) {
-    const candidate = targetTag.slice('target:'.length);
-    if (isNotificationTargetPanel(candidate)) return candidate;
-  }
-  const panel = notification.origin.context?.panel;
-  if (isNotificationTargetPanel(panel)) return panel;
-  return getPanelFromComposerContext(notification);
-};
-
+/**
+ * The panels a notification targets, from the first source that names any: its `target:` tags,
+ * else `origin.context.panel`, else the panel implied by the composer or the thread that raised it.
+ * Empty when none applies; a list then shows it only as its fallback panel.
+ */
 export const getNotificationTargetPanels = (
   notification: Notification,
 ): NotificationTargetPanel[] => {
-  const targetPanels = (notification.tags ?? [])
+  const targetTagPanels = (notification.tags ?? [])
     .filter((tag) => tag.startsWith('target:'))
     .map((tag) => tag.slice('target:'.length))
-    .filter((value): value is NotificationTargetPanel =>
-      isNotificationTargetPanel(value),
-    );
+    .filter(isNonEmptyString) as NotificationTargetPanel[];
+  if (targetTagPanels.length > 0) return Array.from(new Set(targetTagPanels));
 
-  if (targetPanels.length > 0) {
-    return Array.from(new Set(targetPanels));
-  }
+  const { composer, panel, thread } = notification.origin.context ?? {};
+  if (isNonEmptyString(panel)) return [panel as NotificationTargetPanel];
 
-  const panel = notification.origin.context?.panel;
-  if (isNotificationTargetPanel(panel)) return [panel];
+  const { contextType } = (composer ?? {}) as { contextType?: unknown };
+  if (contextType === 'thread' || contextType === 'channel') return [contextType];
 
-  const composerPanel = getPanelFromComposerContext(notification);
-  return composerPanel ? [composerPanel] : [];
+  if (thread) return ['thread'];
+
+  return [];
 };
 
-export const getNotificationTargetTag = (panel: NotificationTargetPanel) =>
-  `target:${panel}` as const;
+/** The first panel of {@link getNotificationTargetPanels}, or undefined when it targets none. */
+export const getNotificationTargetPanel = (
+  notification: Notification,
+): NotificationTargetPanel | undefined => getNotificationTargetPanels(notification)[0];
 
+/** The `target:` tag that routes a notification to `panel`. */
+export const getNotificationTargetTag = (
+  panel: NotificationTargetPanel,
+): `target:${NotificationTargetPanel}` => `target:${panel}`;
+
+/** `tags` with the `target:` tag of `panel` in front, or `tags` alone when there is no panel. */
 export const addNotificationTargetTag = (
   panel: NotificationTargetPanel | undefined,
   tags?: string[],
@@ -77,6 +85,11 @@ export const addNotificationTargetTag = (
   return Array.from(new Set([getNotificationTargetTag(panel), ...(tags ?? [])]));
 };
 
+/**
+ * Whether a list for `panel` shows the notification: one of its target panels, or, when it targets
+ * none, the fallback panel (`'channel'` unless `fallbackPanel` says otherwise). Compares panel names
+ * only: `useNotifications` also keeps a thread's notifications out of other threads.
+ */
 export const isNotificationForPanel = (
   notification: Notification,
   panel: NotificationTargetPanel,

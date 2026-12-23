@@ -14,6 +14,7 @@ import {
   useImageFlagEmojisOnWindowsClass,
 } from './hooks/useChannelContainerClasses';
 import { WithAudioPlayback } from '../AudioPlayback';
+import { HostNotificationTargetProvider } from '../Notifications/NotificationTargetContext';
 import { useReturnToLatestMessagesOnLeave } from '../../hooks/useReturnToLatestMessagesOnLeave';
 
 export type ChannelProps = {
@@ -102,7 +103,9 @@ export const Channel = (props: PropsWithChildren<ChannelProps>) => {
   return (
     <ChannelPlaceholder className={windowsEmojiClass}>
       <ChannelInstanceProvider value={channelInstanceContextValue}>
-        <WithAudioPlayback playbackScope={channel}>{children}</WithAudioPlayback>
+        <HostNotificationTargetProvider>
+          <WithAudioPlayback playbackScope={channel}>{children}</WithAudioPlayback>
+        </HostNotificationTargetProvider>
       </ChannelInstanceProvider>
     </ChannelPlaceholder>
   );

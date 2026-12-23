@@ -257,8 +257,9 @@ describe('MessageActions: message edit and delete windows', () => {
 
       expect(addNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'boom',
+          message: 'Error deleting message',
           options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: 'boom' }),
             severity: 'error',
             type: 'api:message:delete:failed',
           }),

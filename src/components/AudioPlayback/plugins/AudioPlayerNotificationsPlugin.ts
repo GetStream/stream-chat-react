@@ -1,5 +1,5 @@
 import type { AudioPlayerPlugin } from './AudioPlayerPlugin';
-import { type AudioPlayerErrorCode } from '../AudioPlayer';
+import { translateAudioPlayerError } from '../translations';
 import type { AddNotification } from '../../Notifications/hooks/useNotificationApi';
 import type { NotificationTargetPanel } from '../../Notifications/notificationTarget';
 import type { StreamTFunction } from '../../../i18n/types';
@@ -15,31 +15,11 @@ export const audioPlayerNotificationsPluginFactory = ({
   panel?: NotificationTargetPanel;
   t: StreamTFunction;
 }): AudioPlayerPlugin => {
-  const errors: Record<AudioPlayerErrorCode, Error> = {
-    'failed-to-start': new Error(
-      t(
-        'audioPlayback.audioPlayerNotifications.failedPlayRecording.label',
-        'Failed to play the recording',
-      ),
-    ),
-    'not-playable': new Error(
-      t(
-        'audioPlayback.audioPlayerNotifications.recordingFormatNotSupported.label',
-        'Recording format is not supported and cannot be reproduced',
-      ),
-    ),
-    'seek-not-supported': new Error(
-      t(
-        'audioPlayback.audioPlayerNotifications.cannotSeekRecording.label',
-        'Cannot seek in the recording',
-      ),
-    ),
-  };
   let lastSeekNotSupportedNotificationAt: number | undefined;
 
   return {
     id: 'AudioPlayerNotificationsPlugin',
-    onError: ({ errCode, error: e }) => {
+    onError: ({ errCode, error }) => {
       if (errCode === 'seek-not-supported') {
         const now = Date.now();
 
@@ -54,17 +34,11 @@ export const audioPlayerNotificationsPluginFactory = ({
         lastSeekNotSupportedNotificationAt = now;
       }
 
-      const error =
-        (errCode && errors[errCode]) ??
-        e ??
-        new Error(
-          t('notification.audioPlaybackError', 'Error reproducing the recording'),
-        );
-
       addNotification({
+        context: { errCode },
         emitter: 'AudioPlayer',
         error,
-        message: error.message,
+        message: translateAudioPlayerError(t, errCode),
         severity: 'error',
         targetPanels: [panel],
         type: 'browser:audio:playback:error',

@@ -517,8 +517,8 @@ export const deTranslations = {
     'Anhang {{ number }} herunterladen',
   'messageActions.editMessage.ariaLabel': 'Nachricht bearbeiten',
   'messageActions.errorAddingFlag.text': 'Fehler beim Melden',
-  'messageActions.errorMarkingMessageUnread.text':
-    'Fehler beim Markieren als ungelesen. Nachrichten, die älter als die neuesten 100 Kanalnachrichten sind, können nicht als ungelesen markiert werden.',
+  'messageActions.errorMarkingUnread.text':
+    'Fehler beim Markieren der Nachricht als ungelesen',
   'messageActions.errorRemovingReminder.text': 'Fehler beim Entfernen der Erinnerung',
   'messageActions.errorRemovingSaveLater.text':
     'Fehler beim Entfernen der Nachricht aus „Für später gespeichert“',

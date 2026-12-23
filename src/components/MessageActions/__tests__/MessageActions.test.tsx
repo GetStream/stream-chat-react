@@ -1214,7 +1214,10 @@ describe('<MessageActions />', () => {
       );
     });
 
-    it('should emit error notification on failed mark unread', async () => {
+    it.each([
+      ['the server rejects the message', 'StreamChat raw server text'],
+      ['the network fails', 'Network Error'],
+    ])('should emit the same neutral error when %s', async (_, errorText) => {
       const {
         channels: [channel],
         client,
@@ -1222,7 +1225,7 @@ describe('<MessageActions />', () => {
         channelsData: [{ channel: { own_capabilities }, messages: [message], read }],
         customUser: me,
       });
-      vi.spyOn(channel, 'markUnread').mockRejectedValueOnce(undefined!);
+      vi.spyOn(channel, 'markUnread').mockRejectedValueOnce(new Error(errorText));
       const addNotificationSpy = vi.spyOn(client.notifications, 'add');
 
       await renderMarkUnreadUI({
@@ -1238,9 +1241,12 @@ describe('<MessageActions />', () => {
 
       expect(addNotificationSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message:
-            'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.',
-          options: expect.objectContaining({ severity: 'error' }),
+          message: 'Error marking message as unread',
+          options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: errorText }),
+            severity: 'error',
+            type: 'api:message:markUnread:failed',
+          }),
         }),
       );
     });
@@ -1329,8 +1335,9 @@ describe('<MessageActions />', () => {
 
       expect(addNotificationSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'Boom',
+          message: 'Error setting reminder',
           options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: 'Boom' }),
             severity: 'error',
             type: 'api:message:reminder:set:failed',
           }),
@@ -1415,7 +1422,7 @@ describe('<MessageActions />', () => {
       expect(deleteReminderSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('translates the fallback copy when removing a reminder fails without an error message', async () => {
+    it('shows the translated copy and keeps the server error when removing a reminder fails', async () => {
       const client = await getTestClientWithUser(alice);
       const message = generateMessage();
       client.reminders.hydrateState([
@@ -1427,7 +1434,9 @@ describe('<MessageActions />', () => {
           }),
         }),
       ]);
-      vi.spyOn(client.reminders, 'deleteReminder').mockRejectedValueOnce({});
+      vi.spyOn(client.reminders, 'deleteReminder').mockRejectedValueOnce(
+        new Error('StreamChat raw server text'),
+      );
       const addNotificationSpy = vi.spyOn(client.notifications, 'add');
 
       await renderMessageActions({
@@ -1455,6 +1464,9 @@ describe('<MessageActions />', () => {
         expect.objectContaining({
           message: 'Translated fallback',
           options: expect.objectContaining({
+            originalError: expect.objectContaining({
+              message: 'StreamChat raw server text',
+            }),
             severity: 'error',
             type: 'api:message:reminder:delete:failed',
           }),
@@ -1554,8 +1566,9 @@ describe('<MessageActions />', () => {
 
       expect(addNotificationSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'Save failed',
+          message: 'Error saving message for later',
           options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: 'Save failed' }),
             severity: 'error',
             type: 'api:message:saveForLater:create:failed',
           }),
@@ -1634,8 +1647,9 @@ describe('<MessageActions />', () => {
 
       expect(addNotificationSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'Remove failed',
+          message: 'Error removing message from saved for later',
           options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: 'Remove failed' }),
             severity: 'error',
             type: 'api:message:saveForLater:delete:failed',
           }),
@@ -1723,6 +1737,106 @@ describe('<MessageActions />', () => {
         }),
       );
     });
+  });
+
+  describe('Failure notifications', () => {
+    const RAW_SERVER_ERROR_TEXT = 'StreamChat raw server text';
+    const TRANSLATED_COPY = 'Translated copy';
+    const otherUser = generateUser();
+
+    it.each([
+      {
+        actionText: 'Pin',
+        capability: 'pin-message',
+        handlerName: 'handlePin',
+        isAuthorMuted: false,
+        message: generateMessage({ pinned: false, user: otherUser }),
+        translationKey: 'common.errorPinningMessage.label',
+        type: 'api:message:pin:failed',
+      },
+      {
+        actionText: 'Unpin',
+        capability: 'pin-message',
+        handlerName: 'handlePin',
+        isAuthorMuted: false,
+        message: generateMessage({ pinned: true, user: otherUser }),
+        translationKey: 'common.errorRemovingMessagePin.label',
+        type: 'api:message:unpin:failed',
+      },
+      {
+        actionText: 'Flag',
+        capability: 'flag-message',
+        handlerName: 'handleFlag',
+        isAuthorMuted: false,
+        message: generateMessage({ user: otherUser }),
+        translationKey: 'messageActions.errorAddingFlag.text',
+        type: 'api:message:flag:failed',
+      },
+      {
+        actionText: 'Mute',
+        capability: 'mute-channel',
+        handlerName: 'handleMute',
+        isAuthorMuted: false,
+        message: generateMessage({ user: otherUser }),
+        translationKey: 'common.errorMutingUser.label',
+        type: 'api:user:mute:failed',
+      },
+      {
+        actionText: 'Unmute',
+        capability: 'mute-channel',
+        handlerName: 'handleMute',
+        isAuthorMuted: true,
+        message: generateMessage({ user: otherUser }),
+        translationKey: 'common.errorUnmutingUser.label',
+        type: 'api:user:unmute:failed',
+      },
+    ])(
+      'shows the translated copy instead of the server error text when $actionText fails',
+      async ({
+        actionText,
+        capability,
+        handlerName,
+        isAuthorMuted,
+        message,
+        translationKey,
+        type,
+      }) => {
+        const handler = vi.fn().mockRejectedValueOnce(new Error(RAW_SERVER_ERROR_TEXT));
+        const chatClient = await getTestClientWithUser(alice);
+        const addSpy = vi.spyOn(chatClient.notifications, 'add');
+        await renderMessageActions({
+          channelStateOpts: {
+            channelCapabilities: { [capability]: true },
+          },
+          chatClient,
+          chatProps: {
+            i18nInstance: new Streami18n({
+              translationsForLanguage: { [translationKey]: TRANSLATED_COPY },
+            }),
+          },
+          customChatContext: isAuthorMuted
+            ? { mutes: [{ target: otherUser, user: alice }] }
+            : {},
+          customMessageContext: { [handlerName]: handler, message },
+        });
+        await toggleOpenMessageActions();
+
+        await act(async () => {
+          await fireEvent.click(screen.getByText(actionText));
+        });
+
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: TRANSLATED_COPY,
+            options: expect.objectContaining({
+              originalError: expect.objectContaining({ message: RAW_SERVER_ERROR_TEXT }),
+              severity: 'error',
+              type,
+            }),
+          }),
+        );
+      },
+    );
   });
 
   describe('Action visibility rules', () => {
@@ -2435,8 +2549,12 @@ describe('<MessageActions />', () => {
       });
       expect(addSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'delete failed',
-          options: expect.objectContaining({ severity: 'error' }),
+          message: 'Error deleting message',
+          options: expect.objectContaining({
+            originalError: expect.objectContaining({ message: 'delete failed' }),
+            severity: 'error',
+            type: 'api:message:delete:failed',
+          }),
         }),
       );
     });

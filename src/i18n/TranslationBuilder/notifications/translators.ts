@@ -4,6 +4,7 @@ import {
 } from 'stream-chat';
 import type { Notification } from 'stream-chat';
 
+import { translateAudioPlayerError } from '../../../components/AudioPlayback/translations';
 import {
   getScheduledMessageErrorKey,
   SCHEDULED_MESSAGE_ERROR_TRANSLATIONS,
@@ -79,7 +80,8 @@ export const translatePollEndFailed: Translator<NotificationTranslatorOptions> =
 
 export const translateBrowserAudioPlaybackError: Translator<
   NotificationTranslatorOptions
-> = ({ t }) => t('notification.audioPlaybackError', 'Error reproducing the recording');
+> = ({ options: { notification }, t }) =>
+  translateAudioPlayerError(t, notification?.origin.context?.errCode);
 
 export const translateCommandDisabled: Translator<NotificationTranslatorOptions> = ({
   options: { notification },

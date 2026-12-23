@@ -1,9 +1,12 @@
 import { useCallback } from 'react';
 import { useChatContext } from '../../../context';
 import { useStateStore } from '../../../store';
+import { useThreadContext } from '../../Threads/ThreadContext';
 import type { Notification, NotificationManagerState } from 'stream-chat';
 import { useNotificationConfigurationContext } from '../NotificationConfigurationContext';
-import { isNotificationForPanel } from '../notificationTarget';
+import { isNotificationForList } from '../notificationThread';
+import { getOpenThreads, type OpenThreadsState } from '../openThreads';
+import { useHoldThreadOpen } from './useHoldThreadOpen';
 
 import type { NotificationTargetPanel } from '../notificationTarget';
 
@@ -14,11 +17,18 @@ export type UseNotificationsOptions = {
   applyDisplayFilter?: boolean;
   /** Keeps only the notifications that pass it, e.g. by `origin.emitter` or `metadata`. */
   filter?: UseNotificationsFilter;
-  /** Keeps only notifications targeted at this panel. */
+  /**
+   * Keeps only notifications targeted at this panel. A `thread` panel inside a `Thread` skips those of
+   * other threads, and a `channel` panel also keeps those of threads that are no longer open.
+   */
   panel?: NotificationTargetPanel;
   /** Panel assumed for notifications that name none. Defaults to `channel`. */
   fallbackPanel?: NotificationTargetPanel;
 };
+
+const openThreadIdsSelector = ({ openThreadIds }: OpenThreadsState) => ({
+  openThreadIds,
+});
 
 /**
  * Subscribes to `client.notifications.store` and returns the notifications that pass the options.
@@ -28,7 +38,10 @@ export type UseNotificationsOptions = {
 export const useNotifications = (options?: UseNotificationsOptions): Notification[] => {
   const { client } = useChatContext();
   const { displayFilter } = useNotificationConfigurationContext();
+  const thread = useThreadContext();
   const { applyDisplayFilter, fallbackPanel, filter, panel } = options ?? {};
+  const threadId = panel === 'thread' ? thread?.id : undefined;
+  const { openThreadIds } = useStateStore(getOpenThreads(client), openThreadIdsSelector);
   const selector = useCallback(
     (state: NotificationManagerState) => {
       const notifications = state.notifications;
@@ -36,8 +49,11 @@ export const useNotifications = (options?: UseNotificationsOptions): Notificatio
         notifications: notifications.filter((notification) => {
           if (
             panel &&
-            !isNotificationForPanel(notification, panel, {
+            !isNotificationForList(notification, {
               fallbackPanel,
+              openThreadIds,
+              panel,
+              threadId,
             })
           ) {
             return false;
@@ -59,10 +75,20 @@ export const useNotifications = (options?: UseNotificationsOptions): Notificatio
         }),
       };
     },
-    [applyDisplayFilter, displayFilter, fallbackPanel, filter, panel],
+    [
+      applyDisplayFilter,
+      displayFilter,
+      fallbackPanel,
+      filter,
+      openThreadIds,
+      panel,
+      threadId,
+    ],
   );
 
   const { notifications } = useStateStore(client.notifications.store, selector);
+
+  useHoldThreadOpen(threadId);
 
   return notifications;
 };

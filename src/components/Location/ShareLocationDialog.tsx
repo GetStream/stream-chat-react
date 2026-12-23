@@ -173,6 +173,32 @@ export const ShareLocationDialog = ({
     return stopPositionWatching;
   }, [startPositionWatching, stopPositionWatching]);
 
+  const shareGenerationRef = useRef(0);
+  const abandonPendingShare = useCallback(() => {
+    shareGenerationRef.current += 1;
+  }, []);
+
+  useEffect(() => abandonPendingShare, [abandonPendingShare]);
+
+  const shareLocation = async (coords: Coords) => {
+    const { locationComposer } = messageComposer;
+    abandonPendingShare();
+    const shareGeneration = shareGenerationRef.current;
+    const isAbandonedShare = () => shareGeneration !== shareGenerationRef.current;
+
+    locationComposer.setData({ ...coords, durationMs: selectedDuration });
+    const sharedLocation = locationComposer.location;
+
+    try {
+      await messageComposer.sendLocation();
+    } catch {
+      const isReplaced = locationComposer.location !== sharedLocation;
+      if (!isReplaced) locationComposer.initState();
+    }
+
+    if (!isAbandonedShare()) close();
+  };
+
   const liveLocationSwitchEnabled = durations.length > 0;
   return (
     <Prompt.Root
@@ -296,26 +322,7 @@ export const ShareLocationDialog = ({
                 }
               }
 
-              messageComposer.locationComposer.setData({
-                ...coords,
-                durationMs: selectedDuration,
-              });
-              try {
-                await messageComposer.sendLocation();
-              } catch (err) {
-                addNotification({
-                  emitter: 'ShareLocationDialog',
-                  error: err instanceof Error ? err : undefined,
-                  message: t(
-                    'notification.locationShareFailed',
-                    'Failed to share location',
-                  ),
-                  severity: 'error',
-                  type: 'api:location:share:failed',
-                });
-                return;
-              }
-              close();
+              await shareLocation(coords);
             }}
             type='submit'
           >

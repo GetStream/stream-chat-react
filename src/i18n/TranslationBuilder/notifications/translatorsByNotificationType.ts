@@ -75,8 +75,6 @@ const coreNotificationTranslators: Record<CoreNotificationType, NotificationTran
  * to check them against, so list only identifiers this SDK actually emits.
  */
 const sdkNotificationTranslators: Record<string, NotificationTranslator> = {
-  'api:location:share:failed': ({ t }) =>
-    t('notification.locationShareFailed', 'Failed to share location'),
   // The one entry `stream-chat` emits: the installed version does not have this type yet. Move it
   // to `coreNotificationTranslators` once `CORE_NOTIFICATION_TYPE` does.
   'api:message:update:window-expired': translateMessageUpdateWindowExpired,

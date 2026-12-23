@@ -18,7 +18,8 @@ const { addNotificationSpy } = vi.hoisted(() => ({
   addNotificationSpy: vi.fn(),
 }));
 
-vi.mock('../../../context/ChatContext', () => ({
+vi.mock('../../../context/ChatContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../context/ChatContext')>()),
   useChatContext: () => ({ client: mockClient }),
 }));
 vi.mock('../../../context/TranslationContext', () => ({
@@ -243,14 +244,12 @@ describe('Audio', () => {
     vi.useRealTimers();
   });
 
-  it('registers error if playing the audio failed', async () => {
-    const errorText = 'Test error';
+  it('reports the generic message and keeps the browser error if playing the audio failed', async () => {
+    const playError = new Error('Test error');
     renderComponent({
       og: audioAttachment,
     });
-    vi.spyOn(HTMLAudioElement.prototype, 'play').mockRejectedValueOnce(
-      new Error(errorText),
-    );
+    vi.spyOn(HTMLAudioElement.prototype, 'play').mockRejectedValueOnce(playError);
     const canPlaySpy = vi
       .spyOn(HTMLAudioElement.prototype, 'canPlayType')
       .mockReturnValue('maybe');
@@ -261,7 +260,10 @@ describe('Audio', () => {
     await clickToPlay();
     expect(playButton()).toBeInTheDocument();
     expect(pauseButton()).not.toBeInTheDocument();
-    expectAddErrorMessage(errorText);
+    expectAddErrorMessage('Error reproducing the recording');
+    expect(addNotificationSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ error: playError }),
+    );
     canPlaySpy.mockRestore();
   });
 

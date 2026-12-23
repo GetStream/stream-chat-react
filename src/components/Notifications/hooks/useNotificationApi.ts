@@ -4,6 +4,7 @@ import type { Notification, NotificationAction, NotificationSeverity } from 'str
 
 import type { AriaLivePriority } from '../../Accessibility';
 import { useChatContext, useModalDialogManager } from '../../../context';
+import { useThreadContext } from '../../Threads/ThreadContext';
 import {
   addNotificationTargetTag,
   getNotificationTargetTag,
@@ -44,7 +45,10 @@ export type AddNotificationParams = {
    * heard promptly instead of queued behind a competing announcement (e.g. a focus change).
    */
   ariaLive?: AriaLivePriority;
-  /** Arbitrary context metadata stored in `origin.context`. */
+  /**
+   * Arbitrary context metadata stored in `origin.context`. A notification that targets the `thread`
+   * panel from inside a thread also gets that `thread` there, unless the metadata names one.
+   */
   context?: Record<string, unknown>;
   /** Duration in milliseconds after which the notification auto-dismisses. */
   duration?: number;
@@ -147,6 +151,7 @@ export const useNotificationApi = (): NotificationApi => {
   const { client } = useChatContext();
   const inferredPanel = useNotificationTarget();
   const modalDialogManager = useModalDialogManager();
+  const thread = useThreadContext();
 
   const addNotification: AddNotification = useCallback(
     ({
@@ -174,7 +179,9 @@ export const useNotificationApi = (): NotificationApi => {
         modalManagerHasOpenDialog,
       );
       const resolvedType = getTypeFromIncident({ incident, severity, type });
-      const origin = context ? { context, emitter } : { emitter };
+      const isForThread = notificationTags.includes(getNotificationTargetTag('thread'));
+      const originContext = thread && isForThread ? { thread, ...context } : context;
+      const origin = originContext ? { context: originContext, emitter } : { emitter };
 
       const options = {
         ...(actions ? { actions } : {}),
@@ -192,7 +199,7 @@ export const useNotificationApi = (): NotificationApi => {
         origin,
       });
     },
-    [client, inferredPanel, modalDialogManager],
+    [client, inferredPanel, modalDialogManager, thread],
   );
 
   const addSystemNotification: AddSystemNotification = useCallback(

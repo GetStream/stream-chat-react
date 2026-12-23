@@ -1,8 +1,9 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Channel, StreamChat } from 'stream-chat';
+import type { Channel, StreamChat, Thread } from 'stream-chat';
 import { ChannelPaginator } from 'stream-chat';
+import { fromPartial } from '@total-typescript/shoehorn';
 
 import { Chat } from '../../Chat';
 import { ChannelList } from '../ChannelList';
@@ -11,6 +12,10 @@ import { WithComponents } from '../../../context/WithComponents';
 import type { ComponentContextValue } from '../../../context/ComponentContext';
 import type { ListLoadErrorUIProps } from '../../ListStates';
 import { getTestClientWithUser } from '../../../mock-builders';
+import { NotificationTargetProvider, useNotificationTarget } from '../../Notifications';
+import { ChannelListContextProvider } from '../../../context/ChannelListContext';
+import { ChannelListItemContext } from '../../../context/ChannelListItemContext';
+import { ThreadProvider } from '../../Threads';
 import { axe } from '../../../../axe-helper';
 
 const setupClient = async () => {
@@ -42,6 +47,56 @@ describe('ChannelList', () => {
 
     const scope = container.firstElementChild;
     expect(scope).toHaveClass('str-chat', 'messaging', 'light', 'str-chat__theme-scope');
+  });
+
+  const renderNotificationTargetRows = async (
+    wrap: (list: React.ReactNode, paginator: ChannelPaginator) => React.ReactNode,
+  ) => {
+    const { client } = await setupClient();
+    const paginator = new ChannelPaginator({ client, id: 'channels:a' });
+    paginator.setItems({
+      isLastPage: true,
+      valueOrFactory: [client.channel('messaging', 'row')],
+    });
+    const NotificationTargetProbe = () => (
+      <div data-panel={useNotificationTarget()} data-testid='notification-target' />
+    );
+    const NotificationTargetRow = ({ item }: { item: unknown }) => (
+      <ChannelListItemContext.Provider value={{ channel: item as Channel }}>
+        <NotificationTargetProbe />
+      </ChannelListItemContext.Provider>
+    );
+    client.channelManager.insertPaginator({ paginator });
+
+    render(
+      <Chat client={client}>
+        <WithComponents overrides={{ ListItem: NotificationTargetRow }}>
+          {wrap(<ChannelList paginator={paginator} />, paginator)}
+        </WithComponents>
+      </Chat>,
+    );
+
+    return screen.findByTestId('notification-target');
+  };
+
+  it('names the channel-list panel for its rows inside the ChannelLists context, over an enclosing thread', async () => {
+    const row = await renderNotificationTargetRows((list, paginator) => (
+      <ThreadProvider thread={fromPartial<Thread>({})}>
+        <ChannelListContextProvider value={{ paginator }}>
+          {list}
+        </ChannelListContextProvider>
+      </ThreadProvider>
+    ));
+
+    expect(row).toHaveAttribute('data-panel', 'channel-list');
+  });
+
+  it('keeps the panel of an enclosing provider for its rows when rendered on its own', async () => {
+    const row = await renderNotificationTargetRows((list) => (
+      <NotificationTargetProvider panel='channel'>{list}</NotificationTargetProvider>
+    ));
+
+    expect(row).toHaveAttribute('data-panel', 'channel');
   });
 
   it('adds no theme scope inside an existing one', async () => {
