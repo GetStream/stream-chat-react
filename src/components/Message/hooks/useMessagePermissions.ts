@@ -1,12 +1,14 @@
 import { useChannel, useChatContext } from '../../../context';
 import { isBlockableUser } from '../../../hooks/useUserBlock';
 import { useChannelCapabilities } from '../../Channel/hooks/useChannelCapabilities';
+import { useMarkReadEnabled } from '../../Channel/hooks/useMarkReadEnabled';
 import type { LocalMessage } from 'stream-chat';
 
 export const useMessagePermissions = (message: LocalMessage) => {
   const channel = useChannel();
   const { client } = useChatContext();
   const channelCapabilities = useChannelCapabilities({ channel });
+  const markReadEnabled = useMarkReadEnabled(channel);
 
   const isMyMessage = client.userID === message.user?.id;
 
@@ -23,7 +25,9 @@ export const useMessagePermissions = (message: LocalMessage) => {
   const canFlag = !isMyMessage && channelCapabilities.has('flag-message');
   const canMute = !isMyMessage && channelCapabilities.has('mute-channel');
   const canBlockUser = isBlockableUser(message.user?.id, client.userId);
-  const canMarkUnread = !isMyMessage && channelCapabilities.has('read-events');
+  // `markUnread()` throws while `markReadEnabled` is false.
+  const canMarkUnread =
+    !isMyMessage && channelCapabilities.has('mark-read') && markReadEnabled;
   const canQuote = channelCapabilities.has('quote-message');
   const canReact = channelCapabilities.has('send-reaction');
   const canReply = channelCapabilities.has('send-reply');
