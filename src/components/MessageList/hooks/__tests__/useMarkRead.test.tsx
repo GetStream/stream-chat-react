@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderHook } from '@testing-library/react';
-import type { Channel, StreamChat } from 'stream-chat';
+import type { Channel, ChannelResponse, StreamChat } from 'stream-chat';
 import { useMarkRead } from '../useMarkRead';
 import { Chat } from '../../../../components/Chat';
 import { Channel as ChannelComponent } from '../../../../components/Channel';
@@ -672,6 +672,147 @@ describe('useMarkRead', () => {
       const { markRead } = await renderWithLocalUnreadCount(false);
 
       expect(markRead).not.toHaveBeenCalled();
+    });
+  });
+
+  // The server sends `mark-read` only to active members of a channel with read events on.
+  describe('mark-read capability', () => {
+    const renderWithOwnCapabilities = async ({
+      localUnreadCountEnabled = false,
+      ownCapabilities,
+    }: {
+      localUnreadCountEnabled?: boolean;
+      ownCapabilities?: string[];
+    }) => {
+      const channelData = {
+        ...unreadLastMessageChannelData(),
+        channel: { own_capabilities: ownCapabilities },
+      };
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({
+        channelsData: [channelData],
+        customUser: channelData.read[0].user,
+      });
+      channel.configState.partialNext({
+        readEvents: { ...channel.config.readEvents, localUnreadCountEnabled },
+      });
+
+      const rendered = await render({
+        channel,
+        client,
+        params: { ...shouldMarkReadParams, hasMoreNewer: false },
+      });
+      return { ...rendered, channel, client };
+    };
+
+    const setOwnCapabilities = (
+      channel: Channel,
+      ownCapabilities: ChannelResponse['own_capabilities'],
+    ) =>
+      act(() => {
+        channel.data = {
+          ...channel.data,
+          own_capabilities: ownCapabilities,
+        };
+      });
+
+    it('marks read for a member with the mark-read capability', async () => {
+      const { markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: ['read-events', 'mark-read'],
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks read while the own capabilities are not loaded', async () => {
+      const { markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: undefined,
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not mark read without the mark-read capability', async () => {
+      const { channel, client, markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: ['read-events'],
+      });
+      expect(channel.readEventsEnabled).toBe(true);
+
+      await act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+      });
+
+      expect(markRead).not.toHaveBeenCalled();
+    });
+
+    it('marks read without the mark-read capability when the channel counts unread locally', async () => {
+      const { markRead } = await renderWithOwnCapabilities({
+        localUnreadCountEnabled: true,
+        ownCapabilities: ['read-events'],
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks read once the mark-read capability is granted', async () => {
+      const { channel, markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: ['read-events'],
+      });
+      expect(markRead).not.toHaveBeenCalled();
+
+      await setOwnCapabilities(channel, ['read-events', 'mark-read']);
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops marking read once the mark-read capability is revoked', async () => {
+      const { channel, client, markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: ['read-events', 'mark-read'],
+      });
+      expect(markRead).toHaveBeenCalledTimes(1);
+
+      await setOwnCapabilities(channel, ['read-events']);
+      await act(() => {
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops marking read once the own capabilities load without mark-read', async () => {
+      const { channel, client, markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: undefined,
+      });
+      expect(markRead).toHaveBeenCalledTimes(1);
+
+      // An empty list keeps the `ownCapabilities` state as it was before the capabilities loaded.
+      await setOwnCapabilities(channel, []);
+      await act(() => {
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops marking read once read events are switched off', async () => {
+      const { channel, client, markRead } = await renderWithOwnCapabilities({
+        ownCapabilities: ['read-events', 'mark-read'],
+      });
+      expect(markRead).toHaveBeenCalledTimes(1);
+
+      await act(() => {
+        channel.configState.partialNext({
+          readEvents: { ...channel.config.readEvents, enabled: false },
+        });
+      });
+      await act(() => {
+        dispatchMessageNewEvent(client, generateMessage(), channel);
+      });
+
+      expect(markRead).toHaveBeenCalledTimes(1);
     });
   });
 

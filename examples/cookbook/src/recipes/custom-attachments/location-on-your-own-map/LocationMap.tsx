@@ -2,7 +2,13 @@ import 'leaflet/dist/leaflet.css';
 import { divIcon } from 'leaflet';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import {
+  AttributionControl,
+  MapContainer,
+  Marker,
+  TileLayer,
+  useMap,
+} from 'react-leaflet';
 import './LocationMap.css';
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -42,6 +48,11 @@ export type LocationMapProps = {
   badge?: ReactNode;
   /** A small map inside a message: no zoom buttons, and the mouse wheel scrolls the list. */
   compact?: boolean;
+  /**
+   * A thumbnail, as in the composer's preview: compact, and the attribution leaves out Leaflet's
+   * name, so OpenStreetMap's credit fits on one line.
+   */
+  thumbnail?: boolean;
 };
 
 /** An OpenStreetMap map centred on one position, with a marker on it. */
@@ -51,16 +62,19 @@ export const LocationMap = ({
   label,
   latitude,
   longitude,
+  thumbnail = false,
 }: LocationMapProps) => (
   <div aria-label={label} className='cookbook-location-map' role='region'>
     <MapContainer
+      attributionControl={!thumbnail}
       center={[latitude, longitude]}
       className='cookbook-location-map__map'
-      scrollWheelZoom={!compact}
+      scrollWheelZoom={!compact && !thumbnail}
       zoom={15}
-      zoomControl={!compact}
+      zoomControl={!compact && !thumbnail}
     >
       <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />
+      {thumbnail && <AttributionControl prefix={false} />}
       {/* Not focusable: the marker does nothing when activated. */}
       <Marker icon={markerIcon} keyboard={false} position={[latitude, longitude]} />
       <FollowPosition latitude={latitude} longitude={longitude} />

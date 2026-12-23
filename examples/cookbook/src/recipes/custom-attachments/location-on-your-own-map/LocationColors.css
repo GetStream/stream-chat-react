@@ -5,11 +5,6 @@
     color: var(--str-chat__chat-text-outgoing);
   }
 
-  /* The pin sits in a light box of its own, so it keeps a dark color. */
-  .str-chat__location-preview .str-chat__location-preview-image {
-    color: var(--str-chat__text-primary);
-  }
-
   /* The status under the map sits on a light surface of its own, inside a bubble whose text can be
      light, so it sets its own text color. */
   .str-chat__message-attachment-geolocation__status {
