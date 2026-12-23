@@ -25,7 +25,8 @@ const DialogMap = ({
   longitude,
   restartLocationWatching,
 }: ShareGeolocationMapProps) => {
-  if (geolocationPositionError) {
+  // After Try again, the previous error stays set until the new watch reports.
+  if (geolocationPositionError && !loadingLocation) {
     return (
       <div className='cookbook-share-location-map__status' role='alert'>
         <p>{describeError(geolocationPositionError)}</p>

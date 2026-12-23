@@ -1,18 +1,23 @@
 import type { MessageComposerState } from 'stream-chat';
 import { useMessageComposerController, useStateStore } from 'stream-chat-react';
 
-const showReplyInChannelSelector = ({ showReplyInChannel }: MessageComposerState) => ({
+const alsoSendSelector = ({
+  editedMessage,
+  showReplyInChannel,
+}: MessageComposerState) => ({
+  editedMessage,
   showReplyInChannel,
 });
 
 export const AlsoSendInChannel = () => {
   const messageComposer = useMessageComposerController();
-  const { showReplyInChannel } = useStateStore(
+  const { editedMessage, showReplyInChannel } = useStateStore(
     messageComposer.state,
-    showReplyInChannelSelector,
+    alsoSendSelector,
   );
 
-  if (!messageComposer.threadId) return null;
+  // Only a new thread reply can also go to the channel. An edited reply keeps where it was sent.
+  if (editedMessage || !messageComposer.threadId) return null;
 
   return (
     <label className='cookbook-composer__also-send'>
