@@ -12,11 +12,11 @@ import type {
 import { useStableCallback } from '../../../utils/useStableCallback';
 import type { ChatContextValue } from '../../../context/ChatContext';
 
-const RUNNING_AI_STATES: AIState[] = [
-  AIStates.ExternalSources,
-  AIStates.Generating,
-  AIStates.Thinking,
-];
+const ENDED_AI_STATES: AIState[] = [AIStates.Error, AIStates.Idle, AIStates.Stop];
+
+type AIIndicatorEvent = EventPayload<
+  'ai_indicator.clear' | 'ai_indicator.stop' | 'ai_indicator.update'
+>;
 
 export type MessageAnnouncement = {
   isAnswerReady: boolean;
@@ -25,6 +25,7 @@ export type MessageAnnouncement = {
 
 type HeldAnswer = {
   isConfirmed: boolean;
+  isRunning: boolean;
   sender: string;
 };
 
@@ -38,11 +39,18 @@ type UseHeldAIAnswersParams = {
   onRelease: (announcements: MessageAnnouncement[]) => void;
 };
 
-const hasMessageContent = (message: MessageResponse) =>
+const isAnswering = (aiState: AIState) => !ENDED_AI_STATES.includes(aiState);
+
+const hasMessageContent = (message: LocalMessage | MessageResponse) =>
   !!message.text ||
   !!message.attachments?.length ||
   !!message.poll_id ||
   !!message.shared_location;
+
+const getMessage = (channel: Channel, messageId: string) => {
+  const message = channel.getClient().messageStore.get(messageId);
+  return message?.type === 'deleted' ? undefined : message;
+};
 
 export const useHeldAIAnswers = ({
   activeThreadId,
@@ -55,25 +63,44 @@ export const useHeldAIAnswers = ({
 }: UseHeldAIAnswersParams) => {
   const heldAnswersRef = useRef(new Map<string, HeldAnswer>());
 
-  const releaseHeldAnswers = useStableCallback((isAnswerReady: boolean) => {
-    const heldAnswers = heldAnswersRef.current;
+  const getEndedAnswerIds = useStableCallback(
+    (runningChannel: Channel, event: AIIndicatorEvent) => {
+      if ('message_id' in event && event.message_id) return [event.message_id];
 
-    const announcements = Array.from(heldAnswers.values())
-      .filter(({ isConfirmed }) => isConfirmed)
-      .map(({ sender }) => ({ isAnswerReady, sender }));
-    heldAnswers.clear();
+      const heldIds = Array.from(heldAnswersRef.current.keys());
+      const senderId = event.user?.id;
+      const heldIdsOfSender = heldIds.filter(
+        (id) => !!senderId && getMessage(runningChannel, id)?.user?.id === senderId,
+      );
+      return heldIdsOfSender.length ? heldIdsOfSender : heldIds;
+    },
+  );
 
-    if (announcements.length) onRelease(announcements);
-  });
+  const releaseAnswers = useStableCallback(
+    (runningChannel: Channel, answerIds: string[], isRunComplete: boolean) => {
+      const heldAnswers = heldAnswersRef.current;
+      const senders: string[] = [];
 
-  const releaseFilledAnswer = useStableCallback((message: MessageResponse) => {
-    const heldAnswer = heldAnswersRef.current.get(message.id);
+      answerIds.forEach((id) => {
+        const heldAnswer = heldAnswers.get(id);
+        if (!heldAnswer) return;
 
-    if (!heldAnswer || !hasMessageContent(message)) return;
+        const message = getMessage(runningChannel, id);
+        const isAnnounceable = !!message && heldAnswer.isConfirmed;
 
-    heldAnswersRef.current.delete(message.id);
-    onRelease([{ isAnswerReady: false, sender: heldAnswer.sender }]);
-  });
+        if (isAnnounceable && !hasMessageContent(message)) {
+          heldAnswer.isRunning = false;
+          return;
+        }
+
+        heldAnswers.delete(id);
+        if (isAnnounceable) senders.push(heldAnswer.sender);
+      });
+
+      if (!senders.length) return;
+      onRelease(senders.map((sender) => ({ isAnswerReady: isRunComplete, sender })));
+    },
+  );
 
   const holdRunningAnswer = useStableCallback(
     (runningChannel: Channel, listPaginator: MessagePaginator) => {
@@ -82,7 +109,7 @@ export const useHeldAIAnswers = ({
 
       if (
         !newestMessage ||
-        !RUNNING_AI_STATES.includes(aiState) ||
+        !isAnswering(aiState) ||
         !isMessageAIGenerated?.(newestMessage)
       ) {
         return;
@@ -91,7 +118,11 @@ export const useHeldAIAnswers = ({
       const sender = getAnnouncementSender(newestMessage);
       if (sender === undefined) return;
 
-      heldAnswersRef.current.set(newestMessage.id, { isConfirmed: false, sender });
+      heldAnswersRef.current.set(newestMessage.id, {
+        isConfirmed: false,
+        isRunning: false,
+        sender,
+      });
     },
   );
 
@@ -99,7 +130,13 @@ export const useHeldAIAnswers = ({
     (message: MessageResponse, sender: string) => {
       const isHeld =
         !hasMessageContent(message) && !!isMessageAIGenerated?.(formatMessage(message));
-      if (isHeld) heldAnswersRef.current.set(message.id, { isConfirmed: true, sender });
+      if (isHeld) {
+        heldAnswersRef.current.set(message.id, {
+          isConfirmed: true,
+          isRunning: false,
+          sender,
+        });
+      }
       return isHeld;
     },
   );
@@ -109,30 +146,38 @@ export const useHeldAIAnswers = ({
 
     const heldAnswers = heldAnswersRef.current;
 
-    const handleAnswerEnd = () => releaseHeldAnswers(true);
-    const handleAnswerInterrupted = () => releaseHeldAnswers(false);
-    const handleAIStateUpdate = (event: EventPayload<'ai_indicator.update'>) => {
-      if (event.ai_state === AIStates.Error) handleAnswerInterrupted();
-    };
-    const handleMessageDeleted = ({ message }: EventPayload<'message.deleted'>) => {
-      if (message) heldAnswers.delete(message.id);
-    };
-    const handleMessageUpdated = ({ message }: EventPayload<'message.updated'>) => {
-      if (!message) return;
+    const handleAIIndicator = (event: AIIndicatorEvent) => {
+      const { aiState } = channel.state.getLatestValue();
 
-      const heldAnswer = heldAnswers.get(message.id);
-      if (heldAnswer) heldAnswer.isConfirmed = true;
+      if (!isAnswering(aiState)) {
+        const endedAnswerIds = getEndedAnswerIds(channel, event);
+        releaseAnswers(channel, endedAnswerIds, aiState === AIStates.Idle);
+        return;
+      }
+
+      const heldAnswer = 'message_id' in event && heldAnswers.get(event.message_id);
+      if (!heldAnswer) return;
+      heldAnswer.isConfirmed = true;
+      heldAnswer.isRunning = true;
+    };
+    const handleConnectionRecovered = () =>
+      releaseAnswers(channel, Array.from(heldAnswers.keys()), false);
+    const handleMessageUpdated = ({ message }: EventPayload<'message.updated'>) => {
+      const heldAnswer = message && heldAnswers.get(message.id);
+      if (!heldAnswer) return;
+
+      heldAnswer.isConfirmed = true;
 
       const { aiState } = channel.state.getLatestValue();
-      if (!RUNNING_AI_STATES.includes(aiState)) releaseFilledAnswer(message);
+      const isRunning = heldAnswer.isRunning || isAnswering(aiState);
+      if (!isRunning) releaseAnswers(channel, [message.id], false);
     };
 
     const subscriptions = [
-      channel.getClient().on('connection.recovered', handleAnswerInterrupted),
-      channel.on('ai_indicator.clear', handleAnswerEnd),
-      channel.on('ai_indicator.stop', handleAnswerEnd),
-      channel.on('ai_indicator.update', handleAIStateUpdate),
-      channel.on('message.deleted', handleMessageDeleted),
+      channel.getClient().on('connection.recovered', handleConnectionRecovered),
+      channel.on('ai_indicator.clear', handleAIIndicator),
+      channel.on('ai_indicator.stop', handleAIIndicator),
+      channel.on('ai_indicator.update', handleAIIndicator),
       channel.on('message.updated', handleMessageUpdated),
     ];
 
@@ -146,11 +191,11 @@ export const useHeldAIAnswers = ({
   }, [
     activeThreadId,
     channel,
+    getEndedAnswerIds,
     holdRunningAnswer,
     messagePaginator,
     onDrop,
-    releaseFilledAnswer,
-    releaseHeldAnswers,
+    releaseAnswers,
   ]);
 
   return holdIfPendingAIAnswer;

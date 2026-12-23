@@ -73,10 +73,13 @@ const isCaretArrowKey = (key: string) => key === 'ArrowLeft' || key === 'ArrowRi
 const hasModifierKey = (event: React.KeyboardEvent<HTMLTextAreaElement>) =>
   event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
 
+const returnsToCaret = (event: React.KeyboardEvent<HTMLTextAreaElement>) =>
+  isCaretArrowKey(event.key) || (isHomeOrEndKey(event.key) && hasModifierKey(event));
+
 const leavesKeyToCaret = (
   event: React.KeyboardEvent<HTMLTextAreaElement>,
   activeOptionFromKeyboard: boolean,
-) => isHomeOrEndKey(event.key) && (!activeOptionFromKeyboard || hasModifierKey(event));
+) => returnsToCaret(event) || (isHomeOrEndKey(event.key) && !activeOptionFromKeyboard);
 
 export const shouldBackspaceExitCommandMode = (text: string) => text.length === 0;
 
@@ -258,7 +261,7 @@ const TextareaComposerWithLiveAnnouncements = ({
             textComposer.handleSelect(selectedItem);
           }
         }
-        if (isCaretArrowKey(event.key)) setActiveOptionFromKeyboard(false);
+        if (returnsToCaret(event)) setActiveOptionFromKeyboard(false);
         const nextIndex = leavesKeyToCaret(event, activeOptionFromKeyboard)
           ? null
           : getNextRovingFocusIndex({

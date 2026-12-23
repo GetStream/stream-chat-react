@@ -24,7 +24,7 @@ import {
 import { GlobalModal } from '../../Modal';
 import { ShareLocationDialog as DefaultLocationDialog } from '../../Location';
 import { PollCreationDialog as DefaultPollCreationDialog } from '../../Poll';
-import { Portal } from '../../Portal/Portal';
+import { ColumnPortal } from '../../Portal/ColumnPortal';
 import { UploadFileInput } from '../../ReactFileUtilities';
 import {
   useComponentContext,
@@ -372,8 +372,8 @@ export type AttachmentSelectorProps = {
   buttonProps?: Omit<ButtonProps, 'onClick'>;
   /**
    * Returns the element where a custom `Modal` slot that does not portal by itself renders the
-   * action dialogs (poll, location, and any action with a `ModalContent`). Without it, such a
-   * `Modal` renders in place. The default `Modal` portals into the dialog manager's host, so the
+   * action dialogs (poll, location, and any action with a `ModalContent`). Defaults to the closest
+   * channel or thread column. The default `Modal` portals into the dialog manager's host, so the
    * returned element does not move it. While this returns `null`, no action dialog opens, with
    * any `Modal`.
    */
@@ -514,22 +514,6 @@ export const AttachmentSelector = ({
 
   const ModalContent = modalContentAction?.ModalContent;
   const modalIsOpen = !!ModalContent;
-  const modal = (
-    <Modal
-      className={clsx({
-        'str-chat__create-poll-modal': modalContentAction?.type === 'createPoll',
-        'str-chat__share-location-modal': modalContentAction?.type === 'addLocation',
-      })}
-      // Focus the dialog surface on open, not a field: a field's focus would supersede the
-      // screen reader's dialog announcement. Enter steps into the default field
-      // (`[data-autofocus]`, handled by GlobalModal).
-      initialFocusStrategy='dialog'
-      onClose={closeModal}
-      open={modalIsOpen}
-    >
-      {ModalContent && <ModalContent close={closeModal} />}
-    </Modal>
-  );
 
   return (
     <AttachmentSelectorContextProvider value={{ fileInput }}>
@@ -568,13 +552,26 @@ export const AttachmentSelector = ({
         >
           {contextMenuItems}
         </ContextMenuComponent>
-        {getModalPortalDestination ? (
-          <Portal getPortalDestination={getModalPortalDestination} isOpen={modalIsOpen}>
-            {modal}
-          </Portal>
-        ) : (
-          modal
-        )}
+        <ColumnPortal
+          getPortalDestination={getModalPortalDestination}
+          isOpen={modalIsOpen}
+        >
+          <Modal
+            className={clsx({
+              'str-chat__create-poll-modal': modalContentAction?.type === 'createPoll',
+              'str-chat__share-location-modal':
+                modalContentAction?.type === 'addLocation',
+            })}
+            // Focus the dialog surface on open, not a field: a field's focus would supersede the
+            // screen reader's dialog announcement. Enter steps into the default field
+            // (`[data-autofocus]`, handled by GlobalModal).
+            initialFocusStrategy='dialog'
+            onClose={closeModal}
+            open={modalIsOpen}
+          >
+            {ModalContent && <ModalContent close={closeModal} />}
+          </Modal>
+        </ColumnPortal>
       </div>
     </AttachmentSelectorContextProvider>
   );

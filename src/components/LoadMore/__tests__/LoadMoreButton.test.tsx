@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { LoadMoreButton } from '../LoadMoreButton';
+import type { LoadMoreButtonProps } from '../LoadMoreButton';
 import { TranslationProvider, WithComponents } from '../../../context';
 import { mockTranslationContextValue } from '../../../mock-builders';
 import { axe } from '../../../../axe-helper';
@@ -111,6 +112,64 @@ describe('LoadMoreButton', () => {
       </LoadMoreButton>,
     );
 
+    expect(screen.getByRole('button', { name: CUSTOM_LABEL })).toBeInTheDocument();
+  });
+
+  describe.each([
+    ['idle', false],
+    ['loading', true],
+  ])('accessible name while %s', (_, isLoading) => {
+    const renderButton = (props: Partial<LoadMoreButtonProps>) =>
+      render(<LoadMoreButton isLoading={isLoading} onClick={() => null} {...props} />);
+
+    const FormattedLabel = () => <strong>{CUSTOM_LABEL}</strong>;
+
+    it.each<[string, React.ReactNode]>([
+      ['an unnamed icon', <svg key='icon' />],
+      [
+        'a hidden icon font',
+        <span aria-hidden='true' key='icon-font'>
+          expand_more
+        </span>,
+      ],
+      ['a decorative image', <img alt='' key='image' src='/arrow.svg' />],
+    ])('should be "Load more" for %s', async (__, children) => {
+      const { container } = renderButton({ children });
+
+      expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it.each<[string, React.ReactNode]>([
+      ['a component that renders text', <FormattedLabel key='component' />],
+      ['an image with alt text', <img alt={CUSTOM_LABEL} key='image' src='/a.svg' />],
+      ['a labelled icon', <svg aria-label={CUSTOM_LABEL} key='icon' role='img' />],
+    ])('should come from %s', (__, children) => {
+      renderButton({ children });
+      const button = screen.getByRole('button', { name: CUSTOM_LABEL });
+
+      expect(button).not.toHaveAttribute('aria-label');
+    });
+
+    it('should be the aria-label when one is given', () => {
+      renderButton({ 'aria-label': CUSTOM_LABEL, children: <svg /> });
+
+      expect(screen.getByRole('button', { name: CUSTOM_LABEL })).toBeInTheDocument();
+    });
+  });
+
+  it('should follow children that change between text and an icon', () => {
+    const { rerender } = render(
+      <LoadMoreButton onClick={() => null}>{CUSTOM_LABEL}</LoadMoreButton>,
+    );
+    rerender(
+      <LoadMoreButton onClick={() => null}>
+        <svg />
+      </LoadMoreButton>,
+    );
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+
+    rerender(<LoadMoreButton onClick={() => null}>{CUSTOM_LABEL}</LoadMoreButton>);
     expect(screen.getByRole('button', { name: CUSTOM_LABEL })).toBeInTheDocument();
   });
 

@@ -1342,6 +1342,9 @@ describe('VirtualizedMessageList AI answer announcements', () => {
     expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
 
     dispatchChannelEvent({ ai_state: AIStates.Generating, type: 'ai_indicator.update' });
+    act(() => {
+      dispatchMessageUpdatedEvent(client, { ...aiAnswer, text: 'The answer' }, channel);
+    });
 
     expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
 
@@ -1351,6 +1354,10 @@ describe('VirtualizedMessageList AI answer announcements', () => {
   });
 
   it('announces a held AI answer as a new message when the connection recovers', () => {
+    dispatchChannelEvent({ ai_state: AIStates.Generating, type: 'ai_indicator.update' });
+    act(() => {
+      dispatchMessageUpdatedEvent(client, { ...aiAnswer, text: 'The answer' }, channel);
+    });
     act(() => dispatchConnectionRecoveredEvent(client));
 
     expect(getPoliteLiveRegion()).toHaveTextContent('New message from AI Assistant');

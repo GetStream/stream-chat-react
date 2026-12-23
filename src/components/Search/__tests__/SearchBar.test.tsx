@@ -264,6 +264,22 @@ describe('SearchBar', () => {
     expect(screen.getByTestId(INPUT_TEST_ID)).toHaveFocus();
   });
 
+  it('leaves Escape pressed in a modal dialog to that dialog', () => {
+    render(
+      <>
+        <SearchBar />
+        <div aria-modal='true' role='dialog'>
+          <button>Close</button>
+        </div>
+      </>,
+    );
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Close' }), { key: 'Escape' });
+
+    expect(mockSearchController.exit).not.toHaveBeenCalled();
+    expect(screen.getByTestId(INPUT_TEST_ID)).not.toHaveFocus();
+  });
+
   it('does not exit on blur when exitSearchOnInputBlur is false (default)', () => {
     const containerRef = { current: null as HTMLElement | null };
     vi.mocked(useSearchContext).mockReturnValue(

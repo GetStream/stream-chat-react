@@ -18,6 +18,7 @@ import type { Command, Channel as StreamChannel, StreamChat } from 'stream-chat'
 import { MessageComposer } from '../MessageComposer';
 import { Chat } from '../../Chat';
 import { Channel } from '../../Channel';
+import { Search } from '../../Search';
 import {
   ChannelInstanceProvider,
   MessageProvider,
@@ -1169,16 +1170,79 @@ describe('AttachmentSelector', () => {
     destination.remove();
   });
 
-  it('renders the modal inside the selector without a portal destination', async () => {
-    await renderComponent({ componentContext: { Modal: StubModal } });
-    await invokeMenu();
-    act(() => {
-      fireEvent.click(screen.getByText('Poll'));
+  it.each(['Poll', 'Location'])(
+    'renders the %s dialog of a non-portalling Modal into the channel column of its composer',
+    async (actionLabel) => {
+      const { channels, client } = await initClientWithChannels({
+        channelsData: ['first', 'second'].map((id) => ({
+          channel: {
+            config: DEFAULT_CONFIG,
+            id,
+            own_capabilities: DEFAULT_OWN_CAPABILITIES,
+          },
+        })),
+      });
+      const { container } = await act(() =>
+        render(
+          <Chat client={client}>
+            <WithComponents overrides={{ Modal: StubModal }}>
+              {channels.map((channel) => (
+                <Channel channel={channel} key={channel.cid}>
+                  <MessageComposer />
+                </Channel>
+              ))}
+            </WithComponents>
+          </Chat>,
+        ),
+      );
+      const [, secondColumn] =
+        container.querySelectorAll<HTMLElement>('.str-chat__channel');
+
+      await act(() =>
+        fireEvent.click(
+          within(secondColumn).getByTestId('invoke-attachment-selector-button'),
+        ),
+      );
+      await act(() => fireEvent.click(screen.getByText(actionLabel)));
+
+      expect((await screen.findByTestId(STUB_MODAL_TEST_ID)).parentElement).toBe(
+        secondColumn,
+      );
+    },
+  );
+
+  it('returns focus to the attachment button on Escape while channel search is on the page', async () => {
+    const {
+      channels: [channel],
+      client,
+    } = await initClientWithChannels({
+      channelsData: [
+        {
+          channel: { config: DEFAULT_CONFIG, own_capabilities: DEFAULT_OWN_CAPABILITIES },
+        },
+      ],
     });
+    await act(() => {
+      render(
+        <Chat client={client}>
+          <Search />
+          <Channel channel={channel}>
+            <MessageComposer />
+          </Channel>
+        </Chat>,
+      );
+    });
+    await invokeMenu();
+    await act(() => fireEvent.click(screen.getByText('Poll')));
+    const dialog = screen.getByRole('dialog', { name: 'Create Poll' });
+    await waitFor(() => expect(dialog).toHaveFocus());
 
-    const modal = await screen.findByTestId(STUB_MODAL_TEST_ID);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
 
-    expect(modal.closest('.str-chat__attachment-selector')).not.toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('invoke-attachment-selector-button')).toHaveFocus(),
+    );
+    expect(screen.queryByTestId(POLL_CREATION_DIALOG_TEST_ID)).not.toBeInTheDocument();
   });
 
   it('opens the poll creation modal for a composer outside a Channel container', async () => {

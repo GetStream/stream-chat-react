@@ -4,6 +4,7 @@ import { useComponentContext, useTranslationContext } from '../../context';
 import { Prompt } from '../Dialog';
 import { SearchInput } from '../Form';
 import { GlobalModal } from '../Modal';
+import { ColumnPortal } from '../Portal/ColumnPortal';
 import { useChannelScheduledMessages, useScheduledMessagesSearch } from './hooks';
 import type { ScheduledMessagesView } from 'stream-chat';
 import type { ScheduledMessageItemProps } from './ScheduledMessageItem';
@@ -60,26 +61,32 @@ export const ScheduledMessageListDialog = ({
   const { Modal = GlobalModal } = useComponentContext();
 
   return (
-    <Modal className='str-chat__scheduled-message-list-modal' onClose={close} open={open}>
-      {open && (
-        <Prompt.Root
-          className='str-chat__scheduled-message-list-dialog'
-          data-testid='scheduled-message-list-dialog'
-        >
-          <Prompt.Header
-            close={close}
-            title={
-              scheduledMessages.parentId
-                ? t('scheduledMessages.scheduledReplies', 'Scheduled replies')
-                : t('scheduledMessages.scheduledMessages', 'Scheduled messages')
-            }
-          />
-          <ScheduledMessageListDialogBody
-            openInComposer={openInComposer}
-            scheduledMessages={scheduledMessages}
-          />
-        </Prompt.Root>
-      )}
-    </Modal>
+    <ColumnPortal isOpen={open}>
+      <Modal
+        className='str-chat__scheduled-message-list-modal'
+        onClose={close}
+        open={open}
+      >
+        {open && (
+          <Prompt.Root
+            className='str-chat__scheduled-message-list-dialog'
+            data-testid='scheduled-message-list-dialog'
+          >
+            <Prompt.Header
+              close={close}
+              title={
+                scheduledMessages.parentId
+                  ? t('scheduledMessages.scheduledReplies', 'Scheduled replies')
+                  : t('scheduledMessages.scheduledMessages', 'Scheduled messages')
+              }
+            />
+            <ScheduledMessageListDialogBody
+              openInComposer={openInComposer}
+              scheduledMessages={scheduledMessages}
+            />
+          </Prompt.Root>
+        )}
+      </Modal>
+    </ColumnPortal>
   );
 };

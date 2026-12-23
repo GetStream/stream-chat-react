@@ -94,9 +94,7 @@ describe('ScheduledMessageListDialog', () => {
     const dialog = await screen.findByTestId(DIALOG_TEST_ID);
     const [, secondChannelRoot] = container.querySelectorAll('.str-chat__channel');
     expect(within(dialog).getByText('Scheduled messages')).toBeInTheDocument();
-    expect(screen.getByTestId(STUB_MODAL_TEST_ID).closest('.str-chat__channel')).toBe(
-      secondChannelRoot,
-    );
+    expect(screen.getByTestId(STUB_MODAL_TEST_ID).parentElement).toBe(secondChannelRoot);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

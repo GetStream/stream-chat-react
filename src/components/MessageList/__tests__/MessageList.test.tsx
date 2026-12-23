@@ -3418,6 +3418,13 @@ describe('MessageList AI answer announcements', () => {
     expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
 
     dispatchChannelEvent({ ai_state: AIStates.Generating, type: 'ai_indicator.update' });
+    act(() => {
+      dispatchMessageUpdatedEvent(
+        chatClient,
+        { ...aiAnswer, text: 'The answer' },
+        channel,
+      );
+    });
 
     expect(getPoliteLiveRegion()).not.toHaveTextContent('AI Assistant');
 
@@ -3427,6 +3434,14 @@ describe('MessageList AI answer announcements', () => {
   });
 
   it('announces a held AI answer as a new message when the connection recovers', () => {
+    dispatchChannelEvent({ ai_state: AIStates.Generating, type: 'ai_indicator.update' });
+    act(() => {
+      dispatchMessageUpdatedEvent(
+        chatClient,
+        { ...aiAnswer, text: 'The answer' },
+        channel,
+      );
+    });
     act(() => dispatchConnectionRecoveredEvent(chatClient));
 
     expect(getPoliteLiveRegion()).toHaveTextContent('New message from AI Assistant');

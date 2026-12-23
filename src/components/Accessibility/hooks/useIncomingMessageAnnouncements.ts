@@ -50,16 +50,20 @@ export type UseIncomingMessageAnnouncementsParams = {
   activeThreadId?: string;
   channel?: Channel;
   /**
-   * Tells whether a message is AI-generated. An AI-generated message that arrives empty is announced
-   * when its answer ends, or when its content arrives while no AI indicator runs, not when it is
-   * created. `MessageList` and `VirtualizedMessageList` pass the one given to `Chat`.
+   * Tells whether a message is AI-generated. An AI-generated message that arrives empty is not
+   * announced when it is created. Once it has content, "Answer from … is ready" is announced when
+   * the AI indicator is cleared or goes idle. An answer that was stopped, failed, or got its content
+   * while no AI indicator ran is announced as a new message, as it may be incomplete. One that stays
+   * empty or is deleted is not announced. `MessageList` and `VirtualizedMessageList` pass the one
+   * given to `Chat`.
    */
   isMessageAIGenerated?: ChatContextValue['isMessageAIGenerated'];
   /**
    * The list's message paginator (`useMessagePaginator()`). When given, and an AI indicator runs
    * when the list mounts or switches channel or thread, the list holds the newest message its
    * paginator has loaded if that message is AI-generated, and announces it when the answer ends
-   * only if a `message.updated` for it arrived first, as it may not be the running answer. A reply
+   * only if a `message.updated` or an AI indicator event for it arrived first, as it may not be the
+   * running answer. A reply
    * list that loads after it mounts, as a thread opened for the first time does, holds nothing.
    */
   messagePaginator?: MessagePaginator;

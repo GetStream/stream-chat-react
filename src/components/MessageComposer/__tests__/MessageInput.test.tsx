@@ -1712,29 +1712,31 @@ describe(`MessageInputFlat`, () => {
       expect(textarea).not.toHaveAttribute('aria-activedescendant');
     });
 
-    it.each([['altKey'], ['ctrlKey'], ['metaKey'], ['shiftKey']])(
-      'leaves %s with Home and End to text selection after arrow navigation',
-      async (modifier) => {
+    it.each(
+      ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'].flatMap((modifier) => [
+        [modifier, 'Home'],
+        [modifier, 'End'],
+      ]),
+    )(
+      'gives Home and End back to the caret after %s with %s, until the next arrow key',
+      async (modifier, key) => {
         const { listboxId, textarea } = await openSuggestionList();
-        const secondOptionId = `${listboxId}-option-1`;
+        await act(async () => {
+          await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+        });
+
+        expect(fireEvent.keyDown(textarea, { key, [modifier]: true })).toBe(true);
+        expect(textarea).not.toHaveAttribute('aria-activedescendant');
+        expect(fireEvent.keyDown(textarea, { key: 'Home' })).toBe(true);
+        expect(fireEvent.keyDown(textarea, { key: 'End' })).toBe(true);
 
         await act(async () => {
           await fireEvent.keyDown(textarea, { key: 'ArrowDown' });
         });
-        const homeKeyDefaultAllowed = fireEvent.keyDown(textarea, {
-          key: 'Home',
-          [modifier]: true,
-        });
-        const endKeyDefaultAllowed = fireEvent.keyDown(textarea, {
-          key: 'End',
-          [modifier]: true,
-        });
-
-        expect(homeKeyDefaultAllowed).toBe(true);
-        expect(endKeyDefaultAllowed).toBe(true);
-        await waitFor(() => {
-          expect(textarea).toHaveAttribute('aria-activedescendant', secondOptionId);
-        });
+        expect(textarea).toHaveAttribute(
+          'aria-activedescendant',
+          `${listboxId}-option-2`,
+        );
       },
     );
 

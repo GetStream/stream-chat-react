@@ -12,6 +12,9 @@ import { Button } from '../../../components';
 
 import type { SearchControllerState } from 'stream-chat';
 
+const isInsideModal = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest('[aria-modal="true"]');
+
 const searchControllerStateSelector = (nextValue: SearchControllerState) => ({
   isActive: nextValue.isActive,
   searchQuery: nextValue.searchQuery,
@@ -66,7 +69,7 @@ export const SearchBar = () => {
   useEffect(() => {
     if (!input) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isInsideModal(event.target)) {
         searchController.exit();
         // Keep focus on the input rather than letting it drop to the body.
         input.focus();

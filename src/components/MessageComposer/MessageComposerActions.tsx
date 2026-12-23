@@ -23,6 +23,7 @@ import type {
 import { useStateStore } from '../../store';
 import { useInertWhenHidden } from '../Accessibility';
 import { GlobalModal } from '../Modal';
+import { ColumnPortal } from '../Portal/ColumnPortal';
 import { useCanScheduleMessage } from '../ScheduledMessages/hooks/useCanScheduleMessage';
 import { useScheduleComposition } from '../ScheduledMessages/hooks/useScheduleComposition';
 import { useSubmitOrScheduleAgain } from '../ScheduledMessages/hooks/useSubmitOrScheduleAgain';
@@ -170,24 +171,28 @@ export const MessageComposerActions = () => {
   return (
     <div className='str-chat__message-composer__actions'>
       {content}
-      <Modal
-        className='str-chat__schedule-message-modal'
-        initialFocusStrategy='dialog'
-        onClose={scheduleDialog.close}
-        open={isScheduleDialogRequested}
-      >
-        <ScheduleTimeDialog
-          channel={messageComposer.channel}
-          close={scheduleDialog.close}
-          errorMessage={t(
-            'scheduledMessages.couldntScheduleMessageTryAgain',
-            "Couldn't schedule message. Try again",
+      <ColumnPortal isOpen={isScheduleDialogRequested}>
+        <Modal
+          className='str-chat__schedule-message-modal'
+          initialFocusStrategy='dialog'
+          onClose={scheduleDialog.close}
+          open={isScheduleDialogRequested}
+        >
+          {isScheduleDialogRequested && (
+            <ScheduleTimeDialog
+              channel={messageComposer.channel}
+              close={scheduleDialog.close}
+              errorMessage={t(
+                'scheduledMessages.couldntScheduleMessageTryAgain',
+                "Couldn't schedule message. Try again",
+              )}
+              previewMessage={toCompositionPreview(messageComposer)}
+              submit={scheduleFromDialog}
+              title={t('scheduledMessages.scheduleMessage', 'Schedule message')}
+            />
           )}
-          previewMessage={toCompositionPreview(messageComposer)}
-          submit={scheduleFromDialog}
-          title={t('scheduledMessages.scheduleMessage', 'Schedule message')}
-        />
-      </Modal>
+        </Modal>
+      </ColumnPortal>
     </div>
   );
 };
