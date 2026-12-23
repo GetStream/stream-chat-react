@@ -16,6 +16,16 @@
 
   .str-chat__message-list-scroll {
     overscroll-behavior: none;
+
+    // Virtuoso lays these out with inline styles. The reduced-motion reset would otherwise
+    // transition them, and a padding that lands a frame late makes the list jump up.
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      [data-viewport-type],
+      [data-test-id='virtuoso-item-list'] {
+        transition-property: none;
+      }
+    }
   }
 
   .str-chat__virtual-list-message-wrapper {
@@ -24,8 +34,7 @@
       var(--str-chat__message-composer-max-width) +
         var(--str-chat__message-composer-padding)
     );
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline: auto;
   }
 
   // conditionally showing the header displaces items when prepending.

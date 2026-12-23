@@ -101,6 +101,7 @@ describe(`renderText`, () => {
             class="str-chat__message-mention"
             data-mention-id="support@example.com"
             data-mention-type="role"
+            dir="auto"
           >
             @support@example.com
           </span>
@@ -128,6 +129,7 @@ describe(`renderText`, () => {
             class="str-chat__message-mention"
             data-mention-id="backend-team"
             data-mention-type="user_group"
+            dir="auto"
           >
             @backend@stream.io
           </span>
@@ -155,6 +157,7 @@ describe(`renderText`, () => {
             class="str-chat__message-mention"
             data-mention-id="backend-team"
             data-mention-type="user_group"
+            dir="auto"
           >
             @backend-team
           </span>
@@ -182,6 +185,7 @@ describe(`renderText`, () => {
             class="str-chat__message-mention"
             data-mention-id="react-support"
             data-mention-type="user_group"
+            dir="auto"
           >
             @React support
           </span>
@@ -266,6 +270,7 @@ describe(`renderText`, () => {
             data-mention-id="alice-id"
             data-mention-type="user"
             data-user-id="alice-id"
+            dir="auto"
           >
             @alice
           </span>
@@ -576,6 +581,7 @@ describe(`renderText`, () => {
             data-mention-id="id-username@email.com"
             data-mention-type="user"
             data-user-id="id-username@email.com"
+            dir="auto"
           >
             @username@email.com
           </span>
@@ -652,6 +658,7 @@ describe(`renderText`, () => {
             data-mention-id="id-username@email.com"
             data-mention-type="user"
             data-user-id="id-username@email.com"
+            dir="auto"
           >
             #
           </span>

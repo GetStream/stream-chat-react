@@ -446,6 +446,53 @@ describe('<MessageText />', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('lets the message text set its own direction', async () => {
+    const message = generateAliceMessage({ text: 'مرحبا بالعالم' });
+    const { getByTestId } = await renderMessageText({
+      customProps: { message },
+    });
+    expect(
+      getByTestId(messageTextTestId).querySelector(':scope > [dir="auto"]'),
+    ).toHaveTextContent('مرحبا بالعالم');
+  });
+
+  it('keeps a mention from setting the direction of the message', async () => {
+    const message = generateAliceMessage({
+      mentioned_users: [bob],
+      text: `@${bob.name} شكرا لك`,
+    });
+    const { container, getByTestId } = await renderMessageText({
+      customProps: { message },
+    });
+    expect(container.querySelector('.str-chat__message-mention')).toHaveAttribute(
+      'dir',
+      'auto',
+    );
+    expect(
+      getByTestId(messageTextTestId).querySelector(':scope > [dir="auto"]'),
+    ).toHaveTextContent('شكرا لك');
+  });
+
+  it.each(['123', '👍', '+1 555 12-34'])(
+    'leaves the direction of %s to the app, as it has no letters',
+    async (text) => {
+      const { getByText } = await renderMessageText({
+        customProps: { message: generateAliceMessage({ text }) },
+      });
+      expect(getByText(text).closest('[dir]')).toBeNull();
+    },
+  );
+
+  it('lets message html set its own direction', async () => {
+    const message = generateAliceMessage({
+      html: '<span data-testid="custom-html">مرحبا</span>',
+    });
+    const { getByTestId } = await renderMessageText({
+      customProps: { message, unsafeHTML: true },
+    });
+    expect(getByTestId('custom-html').parentElement).toHaveAttribute('dir', 'auto');
+  });
+
   it('render message text', async () => {
     const text = 'Hello, world!';
     const message = generateAliceMessage({ text });

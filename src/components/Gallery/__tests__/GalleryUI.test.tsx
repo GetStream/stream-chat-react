@@ -567,6 +567,99 @@ describe('GalleryUI', () => {
     });
   });
 
+  describe('Right-to-left layout', () => {
+    const items = [
+      makeImageItem({ imageUrl: 'http://img0.jpg' }),
+      makeImageItem({ imageUrl: 'http://img1.jpg' }),
+    ];
+
+    beforeEach(() => {
+      document.documentElement.setAttribute('dir', 'rtl');
+    });
+
+    afterEach(() => {
+      document.documentElement.removeAttribute('dir');
+    });
+
+    it('should navigate forward with ArrowLeft key', () => {
+      renderGalleryUI(items);
+
+      act(() => {
+        fireEvent.keyDown(document, { key: 'ArrowLeft' });
+      });
+
+      expect(screen.getByTestId('str-chat__base-image')).toHaveAttribute(
+        'src',
+        'http://img1.jpg/',
+      );
+    });
+
+    it('should navigate backward with ArrowRight key', () => {
+      renderGalleryUI(items, { initialIndex: 1 });
+
+      act(() => {
+        fireEvent.keyDown(document, { key: 'ArrowRight' });
+      });
+
+      expect(screen.getByTestId('str-chat__base-image')).toHaveAttribute(
+        'src',
+        'http://img0.jpg/',
+      );
+    });
+
+    it('should navigate forward on a swipe to the right', () => {
+      const { container } = renderGalleryUI(items);
+      const slideContainer = getSlideContainer(container);
+
+      fireEvent.touchStart(slideContainer, {
+        touches: [{ clientX: 80, clientY: 100 }],
+      });
+      fireEvent.touchMove(slideContainer, {
+        touches: [{ clientX: 180, clientY: 100 }],
+      });
+      fireEvent.touchEnd(slideContainer);
+
+      expect(screen.getByTestId('str-chat__base-image')).toHaveAttribute(
+        'src',
+        'http://img1.jpg/',
+      );
+    });
+
+    it('should damp a swipe to the right on the last item', () => {
+      const { container } = renderGalleryUI(items, { initialIndex: 1 });
+      const slideContainer = getSlideContainer(container);
+
+      fireEvent.touchStart(slideContainer, {
+        touches: [{ clientX: 80, clientY: 100 }],
+      });
+      fireEvent.touchMove(slideContainer, {
+        touches: [{ clientX: 180, clientY: 100 }],
+      });
+
+      expect(container.querySelector('.str-chat__gallery__media-container')).toHaveStyle({
+        transform: 'translateX(30px)',
+      });
+    });
+
+    it('should navigate backward on a swipe to the left', () => {
+      const { container } = renderGalleryUI(items, { initialIndex: 1 });
+      const slideContainer = getSlideContainer(container);
+
+      fireEvent.touchStart(slideContainer, {
+        touches: [{ clientX: 180, clientY: 100 }],
+      });
+      fireEvent.touchMove(slideContainer, {
+        touches: [{ clientX: 80, clientY: 100 }],
+      });
+      fireEvent.touchEnd(slideContainer);
+
+      expect(screen.getByTestId('str-chat__base-image')).toHaveAttribute(
+        'src',
+        'http://img0.jpg/',
+      );
+    });
+  });
+
   describe('Video pause on navigation', () => {
     it('should reset video play state when navigating to another item', () => {
       const items = [makeVideoItem(), makeImageItem()];

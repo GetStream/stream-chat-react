@@ -3,7 +3,13 @@ import type React from 'react';
 import { forwardRef, useState } from 'react';
 
 import { GlobalModal } from '../Modal';
-import { isMessageDeleted, isUserMuted } from '../Message/utils';
+import {
+  isMessageDeleted,
+  isOwnMessageWindowExpired,
+  isUserMuted,
+} from '../Message/utils';
+import { isMessageWindowExpiredError } from '../Message/messageWindowExpiredError';
+import { useNotifyMessageWindowExpired } from '../Message/useNotifyMessageWindowExpired';
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import { savePreEditSnapshot } from '../MessageComposer/preEditSnapshot';
 import { useNotificationApi } from '../Notifications';
@@ -12,6 +18,7 @@ import { useMessageReminder } from '../Message/hooks/useMessageReminder';
 import { ReactionSelector as DefaultReactionSelector } from '../Reactions';
 import { ReactionSelectorWithButton } from '../Reactions/ReactionSelectorWithButton';
 import {
+  useChannel,
   useChatContext,
   useComponentContext,
   useComponentContextIcons,
@@ -345,10 +352,12 @@ const DefaultMessageActionComponents = {
     },
     Edit() {
       const { IconEdit } = useComponentContextIcons();
+      const channel = useChannel();
       const messageComposer = useMessageComposerController();
       const { message } = useMessageContext();
       const { t } = useTranslationContext();
       const { anchorReferenceElement, closeMenu } = useContextMenuContext();
+      const notifyMessageWindowExpired = useNotifyMessageWindowExpired('MessageActions');
 
       return (
         <MessageActionsMenuItemButton
@@ -356,6 +365,11 @@ const DefaultMessageActionComponents = {
           className={msgActionsBoxButtonClassName}
           Icon={IconEdit}
           onClick={() => {
+            if (isOwnMessageWindowExpired(channel, message, 'edit')) {
+              closeMenu();
+              notifyMessageWindowExpired(message, 'edit');
+              return;
+            }
             savePreEditSnapshot(messageComposer);
             messageComposer.initState({ composition: message });
             focusComposerTextarea(anchorReferenceElement, message, { caretAtEnd: true });
@@ -684,11 +698,13 @@ const DefaultMessageActionComponents = {
     },
     Delete() {
       const { IconDelete } = useComponentContextIcons();
+      const channel = useChannel();
       const { closeMenu } = useContextMenuContext();
       const { addNotification } = useNotificationApi();
       const { Modal = GlobalModal } = useComponentContext();
       const { handleDelete, message } = useMessageContext();
       const { t } = useTranslationContext();
+      const notifyMessageWindowExpired = useNotifyMessageWindowExpired('MessageActions');
       const [openModal, setOpenModal] = useState(false);
 
       if (isMessageDeleted(message)) return null;
@@ -700,6 +716,11 @@ const DefaultMessageActionComponents = {
             className={msgActionsBoxButtonClassName}
             Icon={IconDelete}
             onClick={() => {
+              if (isOwnMessageWindowExpired(channel, message, 'delete')) {
+                closeMenu();
+                notifyMessageWindowExpired(message, 'delete');
+                return;
+              }
               setOpenModal(true);
             }}
             variant='destructive'
@@ -725,6 +746,12 @@ const DefaultMessageActionComponents = {
                     type: 'api:message:delete:success',
                   });
                 } catch (error) {
+                  // The window passed between the click check and the server, which keeps the
+                  // message: the device clock differs, or the channel type's window changed.
+                  if (isMessageWindowExpiredError(error)) {
+                    notifyMessageWindowExpired(message, 'delete');
+                    return;
+                  }
                   addNotification({
                     context: {
                       message,

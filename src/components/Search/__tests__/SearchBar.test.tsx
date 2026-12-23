@@ -34,7 +34,10 @@ describe('SearchBar', () => {
     clear: vi.fn(),
     exit: vi.fn(),
     search: vi.fn(),
-    state: { value: { isActive: false, searchQuery: '' } },
+    state: {
+      getLatestValue: () => ({ isActive: false, searchQuery: '', sources: [] }),
+      value: { isActive: false, searchQuery: '' },
+    },
   };
 
   const defaultProps = {

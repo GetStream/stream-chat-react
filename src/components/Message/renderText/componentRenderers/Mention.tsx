@@ -36,6 +36,9 @@ const getSharedMentionType = (entities: RenderTextMentionEntity[]) => {
  * `data-mention-type` and, for a user, `data-user-id`. A mention whose display text several
  * entities share carries no ID, so a click handler cannot act on the wrong entity; it keeps
  * `data-mention-type` only when all of them have the same type.
+ *
+ * The mention has its own `dir='auto'`, so the browser skips the mentioned name when it takes the
+ * direction of the message from its first letter: `@John` followed by Arabic reads right to left.
  */
 export const Mention = ({
   children,
@@ -51,6 +54,7 @@ export const Mention = ({
       data-mention-id={entity?.id}
       data-mention-type={mentionType}
       data-user-id={entity?.mentionType === 'user' ? entity.id : undefined}
+      dir='auto'
     >
       {children}
     </span>

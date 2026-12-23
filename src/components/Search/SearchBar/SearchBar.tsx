@@ -2,10 +2,12 @@ import clsx from 'clsx';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+import { getMaxQueryLength, limitQuery } from './queryLength';
 import { useSearchContext } from '../SearchContext';
 import { useSearchQueriesInProgress } from '../hooks';
 import { useInteractionAnnouncements } from '../../Accessibility';
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
+import { useIsInPanelNavigationControl } from '../../../context/PanelNavigationContext';
 import { useStateStore } from '../../../store';
 import { Button } from '../../../components';
 
@@ -24,11 +26,15 @@ export const SearchBar = () => {
     containerRef,
     disabled,
     exitSearchOnInputBlur,
+    hintId,
     inputProps,
     placeholder,
     searchController,
   } = useSearchContext();
   const queriesInProgress = useSearchQueriesInProgress(searchController);
+  // The panel's controls of the search's view, such as the back button of "See all" in the panel's
+  // header, sit outside the search's container but belong to it.
+  const isInPanelNavigationControl = useIsInPanelNavigationControl();
 
   const [input, setInput] = useState<HTMLInputElement | null>(null);
   // Whether the latest pointerdown landed inside the widget. A blur with a null `relatedTarget`
@@ -39,19 +45,24 @@ export const SearchBar = () => {
     searchController.state,
     searchControllerStateSelector,
   );
+  // The hint describes the empty field while search is active; only the sections view draws it.
+  const describedBy =
+    [inputProps?.['aria-describedby'], isActive && !searchQuery ? hintId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
-      pointerDownInsideRef.current = !!containerRef.current?.contains(
-        event.target as Node | null,
-      );
+      pointerDownInsideRef.current =
+        !!containerRef.current?.contains(event.target as Node | null) ||
+        isInPanelNavigationControl(event.target);
     };
     // Capture phase, so it runs before the input's blur.
     document.addEventListener('pointerdown', handlePointerDown, true);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
     };
-  }, [containerRef]);
+  }, [containerRef, isInPanelNavigationControl]);
 
   useEffect(() => {
     if (!input) return;
@@ -79,6 +90,7 @@ export const SearchBar = () => {
         <IconSearch />
         <input
           {...inputProps}
+          aria-describedby={describedBy}
           aria-label={t('common.search.ariaLabel', 'Search')}
           className={clsx('str-chat__search-bar__input', inputProps?.className)}
           data-testid='search-input'
@@ -88,7 +100,9 @@ export const SearchBar = () => {
             // filter buttons, clear, Cancel) must not collapse search; Cancel exits through its own
             // activation (WCAG 3.2.1).
             if (!exitSearchOnInputBlur) return;
-            const focusMovedInside = !!containerRef.current?.contains(relatedTarget);
+            const focusMovedInside =
+              !!containerRef.current?.contains(relatedTarget) ||
+              isInPanelNavigationControl(relatedTarget);
             // A null relatedTarget also occurs when a non-focusable element inside the widget is
             // pressed; the preceding pointerdown tells the two cases apart.
             const pressedInside = relatedTarget === null && pointerDownInsideRef.current;
@@ -103,7 +117,16 @@ export const SearchBar = () => {
             // is idempotent.
             if (event.target.value) {
               searchController.activate();
-              searchController.search(event.target.value);
+              // Read after `activate()`: pasting into the empty field turns the sources on first.
+              const { searchQuery: currentQuery, sources: currentSources } =
+                searchController.state.getLatestValue();
+              const query = limitQuery(
+                event.target.value,
+                getMaxQueryLength(currentSources),
+              );
+              // At the limit, another key cuts back to the same text: nothing to search again.
+              if (query === currentQuery) return;
+              searchController.search(query);
             } else {
               searchController.clear();
             }

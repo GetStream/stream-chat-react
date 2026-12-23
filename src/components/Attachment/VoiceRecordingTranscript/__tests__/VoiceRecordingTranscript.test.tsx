@@ -60,6 +60,25 @@ describe('VoiceRecordingTranscript', () => {
     expect(screen.getByText(SHORT_TEXT)).toBeInTheDocument();
   });
 
+  it('lets the transcript set its own direction', () => {
+    renderTranscript({ text: SHORT_TEXT });
+
+    expect(screen.getByText(SHORT_TEXT)).toHaveAttribute('dir', 'auto');
+  });
+
+  it('lets the full transcript in the modal set its own direction', () => {
+    renderTranscript({ text: LONG_TEXT });
+    openFullTranscript();
+
+    expect(screen.getByText(LONG_TEXT)).toHaveAttribute('dir', 'auto');
+  });
+
+  it('leaves the direction of a transcript without letters to the app', () => {
+    renderTranscript({ text: '123' });
+
+    expect(screen.getByText('123')).not.toHaveAttribute('dir');
+  });
+
   it('renders nothing before the recording is transcribed', () => {
     renderTranscript();
 

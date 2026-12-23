@@ -27,6 +27,10 @@ type WaveProgressBarProps = {
   relativeAmplitudeGap?: number;
 };
 
+/**
+ * Waveform of an audio track, on which a click, drag or key press seeks. It runs from left to right
+ * in every layout direction, as media timelines do.
+ */
 export const WaveProgressBar = ({
   amplitudeBarGapWidthPx,
   durationSeconds,
@@ -145,6 +149,7 @@ export const WaveProgressBar = ({
         'str-chat__wave-progress-bar__track--playback-initiated': normalizedProgress > 0,
       })}
       data-testid='wave-progress-bar-track'
+      dir='ltr'
       onClick={seek}
       onKeyDown={(event) =>
         handleProgressBarKeyboardSeek({ event, progress: normalizedProgress, seek })

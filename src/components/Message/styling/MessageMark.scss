@@ -1,0 +1,34 @@
+@use '../../../styling/utils' as utils;
+
+.str-chat {
+  .str-chat__message-mark {
+    display: flex;
+    align-items: center;
+    gap: var(--str-chat__spacing-xs);
+    margin-inline-end: var(--str-chat__spacing-xxs);
+
+    .str-chat__message-mark__label,
+    .str-chat__message-mark__button {
+      color: var(--str-chat__chat-text-read);
+    }
+
+    .str-chat__message-mark__button {
+      @include utils.unset-button(var(--str-chat__radius-xs));
+      cursor: pointer;
+      font: inherit;
+
+      &:hover,
+      &:active {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        @include utils.focusable;
+      }
+    }
+
+    .str-chat__message-mark__separator {
+      color: var(--str-chat__chat-text-timestamp);
+    }
+  }
+}

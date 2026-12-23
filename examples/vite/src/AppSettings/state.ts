@@ -33,6 +33,15 @@ export type NotificationsSettingsState = {
   verticalAlignment: 'bottom' | 'top';
 };
 
+/**
+ * Which search results the sidebar's search draws: `unified` uses the search-only rows
+ * (`SearchSectionUserItem`, `SearchSectionChannelItem`, `SearchSectionMessageItem`) with their
+ * opening snackbars; `original` keeps today's result items.
+ */
+export type SearchSettingsState = {
+  ui: 'original' | 'unified';
+};
+
 export type LanguageSettingsState = {
   code: string;
 };
@@ -175,12 +184,15 @@ export type AppSettingsState = {
   notifications: NotificationsSettingsState;
   panelLayout: PanelLayoutSettingsState;
   reactions: ReactionsSettingsState;
+  search: SearchSettingsState;
   theme: ThemeSettingsState;
 };
 
 const panelLayoutStorageKey = 'stream-chat-react:example-panel-layout';
 const themeStorageKey = 'stream-chat-react:example-theme-mode';
 const directionStorageKey = 'stream-chat-react:example-direction';
+const searchUiStorageKey = 'stream-chat-react:example-search-ui';
+const searchUiUrlParam = 'search_ui';
 const themeUrlParam = 'theme';
 const languageUrlParam = 'language';
 
@@ -280,10 +292,60 @@ const defaultAppSettingsState: AppSettingsState = {
     verticalPosition: 'top',
     visualStyle: 'clustered',
   },
+  search: {
+    ui: 'unified',
+  },
   theme: {
     direction: 'ltr',
     mode: 'light',
   },
+};
+
+const isSearchUi = (value: unknown): value is SearchSettingsState['ui'] =>
+  value === 'original' || value === 'unified';
+
+/** `?search_ui=original|unified` wins over the stored choice, so a link can pick the UI. */
+const getInitialSearchUi = (): SearchSettingsState['ui'] | undefined => {
+  if (typeof window === 'undefined') return undefined;
+
+  const fromUrl = new URLSearchParams(window.location.search).get(searchUiUrlParam);
+  if (isSearchUi(fromUrl)) return fromUrl;
+
+  try {
+    const stored = window.localStorage.getItem(searchUiStorageKey);
+    if (isSearchUi(stored)) return stored;
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
+};
+
+// Kept in step with the setting, so a reload doesn't bring back a choice the URL held before.
+const persistSearchUiInUrl = (ui: SearchSettingsState['ui']) => {
+  if (typeof window === 'undefined') return;
+
+  const url = new URL(window.location.href);
+
+  if (url.searchParams.get(searchUiUrlParam) === ui) return;
+
+  url.searchParams.set(searchUiUrlParam, ui);
+
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+};
+
+const persistSearchUi = (ui: SearchSettingsState['ui']) => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(searchUiStorageKey, ui);
+  } catch {
+    // ignore persistence failures in environments where localStorage is unavailable
+  }
 };
 
 const getStoredDirection = (): ThemeSettingsState['direction'] | undefined => {
@@ -473,6 +535,9 @@ const initialAppSettingsState: AppSettingsState = {
     code: getLanguageFromUrl() ?? defaultAppSettingsState.language.code,
   },
   panelLayout: getStoredPanelLayoutSettings() ?? defaultAppSettingsState.panelLayout,
+  search: {
+    ui: getInitialSearchUi() ?? defaultAppSettingsState.search.ui,
+  },
   theme: {
     ...defaultAppSettingsState.theme,
     direction: getStoredDirection() ?? defaultAppSettingsState.theme.direction,
@@ -506,6 +571,14 @@ appSettingsStore.subscribeWithSelector(
   ({ code }) => {
     applyLanguage(code);
     persistLanguageInUrl(code);
+  },
+);
+
+appSettingsStore.subscribeWithSelector(
+  ({ search }) => ({ ui: search.ui }),
+  ({ ui }) => {
+    persistSearchUi(ui);
+    persistSearchUiInUrl(ui);
   },
 );
 

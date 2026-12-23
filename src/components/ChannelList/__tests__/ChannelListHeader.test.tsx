@@ -36,6 +36,14 @@ describe('ChannelListHeader', () => {
     ).toHaveLength(1);
   });
 
+  it('shows the title it is given in place of "Chats"', () => {
+    const { container } = renderHeader({ title: 'Search' });
+
+    expect(
+      container.querySelector('.str-chat__channel-list__header__title'),
+    ).toHaveTextContent('Search');
+  });
+
   it('should render StartContent before the title and EndContent after it, without an open channel', () => {
     const { container } = renderHeader({ EndContent, StartContent });
 

@@ -3,6 +3,7 @@ import { getVoiceTranscriptStatus, VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 
 import { useComponentContext, useTranslationContext } from '../../../context';
 import { GlobalModal } from '../../Modal';
+import { getTextDirAttribute } from '../../../utils/textDirection';
 import {
   TRANSCRIPT_CHARACTER_LIMIT,
   VOICE_RECORDING_TRANSCRIPT_CLASS_NAME,
@@ -61,7 +62,9 @@ export const VoiceRecordingTranscript = ({
   return (
     <div className={rootClassName} data-testid='voice-recording-transcript'>
       <VoiceRecordingTranscriptHeader />
-      <p className={`${rootClassName}__text`}>{transcript.text}</p>
+      <p className={`${rootClassName}__text`} dir={getTextDirAttribute(transcript.text)}>
+        {transcript.text}
+      </p>
       {languageCodes.length > 0 && (
         <VoiceRecordingTranscriptLanguage languageCodes={languageCodes} />
       )}

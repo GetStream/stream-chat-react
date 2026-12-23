@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 // `../../../context` must be imported before the component: they form an import cycle
@@ -109,6 +109,19 @@ describe('TextareaComposer', () => {
     });
   });
 
+  it('takes its direction from the text, and from the app while there are no letters', async () => {
+    const { channel, client, threadA } = await setup();
+    render(renderTextarea({ channel, client, thread: threadA }));
+    const textarea = screen.getByTestId('message-input');
+    expect(textarea).not.toHaveAttribute('dir');
+
+    fireEvent.change(textarea, { target: { value: 'Hello' } });
+    await waitFor(() => expect(textarea).toHaveAttribute('dir', 'auto'));
+
+    fireEvent.change(textarea, { target: { value: '123' } });
+    await waitFor(() => expect(textarea).not.toHaveAttribute('dir'));
+  });
+
   describe('additionalTextareaProps', () => {
     const renderWithContext = async (
       contextValue: Partial<MessageComposerContextValue>,
@@ -131,6 +144,17 @@ describe('TextareaComposer', () => {
       );
       return screen.getByTestId('message-input');
     };
+
+    it('keeps their dir over the direction of the text', async () => {
+      const textarea = await renderWithContext({
+        additionalTextareaProps: { dir: 'rtl' },
+      });
+
+      fireEvent.change(textarea, { target: { value: 'Hello' } });
+
+      await waitFor(() => expect(textarea).toHaveValue('Hello'));
+      expect(textarea).toHaveAttribute('dir', 'rtl');
+    });
 
     it('adds their className next to the own className', async () => {
       const textarea = await renderWithContext(

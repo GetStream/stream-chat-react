@@ -15,6 +15,7 @@ import { VideoPlayer } from '../VideoPlayer';
 import { VideoThumbnail } from '../VideoPlayer/VideoThumbnail';
 
 import clsx from 'clsx';
+import { isRightToLeft } from '../../utils/textDirection';
 
 const SWIPE_THRESHOLD = 50;
 const TRANSITION_DURATION = 300;
@@ -51,7 +52,9 @@ export const GalleryUI = () => {
 
   // A swipe or drag can be followed by a click; skip that one so it does not close the gallery.
   const ignoreNextClickRef = useRef(false);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  // `isRtl` is the layout direction at touch start. In RTL the next item lies to the left, so a
+  // swipe to the right goes forward.
+  const touchStartRef = useRef<{ isRtl: boolean; x: number; y: number } | null>(null);
   const isVerticalSwipeRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -88,12 +91,16 @@ export const GalleryUI = () => {
     goToPrevious();
   }, [goToPrevious]);
 
+  // The arrows follow the nav buttons: the one pointing toward the next button goes forward.
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft') {
+      const isRtl = !!containerRef.current && isRightToLeft(containerRef.current);
+      const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const previousKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (event.key === previousKey) {
         event.preventDefault();
         handleGoToPrevious();
-      } else if (event.key === 'ArrowRight') {
+      } else if (event.key === nextKey) {
         event.preventDefault();
         handleGoToNext();
       }
@@ -110,7 +117,11 @@ export const GalleryUI = () => {
     if (isTransitioningRef.current) return;
     const touch = event.touches[0];
     ignoreNextClickRef.current = false;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchStartRef.current = {
+      isRtl: !!containerRef.current && isRightToLeft(containerRef.current),
+      x: touch.clientX,
+      y: touch.clientY,
+    };
     isVerticalSwipeRef.current = false;
   }, []);
 
@@ -121,6 +132,8 @@ export const GalleryUI = () => {
       const touch = event.touches[0];
       const deltaX = touch.clientX - touchStartRef.current.x;
       const deltaY = touch.clientY - touchStartRef.current.y;
+      // Dragging toward the inline start pulls the next item in.
+      const isForwardDrag = touchStartRef.current.isRtl ? deltaX > 0 : deltaX < 0;
 
       // The first movement past 10px decides between a vertical swipe (ignored) and a drag.
       if (!isDragging && !isVerticalSwipeRef.current) {
@@ -138,7 +151,7 @@ export const GalleryUI = () => {
       if (isVerticalSwipeRef.current) return;
 
       // Dragging past the first or last item is damped to 30% (rubber band).
-      if ((!hasNext && deltaX < 0) || (!hasPrevious && deltaX > 0)) {
+      if ((!hasNext && isForwardDrag) || (!hasPrevious && !isForwardDrag)) {
         setSlideOffset(deltaX * 0.3);
       } else {
         setSlideOffset(deltaX);
@@ -155,15 +168,17 @@ export const GalleryUI = () => {
     }
 
     const offset = slideOffset;
+    const { isRtl } = touchStartRef.current;
     if (isDragging || Math.abs(offset) > 10) {
       ignoreNextClickRef.current = true;
     }
     touchStartRef.current = null;
 
     if (Math.abs(offset) >= SWIPE_THRESHOLD) {
-      if (offset < 0 && hasNext) {
+      const isForwardSwipe = isRtl ? offset > 0 : offset < 0;
+      if (isForwardSwipe && hasNext) {
         goToNext();
-      } else if (offset > 0 && hasPrevious) {
+      } else if (!isForwardSwipe && hasPrevious) {
         goToPrevious();
       } else {
         // Snap back: there is no item in that direction.

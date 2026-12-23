@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useMemo } from 'react';
 import { messageHasAttachments, messageTextHasEmojisOnly } from './utils';
 import { useStableId } from '../UtilityComponents/useStableId';
+import { getTextDirAttribute } from '../../utils/textDirection';
 
 import type { MessageContextValue } from '../../context';
 import { useMessageContext, useTranslationContext } from '../../context';
@@ -102,6 +103,8 @@ const UnMemoizedMessageTextComponent = (props: MessageTextProps) => {
 
   if (!messageTextToRender) return null;
 
+  const textDirection = getTextDirAttribute(messageTextToRender);
+
   // Two mutually exclusive focus models. Without interactive mentions the outer wrapper is the
   // only focus stop. With them the inner element takes focus, because its onClick, onKeyDown and
   // hover handlers live there, and the outer one is not focusable so it adds no dead focus stop.
@@ -128,9 +131,15 @@ const UnMemoizedMessageTextComponent = (props: MessageTextProps) => {
         tabIndex={isMentionsInteractionEnabled ? 0 : undefined}
       >
         {unsafeHTML && message.html ? (
-          <div dangerouslySetInnerHTML={{ __html: message.html }} id={messageTextId} />
+          <div
+            dangerouslySetInnerHTML={{ __html: message.html }}
+            dir={textDirection}
+            id={messageTextId}
+          />
         ) : (
-          <div id={messageTextId}>{messageText}</div>
+          <div dir={textDirection} id={messageTextId}>
+            {messageText}
+          </div>
         )}
       </div>
     </div>
