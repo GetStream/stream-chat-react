@@ -4,11 +4,12 @@
  * `translationBuilderTopic.*` (an i18next postProcessor directive). The `language.*` names come
  * from `stream-chat`.
  *
- * Seven `timestamp.*` entries (`DateSeparator`, `ReminderNotification`, `ChannelPreviewTimestamp`,
+ * Eight `timestamp.*` entries (`DateSeparator`, `ReminderNotification`, `ChannelPreviewTimestamp`,
  * `ChannelDetailPinnedMessageTimestamp`, `ScheduledMessageConfirmation`,
- * `ScheduledMessageSendTime`, `SchedulePreset`) hold English words in their formats, which
- * `dayjsLocaleConfigForLanguage` does not reach, so integrators override the key. Adding an eighth
- * fails a guard in `__tests__/Streami18n.test.ts` that keeps the migration guide's list in sync.
+ * `ScheduledMessageSendTime`, `SchedulePreset`, `SearchResultTimestamp`) hold English words in
+ * their formats, which `dayjsLocaleConfigForLanguage` does not reach, so integrators override the
+ * key. Adding a ninth fails a guard in `__tests__/Streami18n.test.ts` that keeps the migration
+ * guide's list in sync.
  */
 export const runtimeDefaults = {
   'duration.messageReminder': '{{ milliseconds | durationFormatter(withSuffix: true) }}',
@@ -41,6 +42,8 @@ export const runtimeDefaults = {
     '{{ timestamp | timestampFormatter(format: ddd, MMM D [at] HH:mm) }}',
   'timestamp.SchedulePreset':
     '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "[Today] [at] HH:mm", "nextDay": "[Tomorrow] [at] HH:mm", "lastDay": "[Yesterday] [at] HH:mm", "nextWeek": "dddd [at] HH:mm", "lastWeek": "[Last] dddd [at] HH:mm", "sameElse": "dddd [at] HH:mm" }) }}',
+  'timestamp.SearchResultTimestamp':
+    '{{ timestamp | timestampFormatter(calendar: true; calendarFormats: { "sameDay": "LT", "lastDay": "[Yesterday]", "lastWeek": "ddd", "sameElse": "D MMM" }) }}',
   'timestamp.SystemMessage': '{{ timestamp | timestampFormatter(format: dddd L) }}',
   'translationBuilderTopic.notification': '{{value, notification}}',
 };

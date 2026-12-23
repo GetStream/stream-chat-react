@@ -7,11 +7,16 @@ import {
   useState,
 } from 'react';
 
+import type { Channel } from 'stream-chat';
+import { nowNs } from 'stream-chat';
+
 import {
   useChatContext,
   useComponentContextIcons,
   useTranslationContext,
 } from '../../context';
+import { useStateStore } from '../../store';
+import { useMarkReadEnabled } from '../Channel/hooks/useMarkReadEnabled';
 import { useChannelMembershipState, useChannelMembersState } from '../ChannelList';
 import { useChannelListItemContext } from './ChannelListItem';
 import { Button } from '../Button';
@@ -25,6 +30,8 @@ import {
 import { useNotificationApi } from '../Notifications';
 import { isBlockableUser, useUserBlock } from '../../hooks/useUserBlock';
 import { ChannelListItemActionButtons } from './ChannelListItemActionButtons';
+
+const CHANNEL_LIST_ITEM_ACTIONS_EMITTER = 'ChannelListItemActionButtons';
 
 type ChannelActionBehavior = {
   /** Toggle state of the action; omitted for one-shot actions such as leave. */
@@ -47,7 +54,7 @@ const useMuteAction = (): ChannelActionBehavior => {
         await channel.unmute();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('common.channelUnmuted.text', 'Channel unmuted'),
           severity: 'success',
           type: 'api:channel:unmute:success',
@@ -56,7 +63,7 @@ const useMuteAction = (): ChannelActionBehavior => {
         await channel.mute();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('common.channelMuted.text', 'Channel muted'),
           severity: 'success',
           type: 'api:channel:mute:success',
@@ -65,7 +72,7 @@ const useMuteAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelMute.text',
@@ -96,7 +103,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
         await channel.unarchive();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelUnarchived.text', 'Channel unarchived'),
           severity: 'success',
           type: 'api:channel:unarchive:success',
@@ -105,7 +112,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
         await channel.archive();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelArchived.text', 'Channel archived'),
           severity: 'success',
           type: 'api:channel:archive:success',
@@ -114,7 +121,7 @@ const useArchiveAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelArchive.text',
@@ -212,7 +219,7 @@ const useBlockUserAction = (): ChannelActionBehavior => {
   );
   const { isBlocked, toggleBlock } = useUserBlock({
     context: { channel },
-    emitter: ChannelListItemActionButtons.name,
+    emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
     errorMessages: {
       blockFailed: failedBlockUserMessage,
       unblockFailed: failedBlockUserMessage,
@@ -242,7 +249,7 @@ const useLeaveAction = (): ChannelActionBehavior => {
       await channel.removeMembers({ members: [client.userID!] });
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         message: t('common.leftChannel.text', 'Left channel'),
         severity: 'success',
         type: 'api:channel:leave:success',
@@ -250,7 +257,7 @@ const useLeaveAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t('common.failedLeaveChannel.text', 'Failed to leave channel'),
         severity: 'error',
@@ -260,6 +267,85 @@ const useLeaveAction = (): ChannelActionBehavior => {
   };
 
   return { title: t('channelListItem.leaveChannel.title', 'Leave Channel'), toggle };
+};
+
+// `hasUnread` is a getter over the own read row, so the selector calls it on every emission and
+// re-renders only when its answer changes.
+const createHasUnreadSelector = (channel: Channel) => () => ({
+  hasUnread: channel.state.hasUnread,
+});
+
+// One toggle: "Mark as Unread" on a read channel, "Mark as Read" on one with a dot or a count. The
+// server ignores a mark unread on a channel that is already unread, so the item never offers it
+// there. Follows the channel's real state, muted or not: a muted channel hides its dot and count, and
+// still offers "Mark as Read" to clear them. Two actions under two labels, so no `aria-pressed`.
+const useMarkUnreadAction = (): ChannelActionBehavior & { hasUnread: boolean } => {
+  const { t } = useTranslationContext();
+  const { addNotification } = useNotificationApi();
+  const { channel } = useChannelListItemContext();
+  const selector = useMemo(() => createHasUnreadSelector(channel), [channel]);
+  const { hasUnread } = useStateStore(channel.state, selector);
+
+  const toggle = async () => {
+    // Decided at click time, so a read state that changed while the menu closed is honoured.
+    if (channel.state.hasUnread) {
+      try {
+        // The path `useMarkRead()` takes, so an app's `markReadRequest` handler and the local
+        // unread count still apply.
+        await channel.markReadViaReporter();
+        // Clears the snapshot the unread separator and banner render from, as `useMarkRead()`
+        // does on catch-up. Neither the LLC nor `Channel` clears a message marked unread, and
+        // `useMarkRead()` holds off while one is set, so the separator would outlive the read.
+        const { lastReadMessageId } =
+          channel.messagePaginator.unreadStateSnapshot.getLatestValue();
+        channel.messagePaginator.setUnreadSnapshot({
+          firstUnreadMessageId: null,
+          lastReadAt: nowNs(),
+          lastReadMessageId:
+            channel.messagePaginator.latestMessage?.id ?? lastReadMessageId,
+          unreadCount: 0,
+        });
+      } catch (error) {
+        addNotification({
+          context: { channel },
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
+          error: error instanceof Error ? error : new Error('An unknown error occurred'),
+          message: t(
+            'channelListItem.failedMarkRead.text',
+            'Failed to mark channel as read',
+          ),
+          severity: 'error',
+          type: 'api:channel:markRead:failed',
+        });
+      }
+      return;
+    }
+
+    // No success notification: the dot appearing is the confirmation.
+    try {
+      await channel.markUnread();
+    } catch (error) {
+      addNotification({
+        context: { channel },
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
+        error: error instanceof Error ? error : new Error('An unknown error occurred'),
+        message: t(
+          'channelListItem.failedMarkUnread.text',
+          'Failed to mark channel as unread',
+        ),
+        severity: 'error',
+        type: 'api:channel:markUnread:failed',
+      });
+    }
+  };
+
+  return {
+    hasUnread,
+    title: hasUnread
+      ? t('channelListItem.markRead.title', 'Mark as Read')
+      : t('channelListItem.markUnread.title', 'Mark as Unread'),
+    toggle,
+  };
 };
 
 const usePinAction = (): ChannelActionBehavior => {
@@ -274,7 +360,7 @@ const usePinAction = (): ChannelActionBehavior => {
         await channel.unpin();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelUnpinned.text', 'Channel unpinned'),
           severity: 'success',
           type: 'api:channel:unpin:success',
@@ -283,7 +369,7 @@ const usePinAction = (): ChannelActionBehavior => {
         await channel.pin();
         addNotification({
           context: { channel },
-          emitter: ChannelListItemActionButtons.name,
+          emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
           message: t('channelListItem.channelPinned.text', 'Channel pinned'),
           severity: 'success',
           type: 'api:channel:pin:success',
@@ -292,7 +378,7 @@ const usePinAction = (): ChannelActionBehavior => {
     } catch (error) {
       addNotification({
         context: { channel },
-        emitter: ChannelListItemActionButtons.name,
+        emitter: CHANNEL_LIST_ITEM_ACTIONS_EMITTER,
         error: error instanceof Error ? error : new Error('An unknown error occurred'),
         message: t(
           'channelListItem.failedUpdateChannelPinned.text',
@@ -314,7 +400,14 @@ const usePinAction = (): ChannelActionBehavior => {
   };
 };
 
-type ChannelActionItem =
+/**
+ * An item of a channel-list row's action set: a `quick` button shown on the row, a `dropdown`
+ * item in the row's actions menu, or the `quick-dropdown-toggle` button that opens that menu.
+ * `type` is unique within the set and is what `useBaseChannelActionSetFilter` filters by. A
+ * `dropdown` item's `Component` should render a `ContextMenuButton`, so it gets the `menuitem`
+ * role and the menu's keyboard navigation reaches it.
+ */
+export type ChannelActionSetItem =
   | (({ placement: 'quick' } | { placement: 'dropdown' }) & {
       type: string;
       Component: React.ComponentType;
@@ -366,6 +459,22 @@ const defaultComponents = {
           data-testid='dropdown-action-leave'
           Icon={IconLeave}
           variant='destructive'
+          {...behaviorProps}
+        >
+          {behaviorProps.title}
+        </ContextMenuButton>
+      );
+    },
+    MarkUnread() {
+      const { IconNotification, IconSquareCheck } = useComponentContextIcons();
+      const { hasUnread, ...action } = useMarkUnreadAction();
+      const behaviorProps = useDropdownActionButtonProps(action);
+
+      return (
+        <ContextMenuButton
+          aria-label={behaviorProps.title}
+          data-testid='dropdown-action-mark-unread'
+          Icon={hasUnread ? IconSquareCheck : IconNotification}
           {...behaviorProps}
         >
           {behaviorProps.title}
@@ -481,7 +590,12 @@ const defaultComponents = {
 
 defaultComponents.QuickDropdownToggle.displayName = 'QuickDropdownToggle';
 
-export const defaultChannelActionSet: ChannelActionItem[] = [
+/**
+ * The channel-list row's default actions: the menu toggle, Mute as a quick action, and Archive,
+ * Block User, Pin and Leave in the menu. Start from it to filter, reorder or extend the set passed to
+ * `ChannelListItemActionButtons` as `channelActionSet`.
+ */
+export const defaultChannelActionSet: ChannelActionSetItem[] = [
   {
     Component: defaultComponents.QuickDropdownToggle,
     placement: 'quick-dropdown-toggle',
@@ -513,7 +627,43 @@ export const defaultChannelActionSet: ChannelActionItem[] = [
   },
 ];
 
-export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionItem[]) => {
+/**
+ * "Mark as Unread" on a read channel, "Mark as Read" on a channel with a dot or a count. Not in
+ * {@link defaultChannelActionSet}: add it to the set passed as `channelActionSet`. Offered only to
+ * members of a channel with read events on, and the app must have the feature turned on by Stream,
+ * or every mark fails with the `api:channel:markUnread:failed` notification.
+ *
+ * Build the set once, at module scope, so the filter's memo holds across renders:
+ *
+ * ```tsx
+ * const channelActionSet = defaultChannelActionSet.flatMap((item) =>
+ *   'type' in item && item.type === 'leave' ? [markUnreadChannelAction, item] : [item],
+ * );
+ * const ChannelActions = () => (
+ *   <ChannelListItemActionButtons channelActionSet={channelActionSet} />
+ * );
+ *
+ * <WithComponents overrides={{ ChannelListItemActionButtons: ChannelActions }}>
+ *   <ChannelList />
+ * </WithComponents>;
+ * ```
+ */
+export const markUnreadChannelAction: ChannelActionSetItem = {
+  Component: defaultComponents.dropdown.MarkUnread,
+  placement: 'dropdown',
+  type: 'markUnread',
+};
+
+/**
+ * Drops the items of the default types that the connected user cannot perform on the row's
+ * channel: `mute` and `leave` without the matching capability, `archive` and `pin` for a
+ * non-member, `blockUser` unless the user is a member of a two-member channel whose other member
+ * can be blocked, and `markUnread` for a non-member or while `channel.markReadEnabled` is false. The
+ * toggle and items of any other `type` are kept.
+ */
+export const useBaseChannelActionSetFilter = (
+  channelActionSet: ChannelActionSetItem[],
+) => {
   const { client } = useChatContext();
   const { channel } = useChannelListItemContext();
   const membership = useChannelMembershipState(channel);
@@ -525,6 +675,8 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
     isDirectMessageChannel && isBlockableUser(otherMemberId, client.userId);
 
   const ownCapabilities = channel.data?.own_capabilities;
+  // Outside the memo, so the cached result follows config and capability changes.
+  const markReadEnabled = useMarkReadEnabled(channel);
 
   return useMemo(() => {
     const filtered = channelActionSet.filter((action) => {
@@ -539,6 +691,10 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
           return canBlockUser;
         case 'leave':
           return ownCapabilities?.includes('leave-channel');
+        case 'markUnread':
+          // While `markReadEnabled` is false the LLC throws before sending, and the server ignores
+          // a non-member's mark.
+          return connectedUserIsMember && markReadEnabled;
         case 'pin':
           return connectedUserIsMember;
         default:
@@ -547,5 +703,11 @@ export const useBaseChannelActionSetFilter = (channelActionSet: ChannelActionIte
     });
 
     return filtered;
-  }, [canBlockUser, channelActionSet, connectedUserIsMember, ownCapabilities]);
+  }, [
+    canBlockUser,
+    channelActionSet,
+    connectedUserIsMember,
+    markReadEnabled,
+    ownCapabilities,
+  ]);
 };

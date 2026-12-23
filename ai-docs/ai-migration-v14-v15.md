@@ -1167,7 +1167,7 @@ When writing your own: the counts are user-scoped (the unread message total from
 
 ### `markReadOnMount` is removed; the list marks read
 
-`Channel` no longer marks the channel read when it mounts. `MessageList` / `VirtualizedMessageList` mark it read (`useMarkRead`) while the list is at the bottom, showing the live head, the tab is visible and the channel is not flagged unread. **A `Channel` rendered without a message list is never marked read**; call `channel.markReadViaReporter()` yourself there. It goes through the delivery reporter and your `markReadRequest` handler, and resolves `null` when read events are off; `channel.markRead()` is the direct request, which skips both and throws when read events are off. `markReadOnMount={false}` has no direct equivalent. To change how read requests go out, register a `markReadRequest` handler ([section 14](#14-request-handlers)).
+`Channel` no longer marks the channel read when it mounts. `MessageList` / `VirtualizedMessageList` mark it read (`useMarkRead`) while the list is at the bottom, showing the live head, the tab is visible and the channel is not flagged unread. **A `Channel` rendered without a message list is never marked read**; call `channel.markReadViaReporter()` yourself there. It goes through the delivery reporter and your `markReadRequest` handler, and resolves `null` without a request while `channel.markReadEnabled` is false: read events are off, or the user lacks the `mark-read` capability, which only active members get. `channel.markRead()` is the direct request, which skips both and throws while `channel.markReadEnabled` is false. `markReadOnMount={false}` has no direct equivalent. To change how read requests go out, register a `markReadRequest` handler ([section 14](#14-request-handlers)).
 
 ### Props that moved off `Channel`
 
@@ -1235,7 +1235,7 @@ Inside an attachment component, read them with `useAttachmentContext()`.
 
 ### `ChannelList` is driven by a `ChannelPaginator`
 
-`ChannelList` props are now `{ paginator: ChannelPaginator; loadMoreDebounceMs?; loadMoreThresholdPx? }`. Every query, event and render prop is removed, and `ChannelList` no longer renders the list header, the search bar or the channel-list `NotificationList`.
+`ChannelList` props are now `{ paginator: ChannelPaginator; loadMoreDebounceMs?; loadMoreThresholdPx? }`. Every query, event and render prop is removed, and `ChannelList` no longer renders the list header, the search bar or the channel-list `NotificationList`. Render `<NotificationList panel='channel-list' />` next to a `ChannelList` used without `ChannelNavigation`: the list's query errors and the notifications of its rows' actions go to that panel, and so do those of the channel rows in `Search` results.
 
 | Removed `ChannelListProps`                                                                                                                                                                                                                           | v15                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2297,7 +2297,7 @@ export const List = () => (
 
 - Action names are typed by the exported `DefaultMessageActionType` union; a custom action may use any string.
 - Permission and message-state filtering stays in `useBaseMessageActionSetFilter`: an action the user cannot perform, or that a thread reply does not support, is dropped whether or not you list it. Pass `disableBaseMessageActionSetFilter` to take that over.
-- An action's own rule about the message lives on its item as `isVisible({ isMyMessage, isThreadReply, message })`. In `defaultMessageActionSet`, `edit` hides for a poll message and a giphy, `copyMessageText` for a message without text and `download` for one without a downloadable attachment. Replace the item to change its rule. `isVisible` can only hide an action: the capabilities, the features enabled on the server and the message's status are still checked by the base filter. Item rules apply even with `disableBaseMessageActionSetFilter`, and to failed messages: v14 offered Edit on any message that failed to send for a network reason, while a network-failed poll message or giphy now gets no Edit. For example, to let users edit the text and attachments sent with a poll:
+- An action's own rule about the message lives on its item as `isVisible({ channel, isMyMessage, isThreadReply, message })`. It is checked again whenever `MessageActions` re-renders, the menu opening included, so a rule may depend on the time. For example, to hide Edit once the channel type's `message_edit_window` has passed while keeping the default rule, use `isVisible: (params) => (defaultEditItem.isVisible?.(params) ?? true) && !isOwnMessageWindowExpired(params.channel, params.message, 'edit')`, with `isOwnMessageWindowExpired` from `stream-chat-react`. Without such a rule, the default Edit and Delete stay and show a notification when used past the window. In `defaultMessageActionSet`, `edit` hides for a poll message and a giphy, `copyMessageText` for a message without text and `download` for one without a downloadable attachment. Replace the item to change its rule. `isVisible` can only hide an action: the capabilities, the features enabled on the server and the message's status are still checked by the base filter. Item rules apply even with `disableBaseMessageActionSetFilter`, and to failed messages: v14 offered Edit on any message that failed to send for a network reason, while a network-failed poll message or giphy now gets no Edit. For example, to let users edit the text and attachments sent with a poll:
 
   ```tsx
   import { defaultMessageActionSet, type MessageActionSetItem } from 'stream-chat-react';
@@ -2683,7 +2683,7 @@ const { canReply } = useMessagePermissions(message);
 
 ### `useUserRole` no longer returns `isAdmin`, `isModerator` or `isOwner`
 
-The three flags read the user's role, which is not what decides what they may do in a channel. Gate on a permission instead: `useMessagePermissions(message)` returns `canDelete`, `canEdit`, `canFlag`, `canMarkUnread`, `canMute`, `canPin`, `canQuote`, `canReact`, `canReply`, `canSendMessage`, `canBlockUser` and `isMyMessage`, all built from the channel's capabilities. For any other capability, read `useChannelCapabilities({ cid: channel.cid })`, a `Set` of capability names. Where the role itself is needed, read `client.user?.role` or `channel.state.membership`. In untyped code the removed flags are `undefined`, so UI gated on them never shows.
+The three flags read the user's role, which is not what decides what they may do in a channel. Gate on a permission instead: `useMessagePermissions(message)` returns `canDelete`, `canEdit`, `canFlag`, `canMarkUnread`, `canMute`, `canPin`, `canQuote`, `canReact`, `canReply`, `canSendMessage`, `canBlockUser` and `isMyMessage`, all built from the channel's capabilities. `canMarkUnread` needs the `mark-read` capability (not `read-events`) and follows `channel.markReadEnabled`, so it is also false while `readEvents.enabled` is off in the client configuration. For any other capability, read `useChannelCapabilities({ cid: channel.cid })`, a `Set` of capability names. Where the role itself is needed, read `client.user?.role` or `channel.state.membership`. In untyped code the removed flags are `undefined`, so UI gated on them never shows.
 
 ```tsx
 // v14
@@ -3520,7 +3520,7 @@ The client combines each server flag with what the integrator registers through 
 
 - the composer's attachment, poll and location actions ([section 13](#attachment-and-poll-availability))
 - the channel's typing, read, replies, reminders and commands gates ([section 9](#channel-configuration-channelconfig--channelconfigstate))
-- `useMarkRead` reads the resolved `readEvents.enabled`, so it honors `client.config.set({ channel: { readEvents: { enabled: false } } })` and re-runs when that changes
+- `useMarkRead` follows `channel.markReadEnabled`: the resolved `readEvents.enabled` and the `mark-read` capability, which only active members get. It honors `client.config.set({ channel: { readEvents: { enabled: false } } })` and re-runs when the config or the capabilities change. With `readEvents.localUnreadCountEnabled` on, it still clears the channel's local unread count, without a request
 
 `channel.serverConfig` (the renamed `channel.getConfig()`) has no callers left in the SDK. Either side can switch a feature off; neither can widen it.
 
@@ -3749,7 +3749,7 @@ export const RemoveButton = ({ label }: { label: string }) => {
 };
 ```
 
-Seven formatter keys carry English words inside their formats (`timestamp.DateSeparator`, `timestamp.ReminderNotification`, `timestamp.ChannelPreviewTimestamp`, `timestamp.ChannelDetailPinnedMessageTimestamp`, `timestamp.ScheduledMessageConfirmation`, `timestamp.ScheduledMessageSendTime`, `timestamp.SchedulePreset`) and must be overridden to translate Today / Tomorrow / Yesterday / Last / at; `dayjsLocaleConfigForLanguage` does not reach them.
+Eight formatter keys carry English words inside their formats (`timestamp.DateSeparator`, `timestamp.ReminderNotification`, `timestamp.ChannelPreviewTimestamp`, `timestamp.ChannelDetailPinnedMessageTimestamp`, `timestamp.ScheduledMessageConfirmation`, `timestamp.ScheduledMessageSendTime`, `timestamp.SchedulePreset`, `timestamp.SearchResultTimestamp`) and must be overridden to translate Today / Tomorrow / Yesterday / Last / at; `dayjsLocaleConfigForLanguage` does not reach them.
 
 ---
 

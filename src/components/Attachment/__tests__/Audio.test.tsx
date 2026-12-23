@@ -10,9 +10,9 @@ import {
 } from '../../../mock-builders';
 import { prettifyFileSize } from '../../MessageComposer/hooks/utils';
 import { WithAudioPlayback } from '../../AudioPlayback';
-import { MessageProvider } from '../../../context';
+import { ChannelInstanceProvider, MessageProvider } from '../../../context';
 import { ThreadProvider } from '../../Threads';
-import type { Thread } from 'stream-chat';
+import type { Channel, Thread } from 'stream-chat';
 
 const { addNotificationSpy } = vi.hoisted(() => ({
   addNotificationSpy: vi.fn(),
@@ -288,6 +288,31 @@ describe('Audio', () => {
     await waitFor(() => {
       expect(screen.getByTestId('audio-progress')).toHaveAttribute('data-progress', '50');
     });
+  });
+
+  it('marks the message played once its audio starts playing', async () => {
+    const markMessagePlayed = vi.fn().mockResolvedValue(null);
+    const message = generateMessage({ id: 'played-message' });
+    render(
+      <ChannelInstanceProvider
+        value={{ channel: fromPartial<Channel>({ markMessagePlayed }) }}
+      >
+        <MessageProvider value={mockMessageContext({ message })}>
+          <WithAudioPlayback>
+            <Audio attachment={audioAttachment} />
+          </WithAudioPlayback>
+        </MessageProvider>
+      </ChannelInstanceProvider>,
+    );
+
+    await clickToPlay();
+    expect(markMessagePlayed).not.toHaveBeenCalled();
+    const audio = createdAudios[0];
+    vi.spyOn(audio, 'currentTime', 'get').mockReturnValue(1);
+    audio.dispatchEvent(new Event('timeupdate'));
+
+    expect(markMessagePlayed).toHaveBeenCalledTimes(1);
+    expect(markMessagePlayed).toHaveBeenCalledWith('played-message');
   });
 
   it('differentiates between in thread and in channel audio player', async () => {

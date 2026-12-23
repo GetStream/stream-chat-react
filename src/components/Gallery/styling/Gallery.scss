@@ -23,6 +23,7 @@
 
   .str-chat__gallery {
     --str-chat__gallery-foreground: var(--str-chat__text-on-accent);
+    --str-chat__gallery-main-background: transparent;
     --str-chat__gallery-nav-border: none;
     --str-chat__gallery-nav-background: rgba(255, 255, 255, 0.92);
     --str-chat__gallery-nav-color: #101828;
@@ -186,6 +187,15 @@
 
       &--slide-backward {
         animation: str-chat__gallery-slide-in-from-left 300ms ease-out both;
+      }
+
+      // The next item lies at the inline end, which is the left in RTL.
+      [dir='rtl'] &--slide-forward {
+        animation-name: str-chat__gallery-slide-in-from-left;
+      }
+
+      [dir='rtl'] &--slide-backward {
+        animation-name: str-chat__gallery-slide-in-from-right;
       }
     }
 

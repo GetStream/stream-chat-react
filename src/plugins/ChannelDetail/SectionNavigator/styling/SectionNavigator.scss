@@ -107,14 +107,14 @@
   height: 100%;
   background: var(--str-chat__background-core-elevation-1, #fff);
   box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
-  transform: translateX(-100%);
+  // Closed, the drawer sits just past the inline start edge: off to the left in LTR, right in RTL.
+  transform: translateX(var(--str-chat__navigation-drawer-closed-offset, -100%));
   transition: transform var(--str-chat__navigation-drawer-transition-duration)
     var(--str-chat__navigation-drawer-transition-easing);
   will-change: transform;
 
-  // the drawer sits at the inline start, so in RTL it slides out to the right
   [dir='rtl'] & {
-    transform: translateX(100%);
+    --str-chat__navigation-drawer-closed-offset: 100%;
   }
 
   .str-chat__section-navigator__navigation-overlay--open & {

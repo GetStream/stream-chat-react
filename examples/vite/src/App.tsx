@@ -24,6 +24,7 @@ import {
   POLL_ONLY_COMPOSITION_MIDDLEWARE_ID,
   SCHEDULED_MESSAGE_COMPOSITION_MIDDLEWARE_ID,
   SearchController,
+  UnifiedSearch,
   UserSearchSource,
 } from 'stream-chat';
 import {
@@ -37,6 +38,7 @@ import {
   type NotificationListProps,
   type ReactionOptions,
   Search,
+  SearchSections,
   useCreateChatClient,
   WithComponents,
 } from 'stream-chat-react';
@@ -65,6 +67,7 @@ import {
 } from './ScheduledMessages';
 import { useAdditiveWorkspaceNavigation } from './ChatLayout/useAdditiveWorkspaceNavigation.ts';
 import { chatViewSlotRenderers } from './ChatLayout/Panels';
+import { CustomChannelListItemActionButtons } from './ChannelList';
 import { ChannelsView, ThreadsView } from './ChatLayout/Views';
 import { SidebarProvider } from './Sidebar/SidebarContext.tsx';
 import {
@@ -118,6 +121,7 @@ import {
 } from './SendWhilePendingUploads';
 import { streamI18n } from './i18n';
 import { fetchUserToken, isUsableUserToken, parseUserIdFromToken } from './UserSwitcher';
+import { PlayedByMark } from './PlayedByMark';
 import {
   DocumentTitleManager,
   type FormatDocumentTitleParams,
@@ -304,6 +308,7 @@ const App = () => {
   const { connectionPanel: connectionPanelVisible } = useAppSettingsSelector(
     (state) => state.devTools,
   );
+  const { ui: searchUi } = useAppSettingsSelector((state) => state.search);
   const initialChannelId = useMemo(() => getInitialChannelIdFromUrl(), []);
   const initialChatView = useMemo(() => getInitialChatViewFromUrl(), []);
   const initialThreadId = useMemo(() => getInitialThreadIdFromUrl(), []);
@@ -360,6 +365,17 @@ const App = () => {
   const searchController = useMemo(() => {
     if (!chatClient) return undefined;
 
+    if (searchUi === 'unified') {
+      // One request per query for all three sections, which search at once. Its results are the
+      // response data: no channel is stored until a result is opened.
+      const unifiedSearch = new UnifiedSearch(chatClient);
+      return new SearchController({
+        client: chatClient,
+        config: { keepSingleActiveSource: false },
+        sources: [unifiedSearch.users, unifiedSearch.channels, unifiedSearch.messages],
+      });
+    }
+
     return new SearchController({
       sources: [
         new ChannelSearchSource(chatClient, undefined, {
@@ -389,7 +405,7 @@ const App = () => {
         new UserSearchSource(chatClient),
       ],
     });
-  }, [chatClient]);
+  }, [chatClient, searchUi]);
 
   // `?focus=<cid>:<messageId>` (repeatable) — open each named channel at the message it names.
   // `jumpToMessage` loads the page around the message and the channel state in one request, which
@@ -648,6 +664,9 @@ const App = () => {
   }
 
   const messageUiOverrides: Record<string, unknown> = {};
+  // The unified search sections view, unless the settings pick today's search.
+  const searchUiOverrides: Record<string, unknown> =
+    searchUi === 'unified' ? { SearchResults: SearchSections } : {};
   if (MessageUiOverride) {
     messageUiOverrides.Message = MessageUiOverride;
   }
@@ -674,6 +693,7 @@ const App = () => {
         // channels-view effect resolves after navigation (works across the threads → channels
         // switch; closes the covering thread only when it actually covers).
         MessageAlsoSentInChannelIndicator: AlsoSentInChannelIndicator,
+        ChannelListItemActionButtons: CustomChannelListItemActionButtons,
         EmojiPicker: EmojiPickerWithCustomOptions,
         NotificationList: ConfigurableNotificationList,
         MessageReactions: CustomMessageReactions,
@@ -692,7 +712,9 @@ const App = () => {
         ScheduleTimeInput: TimeComboboxInput,
         StartRecordingAudioButton: ConfigurableStartRecordingAudioButton,
         MessageUI: InlineEditableMessage,
+        MessageMark: PlayedByMark,
         ...messageUiOverrides,
+        ...searchUiOverrides,
       }}
     >
       <SidebarProvider initialOpen={initialSidebarOpen}>

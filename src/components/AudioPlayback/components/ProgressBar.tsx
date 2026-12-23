@@ -18,6 +18,10 @@ export type ProgressBarProps = {
   seek: (params: SeekParams) => void;
 } & Pick<React.ComponentProps<'div'>, 'className'>;
 
+/**
+ * Progress of an audio track, on which a click, drag or key press seeks. It runs from left to right
+ * in every layout direction, as media timelines do.
+ */
 export const ProgressBar = ({
   className,
   durationSeconds,
@@ -59,6 +63,7 @@ export const ProgressBar = ({
       )}
       data-progress={normalizedProgress}
       data-testid='audio-progress'
+      dir='ltr'
       onClick={seek}
       onKeyDown={(event) =>
         handleProgressBarKeyboardSeek({ event, progress: normalizedProgress, seek })

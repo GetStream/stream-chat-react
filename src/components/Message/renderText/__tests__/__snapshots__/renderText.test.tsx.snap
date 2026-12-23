@@ -565,6 +565,7 @@ exports[`renderText > handles the special case where there are pronouns in the n
       data-mention-id="john"
       data-mention-type="user"
       data-user-id="john"
+      dir="auto"
     >
       @John (they/them)
     </span>
@@ -582,6 +583,7 @@ exports[`renderText > handles the special case where there is a backslash in the
       data-mention-id="john"
       data-mention-type="user"
       data-user-id="john"
+      dir="auto"
     >
       @John\\Cena
     </span>
@@ -599,6 +601,7 @@ exports[`renderText > handles the special case where there is a forward slash in
       data-mention-id="john"
       data-mention-type="user"
       data-user-id="john"
+      dir="auto"
     >
       @John/Cena
     </span>
@@ -615,6 +618,7 @@ exports[`renderText > handles the special case where there's at least one mentio
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -632,6 +636,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -666,6 +671,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -682,6 +688,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -691,6 +698,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -700,6 +708,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -709,6 +718,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -724,6 +734,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -733,6 +744,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>
@@ -751,6 +763,7 @@ exports[`renderText > handles the special case where user name matches to an e-m
       data-mention-id="id-username@email.com"
       data-mention-type="user"
       data-user-id="id-username@email.com"
+      dir="auto"
     >
       @username@email.com
     </span>

@@ -52,6 +52,7 @@ exports[`AudioRecorder > does not render recording preview if paused 1`] = `
           aria-valuetext="Audio position 00:00 of 00:43"
           class="str-chat__wave-progress-bar__track"
           data-testid="wave-progress-bar-track"
+          dir="ltr"
           role="slider"
           style="--str-chat__voice-recording-amplitude-bar-gap-width: 1px;"
           tabindex="0"
@@ -421,6 +422,7 @@ exports[`AudioRecorder > does not render recording preview if recording 1`] = `
       >
         <div
           class="str-chat__wave-progress-bar__track"
+          dir="ltr"
         />
       </div>
     </div>
@@ -508,6 +510,7 @@ exports[`AudioRecorder > renders audio recording in progress UI 1`] = `
       >
         <div
           class="str-chat__wave-progress-bar__track"
+          dir="ltr"
         />
       </div>
     </div>
@@ -787,6 +790,7 @@ exports[`AudioRecorder > renders audio recording stopped UI with recording previ
           aria-valuetext="Audio position 00:00 of 00:43"
           class="str-chat__wave-progress-bar__track"
           data-testid="wave-progress-bar-track"
+          dir="ltr"
           role="slider"
           style="--str-chat__voice-recording-amplitude-bar-gap-width: 1px;"
           tabindex="0"

@@ -12,6 +12,17 @@ export * from './MessageComposerControllerContext';
 export * from './MessageListContext';
 export * from './MessageTranslationViewContext';
 export * from './ModalContext';
+// `usePanelNavigationStore` and `useIsInPanelNavigationControl` stay internal.
+export {
+  PanelNavigationProvider,
+  useActivePanelNavigationEntry,
+  usePanelNavigationControl,
+  usePanelNavigationEntry,
+} from './PanelNavigationContext';
+export type {
+  PanelNavigationEntry,
+  PanelNavigationState,
+} from './PanelNavigationContext';
 export * from './PollContext';
 export * from './TranslationContext';
 export * from './useChannel';

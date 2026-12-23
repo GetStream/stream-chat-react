@@ -6,7 +6,18 @@
 
   .str-chat__channel-list__header__title {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font: var(--str-chat__font-heading-lg);
     color: var(--str-chat__text-primary);
+  }
+
+  // `NavigationBackButton`, the start content while a view is open in the panel, such as search.
+  .str-chat__navigation-back-button {
+    flex-shrink: 0;
+    margin-inline-start: calc(-1 * var(--str-chat__spacing-xs));
+    margin-inline-end: var(--str-chat__spacing-xs);
   }
 }

@@ -134,5 +134,11 @@
     @include utils.ellipsis-text;
 
     max-width: 100%;
+    // Names and texts come from other users. One stacked with combining marks ("Zalgo" text) draws
+    // far above and below its line, over the neighbouring rows, so each line clips on both axes,
+    // with a little room for real accents and descenders.
+    overflow-y: hidden;
+    overflow-y: clip;
+    overflow-clip-margin: var(--str-chat__spacing-xxs);
   }
 }

@@ -1,14 +1,14 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useChannel, useChatContext } from '../../../context';
 import { useMessagePaginator } from '../../../hooks';
 import { useStateStore } from '../../../store';
+import { useMarkReadEnabled } from '../../Channel/hooks/useMarkReadEnabled';
 import { useThreadContext } from '../../Threads';
 import type { Channel, ChannelConfig, EventPayload } from 'stream-chat';
 import { nowNs } from 'stream-chat';
 
 const readEventsSelector = ({ readEvents }: ChannelConfig) => ({
   localUnreadCountEnabled: readEvents.localUnreadCountEnabled,
-  readEventsEnabled: readEvents.enabled,
 });
 
 const hasReadLastMessage = (channel: Channel, userId: string) => {
@@ -44,14 +44,23 @@ export const useMarkRead = ({
 }: UseMarkReadParams) => {
   const { client } = useChatContext();
   const channel = useChannel();
-  const { localUnreadCountEnabled, readEventsEnabled } = useStateStore(
+  const { localUnreadCountEnabled } = useStateStore(
     channel.configState,
     readEventsSelector,
   );
+  const markReadEnabled = useMarkReadEnabled(channel);
   const thread = useThreadContext();
   const messagePaginator = useMessagePaginator();
 
   const isThreadList = !!thread || messageListIsThread;
+
+  // Whether the hook may mark read a channel that is soft unread (`channel.state.softUnread`).
+  // Set when the channel opens soft unread or the list leaves the live bottom; cleared by every
+  // check at the live bottom. So a channel marked soft unread at the bottom stays unread until the
+  // user scrolls away and back or reopens the channel. A re-measure that moves the list off the
+  // bottom and back also allows it, as it looks like a scroll. The list remounts per channel
+  // (`getMessageSourceKey`), so the ref starts fresh for each channel.
+  const canClearSoftUnreadRef = useRef(channel.state.softUnread);
 
   const markRead = useCallback(() => {
     client.messageDeliveryReporter.throttledMarkRead(thread ?? channel);
@@ -71,6 +80,14 @@ export const useMarkRead = ({
       unreadCount: 0,
     });
   }, [messagePaginator]);
+
+  useEffect(() => {
+    // Leaving the live bottom arms the ref. Hiding the tab does not, so the visibility is not part
+    // of this check.
+    if (!(isMessageListScrolledToBottom && isAtTrueBottom && !hasMoreNewer)) {
+      canClearSoftUnreadRef.current = true;
+    }
+  }, [hasMoreNewer, isAtTrueBottom, isMessageListScrolledToBottom]);
 
   useEffect(() => {
     // Live means the tab is visible, the list is at the bottom and no newer messages lie beyond the
@@ -94,23 +111,24 @@ export const useMarkRead = ({
   }, [hasMoreNewer, isAtTrueBottom, isMessageListScrolledToBottom, messagePaginator]);
 
   useEffect(() => {
-    // Without read events there is no server-side read state, but a channel counting unread locally
-    // still needs the catch-up; the LLC resets it locally instead of requesting.
-    if (!readEventsEnabled && !localUnreadCountEnabled) return;
+    // Without own read state, a channel counting unread locally still needs the catch-up; the LLC
+    // resets it locally instead of sending a request.
+    if (!markReadEnabled && !localUnreadCountEnabled) return;
     const shouldMarkRead = () => {
       const wasMarkedUnread =
         !!messagePaginator.unreadStateSnapshot.getLatestValue().firstUnreadMessageId;
 
       const hasUnreadMessages = isThreadList
         ? (thread?.ownUnreadCount ?? 0) > 0
-        : !!client.user?.id && !hasReadLastMessage(channel, client.user.id);
+        : !!client.user?.id &&
+          (!hasReadLastMessage(channel, client.user.id) ||
+            (canClearSoftUnreadRef.current && channel.state.softUnread));
 
-      return (
-        isAtTrueBottom &&
-        messagePaginator.isViewingLive &&
-        !wasMarkedUnread &&
-        hasUnreadMessages
-      );
+      const isAtLiveBottom = isAtTrueBottom && messagePaginator.isViewingLive;
+      // Every decision at the live bottom disarms the ref, whether or not it marks read.
+      if (isAtLiveBottom) canClearSoftUnreadRef.current = false;
+
+      return isAtLiveBottom && !wasMarkedUnread && hasUnreadMessages;
     };
 
     const onVisibilityChange = () => {
@@ -154,8 +172,8 @@ export const useMarkRead = ({
     resetUnreadSnapshot,
     isThreadList,
     localUnreadCountEnabled,
+    markReadEnabled,
     messagePaginator,
-    readEventsEnabled,
     thread,
   ]);
 };

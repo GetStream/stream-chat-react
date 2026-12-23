@@ -112,6 +112,31 @@
           font: var(--str-chat__font-caption-default);
           color: var(--str-chat__text-tertiary);
         }
+
+        // Shown instead of the count badge on a channel marked unread without a message.
+        .str-chat__channel-list-item__soft-unread-dot {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          width: 20px;
+          height: 20px;
+
+          &::after {
+            content: '';
+            width: 10px;
+            height: 10px;
+            border-radius: var(--str-chat__radius-max);
+            background: var(--str-chat__badge-bg-primary);
+          }
+
+          // Forced colours replace backgrounds, which would erase a dot that has no text.
+          @media (forced-colors: active) {
+            &::after {
+              background: CanvasText;
+            }
+          }
+        }
       }
     }
   }
