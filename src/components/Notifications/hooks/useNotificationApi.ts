@@ -4,7 +4,6 @@ import type { Notification, NotificationAction, NotificationSeverity } from 'str
 
 import type { AriaLivePriority } from '../../Accessibility';
 import { useChatContext, useModalDialogManager } from '../../../context';
-import { useStateStore } from '../../../store';
 import {
   addNotificationTargetTag,
   getNotificationTargetTag,
@@ -14,14 +13,10 @@ import { useNotificationTarget } from './useNotificationTarget';
 
 import type { DialogManagerState } from '../../Dialog/service/DialogManager';
 
-const modalDialogManagerStateSelector = ({
-  dialogsById,
-  openedDialogIds,
-}: DialogManagerState) => ({
-  hasOpenDialog: openedDialogIds
+const hasOpenDialog = ({ dialogsById, openedDialogIds }: DialogManagerState) =>
+  openedDialogIds
     ? openedDialogIds.length > 0
-    : Object.values(dialogsById).some((dialog) => dialog.isOpen),
-});
+    : Object.values(dialogsById).some((dialog) => dialog.isOpen);
 
 /** Tag of full-width system banners (e.g. connection status), which `NotificationList` excludes. */
 export const SYSTEM_NOTIFICATION_TAG = 'system' as const;
@@ -152,9 +147,6 @@ export const useNotificationApi = (): NotificationApi => {
   const { client } = useChatContext();
   const inferredPanel = useNotificationTarget();
   const modalDialogManager = useModalDialogManager();
-  const modalManagerHasOpenDialog =
-    useStateStore(modalDialogManager?.state, modalDialogManagerStateSelector)
-      ?.hasOpenDialog ?? false;
 
   const addNotification: AddNotification = useCallback(
     ({
@@ -171,6 +163,10 @@ export const useNotificationApi = (): NotificationApi => {
       targetPanels,
       type,
     }: AddNotificationParams) => {
+      // Read here rather than subscribed to: a modal can open or close between the user's action and
+      // this call, and the hook runs in every message, which must not re-render on each modal.
+      const modalManagerHasOpenDialog =
+        !!modalDialogManager && hasOpenDialog(modalDialogManager.state.getLatestValue());
       const notificationTags = getTargetTags(
         targetPanels,
         inferredPanel,
@@ -196,7 +192,7 @@ export const useNotificationApi = (): NotificationApi => {
         origin,
       });
     },
-    [client, inferredPanel, modalManagerHasOpenDialog],
+    [client, inferredPanel, modalDialogManager],
   );
 
   const addSystemNotification: AddSystemNotification = useCallback(

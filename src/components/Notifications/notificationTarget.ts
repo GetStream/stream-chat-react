@@ -6,6 +6,7 @@ const BUILT_IN_NOTIFICATION_TARGET_PANELS = [
   'channel-list',
   'thread-list',
   'modal',
+  'search',
 ] as const;
 
 /** A panel the SDK renders a `NotificationList` for. */

@@ -27,6 +27,7 @@ import {
 } from '../../context';
 import { useStateStore } from '../../store';
 import { useStableId } from '../UtilityComponents/useStableId';
+import { getTextDirAttribute } from '../../utils/textDirection';
 import { SuggestionList as DefaultSuggestionList } from './SuggestionList';
 import { useSuggestionsOpen } from './hooks/useSuggestionsOpen';
 import { useTextareaPlaceholder } from './hooks/useTextareaPlaceholder';
@@ -435,6 +436,7 @@ const TextareaComposerWithLiveAnnouncements = ({
       ref={containerRef}
     >
       <Textarea
+        dir={getTextDirAttribute(text)}
         {...{ ...additionalTextareaProps, ...restTextareaProps }}
         aria-activedescendant={activeDescendantId}
         aria-autocomplete='list'

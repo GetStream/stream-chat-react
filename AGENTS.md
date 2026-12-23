@@ -200,7 +200,7 @@ supplied (MessageComposerControllerProvider) → thread.messageComposer → chan
 
 A composer supplied through `MessageComposerControllerProvider` (`src/context/MessageComposerControllerContext.tsx`) is how an integrator composes into something other than the channel or thread, e.g. editing a message inline. Only a supplied composer can carry a message context; such a composer is stored in `client.messageComposerCache` under its tag. `registerSubscriptions()` is bound to the component lifecycle.
 
-On unmount, `MessageComposer` saves a draft for every composer (`createDraft()` itself skips edits and composers with drafts disabled), but clears only the thread's or channel's own. A supplied composer belongs to whoever supplied it, and so does deciding when to clear it.
+On unmount, `MessageComposer` saves a draft for every composer (`createDraft()` itself skips edits and composers with drafts disabled), but clears only the thread's or channel's own. A supplied composer belongs to whoever supplied it, and so does deciding when to clear it. The thread's or channel's own composer is cleared only once no mounted `<MessageComposer/>` shows it, so it is kept after StrictMode's remount, after a switch back before the draft save settles, and while a second `<MessageComposer/>` shows the same composer. Clearing then would wipe a draft loaded before mount and, with drafts enabled, delete it on the server.
 
 Submitting goes through `useMessageComposerSubmitFn()`: `update()` while a message is being edited, `send()` otherwise, decided at submit time. Custom submit controls should use it so they cannot disagree with the send button or the Enter key.
 

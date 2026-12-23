@@ -200,6 +200,49 @@ describe('useInteractionAnnouncements', () => {
     });
   });
 
+  describe('search.sectionsResultCount (debounced)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('reads each section with its count, and the end of the list', () => {
+      const { result } = renderHook(() => useInteractionAnnouncements());
+
+      result.current.announceInteraction('search.sectionsResultCount', {
+        allResultsLoaded: false,
+        sections: [
+          { count: 1, more: false, title: 'People' },
+          { count: 2, more: false, title: 'Channels' },
+          { count: 3, more: true, title: 'Messages' },
+        ],
+      });
+      vi.advanceTimersByTime(999);
+      expect(announceMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+
+      expect(announceMock).toHaveBeenCalledWith(
+        'People, 1 result. Channels, 2 results. Messages, 3 or more results',
+        { priority: 'polite' },
+      );
+    });
+
+    it('appends "All results loaded" when every section is loaded', () => {
+      const { result } = renderHook(() => useInteractionAnnouncements());
+
+      result.current.announceInteraction('search.sectionsResultCount', {
+        allResultsLoaded: true,
+        sections: [{ count: 2, more: false, title: 'Messages' }],
+      });
+      vi.advanceTimersByTime(1000);
+
+      expect(announceMock).toHaveBeenCalledWith(
+        'Messages, 2 results. All results loaded',
+        {
+          priority: 'polite',
+        },
+      );
+    });
+  });
+
   describe('suggestions.count (debounced stream)', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

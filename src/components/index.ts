@@ -36,6 +36,7 @@ export * from './MessageComposer';
 export * from './MessageList';
 export * from './Modal';
 export * from './Notifications';
+export * from './PanelNavigation';
 export * from './Poll';
 export * from './Reactions';
 export * from './SafeAnchor';

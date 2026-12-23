@@ -11,12 +11,31 @@ permissions:
 jobs:
   pr-title:
     name: Validate PR Title
-    runs-on: { group: github-public-amd64 }
+    runs-on: { group: stream-public-amd64, labels: public-amd64-small }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup-node
+      # Node from .nvmrc, without the repo's yarn install (~55 s): the title check needs
+      # only commitlint.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
 
+      # commitlint and its preset at the versions in yarn.lock, so a bump there reaches this
+      # job; it reads commitlint.config.mjs from the checkout. npx skips .yarnrc.yml, so its
+      # npmMinimalAgeGate and enableScripts settings are repeated here as npm's own.
       - env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: echo "$PR_TITLE" | npx commitlint --verbose
+          npm_config_min_release_age: 1 # days, like npmMinimalAgeGate: 1d
+          npm_config_ignore_scripts: true # like enableScripts: false
+        run: |
+          locked() {
+            awk -v pkg="\"$1@npm:" 'index($0, pkg) == 1 { found = 1 } found && /^  version:/ { print $2; exit }' yarn.lock
+          }
+          cli=$(locked @commitlint/cli)
+          preset=$(locked @commitlint/config-conventional)
+          if [ -z "$cli" ] || [ -z "$preset" ]; then
+            echo "::error::commitlint is not in yarn.lock"
+            exit 1
+          fi
+          echo "$PR_TITLE" | npx --yes -p "@commitlint/cli@$cli" -p "@commitlint/config-conventional@$preset" commitlint --verbose

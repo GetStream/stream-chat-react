@@ -28,20 +28,22 @@
       display: flex;
       align-items: center;
       gap: var(--str-chat__spacing-xs);
-      border-radius: var(--str-chat__button-radius-lg) 0 0
-        var(--str-chat__button-radius-lg);
-      padding: var(--str-chat__button-padding-y-md) var(--str-chat__spacing-xxs)
-        var(--str-chat__button-padding-y-md)
-        var(--str-chat__button-padding-x-with-label-md);
+      border-radius: 0;
+      border-start-start-radius: var(--str-chat__button-radius-lg);
+      border-end-start-radius: var(--str-chat__button-radius-lg);
+      padding-block: var(--str-chat__button-padding-y-md);
+      padding-inline: var(--str-chat__button-padding-x-with-label-md)
+        var(--str-chat__spacing-xxs);
       font: var(--str-chat__font-caption-emphasis);
     }
 
     button:last-of-type {
-      border-radius: 0 var(--str-chat__button-radius-lg) var(--str-chat__button-radius-lg)
-        0;
-      padding: var(--str-chat__button-padding-y-md)
-        var(--str-chat__button-padding-x-with-label-md)
-        var(--str-chat__button-padding-y-md) var(--str-chat__spacing-xxs);
+      border-radius: 0;
+      border-start-end-radius: var(--str-chat__button-radius-lg);
+      border-end-end-radius: var(--str-chat__button-radius-lg);
+      padding-block: var(--str-chat__button-padding-y-md);
+      padding-inline: var(--str-chat__spacing-xxs)
+        var(--str-chat__button-padding-x-with-label-md);
 
       svg {
         height: 16px;
