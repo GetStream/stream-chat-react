@@ -54,8 +54,9 @@ export type UseIncomingMessageAnnouncementsParams = {
    * announced when it is created. Once it has content, "Answer from … is ready" is announced when
    * the AI indicator is cleared or goes idle. An answer that was stopped, failed, or got its content
    * while no AI indicator ran is announced as a new message, as it may be incomplete. One that stays
-   * empty or is deleted is not announced. `MessageList` and `VirtualizedMessageList` pass the one
-   * given to `Chat`.
+   * empty or is deleted is not announced. A clear does not say which answer it ends, so answers that
+   * run at the same time are announced once each of them has ended. `MessageList` and
+   * `VirtualizedMessageList` pass the one given to `Chat`.
    */
   isMessageAIGenerated?: ChatContextValue['isMessageAIGenerated'];
   /**

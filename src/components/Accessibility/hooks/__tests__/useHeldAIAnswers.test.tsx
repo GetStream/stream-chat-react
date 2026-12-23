@@ -118,6 +118,8 @@ describe('useHeldAIAnswers', () => {
 
   const clear = (user = assistant) => dispatch({ type: 'ai_indicator.clear', user });
 
+  const clearWithoutUser = () => dispatch({ type: 'ai_indicator.clear' });
+
   const stop = () => dispatch({ type: 'ai_indicator.stop', user: ownUser });
 
   const recoverConnection = () => act(() => dispatchConnectionRecoveredEvent(client));
@@ -393,22 +395,187 @@ describe('useHeldAIAnswers', () => {
         update(answer, { text: 'Partial answer' });
       });
 
-    it('counts two answers of one user that a single clear may have ended', () => {
+    it.each<[string, MessageResponse, () => void]>([
+      ['two answers of one user', second, () => clear()],
+      ['two answers of one user, cleared without a user', second, clearWithoutUser],
+      [
+        'answers of different users, cleared without a user',
+        helperAnswer,
+        clearWithoutUser,
+      ],
+    ])('announces %s only once both have ended', (_, other, endRun) => {
+      renderAnnouncements();
+
+      run(first, other);
+      endRun();
+      update(other, { text: 'Partial answer, longer' });
+      setAIState(AIStates.Generating, other);
+      update(other, { text: 'Full answer' });
+      expectAnnounced();
+
+      endRun();
+      expectAnnounced('2 new messages');
+
+      endRun();
+      update(first, { text: 'Full answer, edited' });
+      expectAnnounced('2 new messages');
+    });
+
+    it('waits for the last of three answers of one user', () => {
+      const third = createAnswer({ id: 'third' });
+      renderAnnouncements();
+
+      run(first, second, third);
+      clear();
+      clear();
+      expectAnnounced();
+
+      clear();
+      expectAnnounced('3 new messages');
+    });
+
+    it('announces the next answer on its own after two answers ended', () => {
+      const next = createAnswer({ id: 'next' });
       renderAnnouncements();
 
       run(first, second);
       clear();
-
+      clear();
       expectAnnounced('2 new messages');
+
+      run(next);
+      clear();
+      expectAnnounced('2 new messages', READY);
     });
 
-    it('counts the answers a stop interrupts', () => {
+    it('announces the answer of another user while two answers of one user run', () => {
+      renderAnnouncements();
+
+      run(first, second, helperAnswer);
+      clear(helper);
+      expectAnnounced('Answer from Helper is ready');
+
+      clear();
+      expectAnnounced('Answer from Helper is ready');
+
+      clear();
+      expectAnnounced('Answer from Helper is ready', '2 new messages');
+    });
+
+    it('attributes a clear without a user to the answer whose user did not clear', () => {
       renderAnnouncements();
 
       run(first, helperAnswer);
-      stop();
+      clearWithoutUser();
+      expectAnnounced();
 
-      expectAnnounced('2 new messages');
+      clear(assistant);
+      expectAnnounced(READY, 'Answer from Helper is ready');
+    });
+
+    it('does not count a clear without a user as an ending of a certain user', () => {
+      renderAnnouncements();
+
+      run(first, second, helperAnswer);
+      clearWithoutUser();
+      clear();
+      expectAnnounced();
+
+      clear();
+      expectAnnounced('2 new messages', 'Answer from Helper is ready');
+    });
+
+    it('announces the cleared answer once the other one fails', () => {
+      renderAnnouncements();
+
+      run(first, second);
+      clear();
+      expectAnnounced();
+
+      setAIState(AIStates.Error, second);
+      expectAnnounced(NEW_MESSAGE, READY);
+    });
+
+    it('announces only the answer that the error state names', () => {
+      renderAnnouncements();
+
+      run(first, second);
+      setAIState(AIStates.Error, first);
+      update(second, { text: 'Partial answer, longer' });
+      expectAnnounced(NEW_MESSAGE);
+
+      clear();
+      expectAnnounced(NEW_MESSAGE, READY);
+    });
+
+    it('waits for a running answer that arrived with content', () => {
+      const answerWithContent = createAnswer({ id: 'with-content', text: 'Hello' });
+      renderAnnouncements();
+
+      run(answerWithContent, first);
+      expectAnnounced(NEW_MESSAGE);
+
+      clear();
+      expectAnnounced(NEW_MESSAGE);
+
+      clear();
+      expectAnnounced(NEW_MESSAGE, READY);
+    });
+
+    it('waits for a running answer in an open thread', () => {
+      createThread(THREAD_ID);
+      const reply = createAnswer({ id: 'reply', parent_id: THREAD_ID });
+      renderAnnouncements({ activeThreadId: THREAD_ID });
+
+      run(first, reply);
+      clear();
+      expectAnnounced();
+
+      clear();
+      expectAnnounced(READY);
+    });
+
+    it('does not wait for an answer that was deleted while it ran', () => {
+      renderAnnouncements();
+
+      run(first, second);
+      act(() =>
+        dispatchMessageDeletedEvent(client, { ...first, type: 'deleted' }, channel),
+      );
+      clear();
+
+      expectAnnounced(READY);
+    });
+
+    it('does not wait for a message of a person that the indicator names', () => {
+      const question = generateMessage({ id: 'question', text: 'Why?', user: ownUser });
+      renderAnnouncements();
+
+      receive(question);
+      setAIState(AIStates.Thinking, question);
+      run(first);
+      clearWithoutUser();
+
+      expectAnnounced(READY);
+    });
+
+    it.each<[string, () => void]>([
+      ['a stop', () => stop()],
+      ['a stop without a user', () => dispatch({ type: 'ai_indicator.stop' })],
+      ['the connection recovering', () => recoverConnection()],
+    ])('announces every answer on %s, also after one was cleared', (_, endRuns) => {
+      renderAnnouncements();
+
+      run(first, second, helperAnswer);
+      clear();
+      expectAnnounced();
+
+      endRuns();
+      expectAnnounced('3 new messages');
+
+      run(createAnswer({ id: 'next' }));
+      clear();
+      expectAnnounced('3 new messages', READY);
     });
 
     it('announces each answer when the user who writes it clears the indicator', () => {

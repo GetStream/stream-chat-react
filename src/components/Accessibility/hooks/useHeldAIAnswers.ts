@@ -25,8 +25,13 @@ export type MessageAnnouncement = {
 
 type HeldAnswer = {
   isConfirmed: boolean;
-  isRunning: boolean;
   sender: string;
+  senderId?: string;
+};
+
+type UnnamedEnding = {
+  isRunComplete: boolean;
+  senderId?: string;
 };
 
 type UseHeldAIAnswersParams = {
@@ -62,19 +67,8 @@ export const useHeldAIAnswers = ({
   onRelease,
 }: UseHeldAIAnswersParams) => {
   const heldAnswersRef = useRef(new Map<string, HeldAnswer>());
-
-  const getEndedAnswerIds = useStableCallback(
-    (runningChannel: Channel, event: AIIndicatorEvent) => {
-      if ('message_id' in event && event.message_id) return [event.message_id];
-
-      const heldIds = Array.from(heldAnswersRef.current.keys());
-      const senderId = event.user?.id;
-      const heldIdsOfSender = heldIds.filter(
-        (id) => !!senderId && getMessage(runningChannel, id)?.user?.id === senderId,
-      );
-      return heldIdsOfSender.length ? heldIdsOfSender : heldIds;
-    },
-  );
+  const runningAnswersRef = useRef(new Map<string, string>());
+  const unnamedEndingsRef = useRef<UnnamedEnding[]>([]);
 
   const releaseAnswers = useStableCallback(
     (runningChannel: Channel, answerIds: string[], isRunComplete: boolean) => {
@@ -82,16 +76,14 @@ export const useHeldAIAnswers = ({
       const senders: string[] = [];
 
       answerIds.forEach((id) => {
+        runningAnswersRef.current.delete(id);
+
         const heldAnswer = heldAnswers.get(id);
         if (!heldAnswer) return;
 
         const message = getMessage(runningChannel, id);
         const isAnnounceable = !!message && heldAnswer.isConfirmed;
-
-        if (isAnnounceable && !hasMessageContent(message)) {
-          heldAnswer.isRunning = false;
-          return;
-        }
+        if (isAnnounceable && !hasMessageContent(message)) return;
 
         heldAnswers.delete(id);
         if (isAnnounceable) senders.push(heldAnswer.sender);
@@ -99,6 +91,74 @@ export const useHeldAIAnswers = ({
 
       if (!senders.length) return;
       onRelease(senders.map((sender) => ({ isAnswerReady: isRunComplete, sender })));
+    },
+  );
+
+  const getAnswerIds = useStableCallback((senderId?: string) => {
+    const heldAnswers = Array.from(
+      heldAnswersRef.current,
+      ([id, heldAnswer]) => [id, heldAnswer.senderId] as const,
+    );
+    const senderIdsByAnswerId = new Map([...heldAnswers, ...runningAnswersRef.current]);
+
+    return Array.from(senderIdsByAnswerId.keys()).filter(
+      (id) => !senderId || senderIdsByAnswerId.get(id) === senderId,
+    );
+  });
+
+  const endRuns = useStableCallback(
+    (runningChannel: Channel, isRunComplete: boolean, senderId?: string) => {
+      unnamedEndingsRef.current = unnamedEndingsRef.current.filter(
+        (ending) => !!senderId && ending.senderId !== senderId,
+      );
+      releaseAnswers(runningChannel, getAnswerIds(senderId), isRunComplete);
+    },
+  );
+
+  const endRunsOnceAllEnded = useStableCallback(
+    (runningChannel: Channel, senderId?: string) => {
+      const endings = unnamedEndingsRef.current.filter(
+        (ending) => !senderId || ending.senderId === senderId,
+      );
+      const runningIds = getAnswerIds(senderId).filter(
+        (id) => runningAnswersRef.current.has(id) && !!getMessage(runningChannel, id),
+      );
+      if (!endings.length || endings.length < runningIds.length) return;
+
+      const isRunComplete = endings.every((ending) => ending.isRunComplete);
+      endRuns(runningChannel, isRunComplete, senderId);
+    },
+  );
+
+  const handleRunEnded = useStableCallback(
+    (runningChannel: Channel, event: AIIndicatorEvent, isRunComplete: boolean) => {
+      const eventUserId = event.user?.id;
+      const senderId = getAnswerIds(eventUserId).length ? eventUserId : undefined;
+
+      if (event.type === 'ai_indicator.stop') {
+        endRuns(runningChannel, isRunComplete, senderId);
+        return;
+      }
+
+      if (event.type === 'ai_indicator.update' && event.message_id) {
+        releaseAnswers(runningChannel, [event.message_id], isRunComplete);
+      } else {
+        unnamedEndingsRef.current.push({ isRunComplete, senderId });
+      }
+
+      if (senderId) endRunsOnceAllEnded(runningChannel, senderId);
+      endRunsOnceAllEnded(runningChannel);
+    },
+  );
+
+  const trackRunningAnswer = useStableCallback(
+    (runningChannel: Channel, answerId: string) => {
+      const heldAnswer = heldAnswersRef.current.get(answerId);
+      if (heldAnswer) heldAnswer.isConfirmed = true;
+
+      const message = getMessage(runningChannel, answerId);
+      if (!message?.user || !isMessageAIGenerated?.(message)) return;
+      runningAnswersRef.current.set(answerId, message.user.id);
     },
   );
 
@@ -120,8 +180,8 @@ export const useHeldAIAnswers = ({
 
       heldAnswersRef.current.set(newestMessage.id, {
         isConfirmed: false,
-        isRunning: false,
         sender,
+        senderId: newestMessage.user?.id,
       });
     },
   );
@@ -133,8 +193,8 @@ export const useHeldAIAnswers = ({
       if (isHeld) {
         heldAnswersRef.current.set(message.id, {
           isConfirmed: true,
-          isRunning: false,
           sender,
+          senderId: message.user?.id,
         });
       }
       return isHeld;
@@ -145,23 +205,21 @@ export const useHeldAIAnswers = ({
     if (!channel) return;
 
     const heldAnswers = heldAnswersRef.current;
+    const runningAnswers = runningAnswersRef.current;
 
     const handleAIIndicator = (event: AIIndicatorEvent) => {
       const { aiState } = channel.state.getLatestValue();
 
       if (!isAnswering(aiState)) {
-        const endedAnswerIds = getEndedAnswerIds(channel, event);
-        releaseAnswers(channel, endedAnswerIds, aiState === AIStates.Idle);
+        handleRunEnded(channel, event, aiState === AIStates.Idle);
         return;
       }
 
-      const heldAnswer = 'message_id' in event && heldAnswers.get(event.message_id);
-      if (!heldAnswer) return;
-      heldAnswer.isConfirmed = true;
-      heldAnswer.isRunning = true;
+      if (event.type === 'ai_indicator.update') {
+        trackRunningAnswer(channel, event.message_id);
+      }
     };
-    const handleConnectionRecovered = () =>
-      releaseAnswers(channel, Array.from(heldAnswers.keys()), false);
+    const handleConnectionRecovered = () => endRuns(channel, false);
     const handleMessageUpdated = ({ message }: EventPayload<'message.updated'>) => {
       const heldAnswer = message && heldAnswers.get(message.id);
       if (!heldAnswer) return;
@@ -169,7 +227,7 @@ export const useHeldAIAnswers = ({
       heldAnswer.isConfirmed = true;
 
       const { aiState } = channel.state.getLatestValue();
-      const isRunning = heldAnswer.isRunning || isAnswering(aiState);
+      const isRunning = runningAnswers.has(message.id) || isAnswering(aiState);
       if (!isRunning) releaseAnswers(channel, [message.id], false);
     };
 
@@ -187,15 +245,19 @@ export const useHeldAIAnswers = ({
       subscriptions.forEach((subscription) => subscription.unsubscribe());
       onDrop(Array.from(heldAnswers.keys()));
       heldAnswers.clear();
+      runningAnswers.clear();
+      unnamedEndingsRef.current = [];
     };
   }, [
     activeThreadId,
     channel,
-    getEndedAnswerIds,
+    endRuns,
+    handleRunEnded,
     holdRunningAnswer,
     messagePaginator,
     onDrop,
     releaseAnswers,
+    trackRunningAnswer,
   ]);
 
   return holdIfPendingAIAnswer;
