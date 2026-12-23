@@ -18,7 +18,8 @@ const { addNotificationSpy } = vi.hoisted(() => ({
   addNotificationSpy: vi.fn(),
 }));
 
-vi.mock('../../../context/ChatContext', () => ({
+vi.mock('../../../context/ChatContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../context/ChatContext')>()),
   useChatContext: () => ({ client: mockClient }),
 }));
 vi.mock('../../../context/TranslationContext', () => ({

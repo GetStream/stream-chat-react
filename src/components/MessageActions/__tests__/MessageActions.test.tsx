@@ -1214,7 +1214,10 @@ describe('<MessageActions />', () => {
       );
     });
 
-    it('should emit error notification on failed mark unread', async () => {
+    it.each([
+      ['the server rejects the message', 'StreamChat raw server text'],
+      ['the network fails', 'Network Error'],
+    ])('should emit the same neutral error when %s', async (_, errorText) => {
       const {
         channels: [channel],
         client,
@@ -1222,9 +1225,7 @@ describe('<MessageActions />', () => {
         channelsData: [{ channel: { own_capabilities }, messages: [message], read }],
         customUser: me,
       });
-      vi.spyOn(channel, 'markUnread').mockRejectedValueOnce(
-        new Error('StreamChat raw server text'),
-      );
+      vi.spyOn(channel, 'markUnread').mockRejectedValueOnce(new Error(errorText));
       const addNotificationSpy = vi.spyOn(client.notifications, 'add');
 
       await renderMarkUnreadUI({
@@ -1240,12 +1241,9 @@ describe('<MessageActions />', () => {
 
       expect(addNotificationSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          message:
-            'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.',
+          message: 'Error marking message as unread',
           options: expect.objectContaining({
-            originalError: expect.objectContaining({
-              message: 'StreamChat raw server text',
-            }),
+            originalError: expect.objectContaining({ message: errorText }),
             severity: 'error',
             type: 'api:message:markUnread:failed',
           }),

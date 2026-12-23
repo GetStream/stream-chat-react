@@ -128,6 +128,13 @@ const de: TranslationDictionary = {
 A translation that keeps `{{ typing }}` compiles, but renders the literal text `{{ typing }}`, because
 nothing passes that value anymore.
 
+### Keys whose copy changed
+
+The v14 key "Error marking message unread. Cannot mark unread messages older than the newest 100
+channel messages." maps to `messageActions.errorMarkingUnread.text`, whose copy is now "Error marking
+message as unread", because the action can fail for other reasons. Rewrite this translation instead of
+copying it. v15 releases up to 15.2.0 named the key `messageActions.errorMarkingMessageUnread.text`.
+
 ### Keys removed without a replacement
 
 These v14 keys (from `src/i18n/en.json` at `v14.10.0`, plural suffixes folded) have no entry in the key map. A `t()` call on one of them no longer compiles (`TS2769`), and a dictionary entry for one never matches. Copy you still need is app-owned now: give it a key of your own through `asDynamicKey`, with the English inline, and keep its translations in your dictionaries ([Calling `t` in your own components](#calling-t-in-your-own-components)).

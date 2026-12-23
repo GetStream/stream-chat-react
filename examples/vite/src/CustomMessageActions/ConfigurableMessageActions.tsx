@@ -241,8 +241,8 @@ const CustomMarkOwnUnreadMessageAction = () => {
             message: getErrorMessage(
               error,
               t(
-                'messageActions.errorMarkingMessageUnread.text',
-                'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.',
+                'messageActions.errorMarkingUnread.text',
+                'Error marking message as unread',
               ),
             ),
             severity: 'error',

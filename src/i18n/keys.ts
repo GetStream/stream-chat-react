@@ -374,7 +374,7 @@ export type TranslationCatalog = {
   'messageActions.downloadSubmenu.downloadAttachment.label': 'Download attachment {{ number }}';
   'messageActions.editMessage.ariaLabel': 'Edit Message';
   'messageActions.errorAddingFlag.text': 'Error adding flag';
-  'messageActions.errorMarkingMessageUnread.text': 'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.';
+  'messageActions.errorMarkingUnread.text': 'Error marking message as unread';
   'messageActions.errorRemovingReminder.text': 'Error removing reminder';
   'messageActions.errorRemovingSaveLater.text': 'Error removing message from saved for later';
   'messageActions.errorSavingLater.text': 'Error saving message for later';

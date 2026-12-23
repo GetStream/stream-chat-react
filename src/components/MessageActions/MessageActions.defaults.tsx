@@ -403,8 +403,8 @@ const DefaultMessageActionComponents = {
                 emitter: 'MessageActions',
                 error: getNotificationError(error),
                 message: t(
-                  'messageActions.errorMarkingMessageUnread.text',
-                  'Error marking message unread. Cannot mark unread messages older than the newest 100 channel messages.',
+                  'messageActions.errorMarkingUnread.text',
+                  'Error marking message as unread',
                 ),
                 severity: 'error',
                 type: 'api:message:markUnread:failed',

@@ -235,6 +235,9 @@ Every paginated list shows its empty, loading, error and end states through the 
   `stream-chat` publishes is routed by its tags and `origin.context` instead
   (`getNotificationTargetPanels()` in
   [`notificationTarget.ts`](../src/components/Notifications/notificationTarget.ts)).
+- A thread's notice shows only in that thread, or in the `channel` panel while the thread is closed
+  ([`notificationThread.ts`](../src/components/Notifications/notificationThread.ts)). Every other
+  target waits for a list of its panel and never falls back.
 
 **Avoid:** a component-local error list or toast, calling `client.notifications` directly from a
 component (the notice gets no target panel), matching error messages by their English text.

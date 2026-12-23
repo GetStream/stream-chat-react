@@ -539,7 +539,7 @@ export const MessageList = (props: MessageListProps) => {
   return (
     <MessageListMainPanel>
       <MessageListWithContext {...props} key={getMessageSourceKey({ channel, thread })} />
-      <NotificationList panel={notificationPanel} />
+      <NotificationList key={thread?.id} panel={notificationPanel} />
     </MessageListMainPanel>
   );
 };

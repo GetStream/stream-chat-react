@@ -797,7 +797,7 @@ export function VirtualizedMessageList(props: VirtualizedMessageListProps) {
         read={read}
         {...props}
       />
-      <NotificationList panel={notificationPanel} />
+      <NotificationList key={thread?.id} panel={notificationPanel} />
     </MessageListMainPanel>
   );
 }

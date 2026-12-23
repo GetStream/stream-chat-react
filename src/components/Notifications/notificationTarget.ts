@@ -87,7 +87,8 @@ export const addNotificationTargetTag = (
 
 /**
  * Whether a list for `panel` shows the notification: one of its target panels, or, when it targets
- * none, the fallback panel (`'channel'` unless `fallbackPanel` says otherwise).
+ * none, the fallback panel (`'channel'` unless `fallbackPanel` says otherwise). Compares panel names
+ * only: `useNotifications` also keeps a thread's notifications out of other threads.
  */
 export const isNotificationForPanel = (
   notification: Notification,
