@@ -8,6 +8,7 @@ import {
 } from '../../../context';
 import type { WorkspaceNavigationTriggerEvent } from '../../../context';
 import { useSearchContext } from '../SearchContext';
+import { directMessageExists, prepareNewDirectMessage } from '../utils';
 import { reportSearchResultLoadFailed } from './reportSearchResultLoadFailed';
 import type { RunSearchResultOpen } from './useSearchResultOpenFeedback';
 
@@ -28,9 +29,10 @@ export type UseOpenUserSearchResultParams = {
 /**
  * Opens a user search result: the direct-messaging channel with the user, of the search's
  * `directMessagingChannelType`; for the current user's own result, the channel with only them.
- * Watching creates the channel when it does not exist yet; once the
- * watch resolves, the channel is added to the channel lists. A failed watch adds the "Failed to
- * load the channel" notification, or with `runOpen` the search panel's opening snackbars.
+ * Watching creates the channel when it does not exist yet; with `runOpen`, its first message does
+ * instead. Once the watch resolves, the channel is added to the channel lists. A failed watch adds
+ * the "Failed to load the channel" notification, or with `runOpen` the search panel's opening
+ * snackbars.
  *
  * @returns The click handler. Pass it the triggering event, so an `openChannel` override can honor
  * ⌘/ctrl-click.
@@ -47,16 +49,13 @@ export const useOpenUserSearchResult = ({
 
   return useCallback(
     (event?: WorkspaceNavigationTriggerEvent) => {
-      const openDirectChat = () => {
+      const getDirectChat = () => {
         // Deduplicated, so the current user's own result opens a channel with only them, and a
         // second open finds it by its one member.
         const memberIds = Array.from(new Set([client.userId as string, user.id]));
-        const newChannel = client.channel(directMessagingChannelType, {
+        return client.channel(directMessagingChannelType, {
           members: memberIds.map((user_id) => ({ user_id })),
         });
-        // The event is forwarded so an `openChannel` override can honor ⌘/ctrl-click.
-        openChannel(newChannel, { event });
-        return newChannel;
       };
       // Listed only once the watch gives a new DM its ID, since lists refuse a channel without
       // one. `watch()` resolves with the stored instance if another took that ID meanwhile.
@@ -64,12 +63,26 @@ export const useOpenUserSearchResult = ({
       if (runOpen) {
         // "Try again" repeats the whole open, as the user may have opened another chat since.
         void runOpen(
-          () => openDirectChat().watch().then(list),
+          async (isLatest) => {
+            const channel = getDirectChat();
+            const isOwnResult = user.id === client.userId;
+            const isNewDirectMessage =
+              !isOwnResult &&
+              channel.isProvisional &&
+              !(await directMessageExists(channel, user.id));
+            if (!isLatest()) return;
+
+            if (isNewDirectMessage) prepareNewDirectMessage(channel, user);
+            // The event is forwarded so an `openChannel` override can honor ⌘/ctrl-click.
+            openChannel(channel, { event });
+            if (!isNewDirectMessage) list(await channel.watch());
+          },
           event?.currentTarget as Element | undefined,
         );
         return;
       }
-      const newChannel = openDirectChat();
+      const newChannel = getDirectChat();
+      openChannel(newChannel, { event });
       newChannel.watch().then(list, (error) =>
         reportSearchResultLoadFailed({
           channel: newChannel,
