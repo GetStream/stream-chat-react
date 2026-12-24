@@ -102,6 +102,8 @@ const markOnScreen = (controller: MessageComposerController) => {
 const isOnScreen = (controller: MessageComposerController) =>
   (onScreenCounts.get(controller) ?? 0) > 0;
 
+const composersClearedWithDraft = new WeakSet<MessageComposerController>();
+
 const MessageComposerProvider = (props: PropsWithChildren<MessageComposerProps>) => {
   const messageComposerBindings = useMessageComposerBindings(props);
 
@@ -126,27 +128,31 @@ const MessageComposerProvider = (props: PropsWithChildren<MessageComposerProps>)
       if (messageComposer === suppliedComposer) return;
       draftSaved.finally(() => {
         if (isOnScreen(messageComposer) || messageComposer.editedScheduledMessage) return;
+        if (messageComposer.draftId) composersClearedWithDraft.add(messageComposer);
         messageComposer.clear();
       });
     };
   }, [messageComposer, suppliedComposer]);
 
   useEffect(() => {
-    const threadId = messageComposer.threadId;
+    const { threadId } = messageComposer;
+    const wasClearedWithDraft = composersClearedWithDraft.delete(messageComposer);
     if (
-      !threadId ||
+      !(threadId || wasClearedWithDraft) ||
       !messageComposer.channel ||
       !messageComposer.contentIsEmpty ||
       !messageComposer.config.drafts.enabled
     )
       return;
-    // Restores the thread draft into a composer that is still empty.
+    // Restores the draft into a composer that is still empty.
     messageComposer.channel
-      .getDraft({ parent_id: threadId })
+      .getDraft({ parent_id: threadId ?? undefined })
       .then(({ draft }) => {
-        if (draft && !messageComposer.editedScheduledMessage) {
-          messageComposer.initState({ composition: draft });
-        }
+        const { compositionIsEmpty, editedMessage, editedScheduledMessage } =
+          messageComposer;
+        if (!draft || !compositionIsEmpty || editedMessage || editedScheduledMessage)
+          return;
+        messageComposer.initState({ composition: draft });
       })
       .catch(console.error);
   }, [messageComposer]);

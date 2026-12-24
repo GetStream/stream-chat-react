@@ -171,6 +171,38 @@ describe('MessageInput in Thread', () => {
         });
       });
     });
+    it('does not replace text typed while the draft loads', async () => {
+      const { customChannel, customClient, getDraftSpy } = await setup();
+      let resolveDraft: (response: Awaited<ReturnType<typeof getDraftSpy>>) => void;
+      getDraftSpy.mockReturnValue(
+        new Promise((resolve) => {
+          resolveDraft = resolve;
+        }),
+      );
+      await act(() => {
+        customClient.config.setSetupFunction('messageComposer', ({ composer }) => {
+          composer.updateConfig({ drafts: { enabled: true } });
+        });
+      });
+      await renderComponent({ customChannel, customClient });
+      const textarea = await screen.findByRole('textbox');
+
+      await act(() => {
+        fireEvent.change(textarea, { target: { value: 'Typed while loading' } });
+      });
+      await act(() =>
+        resolveDraft!(
+          fromPartial({ draft: { message: { id: 'x', text: 'Saved draft' } } }),
+        ),
+      );
+
+      expect(textarea).toHaveValue('Typed while loading');
+      await act(() => {
+        customClient.config.setSetupFunction('messageComposer', ({ composer }) => {
+          composer.updateConfig({ drafts: { enabled: false } });
+        });
+      });
+    });
     it('prevents querying if composition is not empty', async () => {
       const { customChannel, customClient, getDraftSpy } = await setup();
       await act(() => {

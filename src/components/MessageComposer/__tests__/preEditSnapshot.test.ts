@@ -1,8 +1,6 @@
-import {
-  discardPreEditSnapshot,
-  restorePreEditSnapshot,
-  savePreEditSnapshot,
-} from '../preEditSnapshot';
+import type { MessageComposer } from 'stream-chat';
+
+import { restorePreEditSnapshot, savePreEditSnapshot } from '../preEditSnapshot';
 import {
   generateMessage,
   generateUser,
@@ -76,17 +74,32 @@ describe('preEditSnapshot', () => {
     expect(composer.textComposer.text).toBe('my draft');
   });
 
-  it('discards snapshot without restoring after successful edit save', async () => {
+  it.each([
+    [
+      'was saved',
+      async (composer: MessageComposer) => {
+        vi.spyOn(composer.channel.messageOperations, 'update').mockResolvedValue(
+          undefined,
+        );
+        await composer.update();
+      },
+    ],
+    ['was cleared', (composer: MessageComposer) => composer.clear()],
+  ])('takes a new snapshot after an edit that %s', async (_, endEdit) => {
     const composer = await setup();
-    composer.textComposer.setText('my draft');
-
+    composer.textComposer.setText('before the first edit');
     savePreEditSnapshot(composer);
-    composer.initState({ composition: generateMessage({ text: 'editing', user }) });
+    composer.initState({ composition: generateMessage({ text: 'first edit', user }) });
+    composer.textComposer.setText('first edit, changed');
+    await endEdit(composer);
+    expect(composer.editedMessage).toBeFalsy();
 
-    discardPreEditSnapshot(composer);
-    composer.clear();
+    composer.textComposer.setText('before the second edit');
+    savePreEditSnapshot(composer);
+    composer.initState({ composition: generateMessage({ text: 'second edit', user }) });
+    restorePreEditSnapshot(composer);
 
-    expect(composer.textComposer.text).toBe('');
+    expect(composer.textComposer.text).toBe('before the second edit');
     expect(composer.editedMessage).toBeFalsy();
   });
 });
