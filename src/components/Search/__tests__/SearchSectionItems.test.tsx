@@ -100,6 +100,7 @@ const setup = async (channelsData: Record<string, unknown>[] = [groupChannelData
     channelsData,
     customUser: me,
   });
+  vi.spyOn(client, 'queryMembers').mockResolvedValue(fromPartial({}));
   const searchController = activeSearchController(client);
   return { channels, client, searchController };
 };
@@ -265,6 +266,82 @@ describe('SearchSectionUserItem', () => {
     expect(opened.type).toBe(directMessagingChannelType);
     expect(options).toEqual(expect.objectContaining({ event: expect.anything() }));
     await vi.waitFor(() => expect(ingest).toHaveBeenCalledWith(watch.mock.contexts[0]));
+  });
+
+  describe('with a person without a direct chat', () => {
+    const setupNewDirectChat = async () => {
+      const { client } = await setup();
+      const lookUp = vi.spyOn(client, 'queryMembers').mockRejectedValue({ code: 16 });
+      const create = vi
+        .spyOn(client, 'getOrCreateDistinctChannel')
+        .mockResolvedValue(
+          fromPartial(
+            generateChannel({ channel: { id: '!members-dm', type: 'messaging' } }),
+          ),
+        );
+      const ingest = vi.spyOn(client.channelManager, 'ingestChannel');
+      renderRow({ client, row: <SearchSectionUserItem item={mateo} /> });
+
+      const open = async () => {
+        await act(async () => {
+          fireEvent.click(screen.getByRole('option'));
+          await Promise.resolve();
+        });
+        const [channel] = mockOpenChannel.mock.lastCall as [StreamChannel];
+        return channel;
+      };
+
+      return { client, create, ingest, lookUp, open };
+    };
+
+    it('opens the chat empty without creating or listing it', async () => {
+      const { client, create, ingest, open } = await setupNewDirectChat();
+
+      const channel = await open();
+
+      expect(channel.isProvisional).toBe(true);
+      expect(channel.messagePaginator.items).toEqual([]);
+      expect(create).not.toHaveBeenCalled();
+      expect(ingest).not.toHaveBeenCalled();
+      expect(client.notifications.notifications).toEqual([]);
+    });
+
+    it('keeps the text and the unsent message when opened again', async () => {
+      const { create, open } = await setupNewDirectChat();
+      create.mockRejectedValue(new Error('network down'));
+      const channel = await open();
+      channel.messageComposer.textComposer.setText('unsent');
+      const composition = await channel.messageComposer.compose();
+      await expect(
+        channel.messageOperations.send(composition as NonNullable<typeof composition>),
+      ).rejects.toThrow('network down');
+      channel.messageComposer.textComposer.setText('draft');
+
+      const reopenedChannel = await open();
+
+      expect(reopenedChannel).toBe(channel);
+      expect(channel.messagePaginator.items?.map(({ text }) => text)).toEqual(['unsent']);
+      expect(channel.messageComposer.textComposer.text).toBe('draft');
+    });
+
+    it('does not open the chat once a newer open has started', async () => {
+      const { lookUp, open } = await setupNewDirectChat();
+      let rejectFirstLookUp: (error: unknown) => void = () => undefined;
+      lookUp.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectFirstLookUp = reject;
+        }),
+      );
+
+      fireEvent.click(screen.getByRole('option'));
+      await open();
+      await act(async () => {
+        rejectFirstLookUp({ code: 16 });
+        await Promise.resolve();
+      });
+
+      expect(mockOpenChannel).toHaveBeenCalledOnce();
+    });
   });
 
   it('opens a channel with only the current user from their own row, and reuses it', async () => {
@@ -1204,6 +1281,46 @@ describe('opening feedback of the rows', () => {
     expect(mockOpenChannel).toHaveBeenCalledTimes(2);
     expect(watch.mock.contexts[1]).toBe(mockOpenChannel.mock.calls[1][0]);
     await vi.waitFor(() => expect(ingest).toHaveBeenCalledTimes(1));
+    expect(searchMessages(client)).toEqual([]);
+  });
+
+  it('shows "Couldn\'t open" on the current user\'s own row when the server refuses the channel', async () => {
+    const { client } = await setup();
+    const lookUp = vi.spyOn(client, 'queryMembers').mockRejectedValue({ code: 16 });
+    vi.spyOn(client, 'getOrCreateDistinctChannel').mockRejectedValue(
+      new Error('specify at least 2 members'),
+    );
+    vi.spyOn(client.notifications, 'addError');
+    renderRow({ client, row: <SearchSectionUserItem item={me} /> });
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+
+    await expectCouldNotOpen(client, 'SearchSectionUserItem');
+    expect(lookUp).not.toHaveBeenCalled();
+  });
+
+  it('looks the direct chat up again from "Try again" after a failed lookup, creating nothing', async () => {
+    const { client } = await setup();
+    const lookUp = vi
+      .spyOn(client, 'queryMembers')
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockRejectedValue({ code: 16 });
+    const create = vi.spyOn(client, 'getOrCreateDistinctChannel');
+    vi.spyOn(client.notifications, 'addError');
+    renderRow({ client, row: <SearchSectionUserItem item={mateo} /> });
+
+    await act(() => {
+      fireEvent.click(screen.getByRole('option'));
+    });
+    await expectCouldNotOpen(client, 'SearchSectionUserItem');
+    expect(mockOpenChannel).not.toHaveBeenCalled();
+    await tryAgain(client);
+
+    expect(lookUp).toHaveBeenCalledTimes(2);
+    expect(mockOpenChannel).toHaveBeenCalledOnce();
+    expect(create).not.toHaveBeenCalled();
     expect(searchMessages(client)).toEqual([]);
   });
 
