@@ -1,4 +1,4 @@
-import React, { type ComponentProps, type ComponentType, useMemo } from 'react';
+import { type ComponentProps, type ComponentType, useMemo } from 'react';
 import type { Command } from 'stream-chat';
 import {
   useComponentContextIcons,

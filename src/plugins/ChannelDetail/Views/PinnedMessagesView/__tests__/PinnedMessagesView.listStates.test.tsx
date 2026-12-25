@@ -1,5 +1,4 @@
 import { screen } from '@testing-library/react';
-import React from 'react';
 import { StateStore } from '@stream-io/state-store';
 import type { Channel, MessageSearchSource } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';

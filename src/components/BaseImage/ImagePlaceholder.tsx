@@ -1,4 +1,3 @@
-import React from 'react';
 import clsx from 'clsx';
 import { useTranslationContext } from '../../context/TranslationContext';
 import { useComponentContextIcons } from '../../context';

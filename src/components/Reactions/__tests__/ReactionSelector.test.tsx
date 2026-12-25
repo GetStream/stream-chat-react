@@ -1,4 +1,3 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ReactionSelector, type ReactionSelectorProps } from '../ReactionSelector';
 import { defaultReactionOptions, type ReactionOptions } from '../reactionOptions';

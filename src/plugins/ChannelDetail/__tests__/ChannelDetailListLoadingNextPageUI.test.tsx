@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { StateStore } from '@stream-io/state-store';
 import type { SearchSource } from 'stream-chat';

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { Channel, SearchController } from 'stream-chat';
 import { StateStore } from '@stream-io/state-store';

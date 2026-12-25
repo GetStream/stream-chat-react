@@ -1,4 +1,4 @@
-import React, { forwardRef, Fragment, useCallback, useState } from 'react';
+import { forwardRef, Fragment, useCallback, useState } from 'react';
 import clsx from 'clsx';
 import { Slot } from './Slot';
 import { SlotBaseReportContext } from './SlotBaseReportContext';

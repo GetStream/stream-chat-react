@@ -18,7 +18,7 @@ export const generateChannel = (options?: GenerateChannelOptions): ChannelAPIRes
   const id = optionsChannel?.id ?? nanoid();
   const type = optionsChannel?.type ?? 'messaging';
   const cid = `${type}:${id}`;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
   const { config, id: _, type: __, ...restOptionsChannel } = optionsChannel ?? {};
 
   const { messages: optionMessages, ...optionsBesidesChannelAndMessages } =

@@ -1,4 +1,5 @@
-import React, { forwardRef } from 'react';
+import type React from 'react';
+import { forwardRef } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import type { ChannelConfig } from 'stream-chat';
 

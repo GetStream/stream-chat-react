@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render } from '@testing-library/react';
 import { type Channel, type StreamChat, Thread } from 'stream-chat';
 

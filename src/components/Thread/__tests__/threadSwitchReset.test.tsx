@@ -6,7 +6,6 @@
 //
 // Companion file: ../../MessageList/__tests__/messageSourceKey.test.ts, for the key itself.
 
-import React from 'react';
 import { render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 

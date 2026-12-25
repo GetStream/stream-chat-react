@@ -1,5 +1,4 @@
 import type { ComponentProps, PropsWithChildren } from 'react';
-import React from 'react';
 import type { Command, MessageComposerState } from 'stream-chat';
 import { CommandContextMenuItem } from '../../MessageComposer/AttachmentSelector/CommandsMenu';
 import { useStateStore } from '../../../store';
@@ -20,7 +19,6 @@ const messageComposerStateSelector = ({
 });
 
 export const CommandItem = (props: PropsWithChildren<CommandItemProps>) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { enabled, entity, focused: _, ...buttonProps } = props;
   const messageComposer = useMessageComposerController();
   useStateStore(messageComposer.state, messageComposerStateSelector);

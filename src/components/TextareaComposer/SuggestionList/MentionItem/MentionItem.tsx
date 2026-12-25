@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { MentionSuggestion } from 'stream-chat';
 import {
   type BroadcastMentionItemProps,

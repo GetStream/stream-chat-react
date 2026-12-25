@@ -1,5 +1,6 @@
 import throttle from 'lodash.throttle';
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import type { Channel, LocalMessage, MessagePaginatorAggregateState } from 'stream-chat';
 
 import { useStateStore } from '../../store';

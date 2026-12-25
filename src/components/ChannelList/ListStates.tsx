@@ -1,5 +1,3 @@
-import React from 'react';
-
 import {
   ListEndReachedUI as DefaultListEndReachedUI,
   type ListEndReachedUIProps,

@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContext, useTranslationContext } from '../../context';
 import { CHANNEL_CONTAINER_ID } from '../Channel/constants';
 import { Prompt } from '../Dialog';

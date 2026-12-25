@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import type React from 'react';
+import { useMemo } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { NavigationBackButton } from '../NavigationBackButton';

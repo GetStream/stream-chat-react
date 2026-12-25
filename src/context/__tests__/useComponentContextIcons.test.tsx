@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, renderHook, screen } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 

@@ -1,4 +1,4 @@
-import React, { type ComponentProps, type ComponentType, forwardRef } from 'react';
+import { type ComponentProps, type ComponentType, forwardRef } from 'react';
 import clsx from 'clsx';
 import { useModalContext } from '../../../context';
 import { useAriaIdentifiers } from '../../../a11y/hooks/useAriaIdentifiers';

@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { useChannel } from '../../context';
 import { useTranslationContext } from '../../context/TranslationContext';

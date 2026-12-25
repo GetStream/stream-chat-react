@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { type ComponentPropsWithRef, useState } from 'react';
+import type React from 'react';
+import { type ComponentPropsWithRef, useState } from 'react';
 import type { Channel, LocalMessage } from 'stream-chat';
 
 import {

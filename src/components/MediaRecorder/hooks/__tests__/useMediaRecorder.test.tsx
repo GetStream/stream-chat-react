@@ -1,5 +1,4 @@
 import { act, renderHook, type RenderHookResult } from '@testing-library/react';
-import React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type {
   AttachmentManager,

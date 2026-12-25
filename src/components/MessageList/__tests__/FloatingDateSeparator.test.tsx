@@ -1,4 +1,4 @@
-import React, { createRef } from 'react';
+import { createRef } from 'react';
 import { act, render, screen } from '@testing-library/react';
 
 import { FloatingDateSeparator } from '../FloatingDateSeparator';

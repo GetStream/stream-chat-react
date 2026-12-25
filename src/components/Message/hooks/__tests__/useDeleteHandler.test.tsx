@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { renderHook, type RenderHookResult } from '@testing-library/react';
 import type { Channel as ChannelType, StreamChat } from 'stream-chat';
 

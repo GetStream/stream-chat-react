@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useModalContext, useTranslationContext } from '../../../context';
 import { Viewer } from '../../Dialog';
 import { getTextDirAttribute } from '../../../utils/textDirection';

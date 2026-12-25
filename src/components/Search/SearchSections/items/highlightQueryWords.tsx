@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ReactNode } from 'react';
 
 // Anything that is not a letter, a combining mark (vowel signs, diacritics), a digit or `_`

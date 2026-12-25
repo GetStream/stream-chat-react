@@ -1,5 +1,5 @@
 import { convertTimestampToDate } from 'stream-chat';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { ChannelMemberResponse } from 'stream-chat';
 
 import { useComponentContext, useTranslationContext } from '../../../../context';

@@ -6,7 +6,7 @@ import {
   type LocalVoiceRecordingAttachment,
 } from 'stream-chat';
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import clsx from 'clsx';
 import { UploadProgressIndicator } from '../../Loading/UploadProgressIndicator';
 import { RemoveAttachmentPreviewButton } from '../RemoveAttachmentPreviewButton';

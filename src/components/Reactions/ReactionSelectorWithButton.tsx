@@ -1,5 +1,6 @@
 import type { ComponentRef } from 'react';
-import React, { useRef } from 'react';
+import type React from 'react';
+import { useRef } from 'react';
 import { ReactionSelector as DefaultReactionSelector } from './ReactionSelector';
 import { DialogAnchor, useDialogIsOpen, useDialogOnNearestManager } from '../Dialog';
 import {

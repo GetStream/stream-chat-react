@@ -1,6 +1,7 @@
 import { RecordingAttachmentType, RecordingPermission } from '../classes';
 import { RecordingPermissionDeniedNotification as DefaultRecordingPermissionDeniedNotification } from '../RecordingPermissionDeniedNotification';
-import React, { forwardRef, useRef } from 'react';
+import type React from 'react';
+import { forwardRef, useRef } from 'react';
 import { useAttachmentManagerState } from '../../MessageComposer/hooks/useAttachmentManagerState';
 import {
   useComponentContext,

@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { cleanup, render } from '@testing-library/react';
 
 import { ChannelAvatar, type ChannelAvatarProps } from '../ChannelAvatar';

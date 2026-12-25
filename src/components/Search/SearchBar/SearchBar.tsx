@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { getMaxQueryLength, limitQuery } from './queryLength';
 import { useSearchContext } from '../SearchContext';

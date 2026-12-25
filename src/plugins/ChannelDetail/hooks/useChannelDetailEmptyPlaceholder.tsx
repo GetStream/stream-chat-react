@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { useComponentContext } from '../../../context';
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { TranslationContextValue } from '../../../context/TranslationContext';
 import { StateStore } from '@stream-io/state-store';
 import { render, screen, waitFor } from '@testing-library/react';

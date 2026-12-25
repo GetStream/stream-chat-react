@@ -41,7 +41,7 @@ The public API, as the SDK uses it, is fine. Tooling and agent skills that need 
 
 ### Root configuration files
 
-`.nvmrc` · `.yarnrc.yml` · `eslint.config.mjs` · `.prettierrc` / `.prettierignore` · `tsconfig.json` (solution) + `tsconfig.lib.json` (src) + `tsconfig.test.json` (tests) + `tsconfig.scripts.json` (scripts) · `vite.config.ts` · `vitest.config.ts` / `vitest.setup.ts` · `axe-helper.js` · `commitlint.config.mjs` · `.releaserc.json` · `.lintstagedrc.json` / `.lintstagedrc.fix.json` · `codecov.yml`
+`.nvmrc` · `.yarnrc.yml` · `eslint.config.mjs` · `prettier.config.mjs` / `.prettierignore` · `tsconfig.json` (solution) + `tsconfig.lib.json` (src) + `tsconfig.test.json` (tests) + `tsconfig.scripts.json` (scripts) · `vite.config.ts` · `vitest.config.ts` / `vitest.setup.ts` · `axe-helper.js` · `commitlint.config.mjs` · `.releaserc.json` · `.lintstagedrc.json` / `.lintstagedrc.fix.json` · `codecov.yml`
 
 Respect repo-specific rules. Do not suppress lint rules broadly; justify and scope every exception.
 

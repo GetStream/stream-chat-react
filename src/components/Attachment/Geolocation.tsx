@@ -1,7 +1,6 @@
 import type { ComponentType } from 'react';
 import { useEffect } from 'react';
 import { useRef, useState } from 'react';
-import React from 'react';
 import type { Coords, SharedLocationResponseData } from 'stream-chat';
 import {
   useChannel,

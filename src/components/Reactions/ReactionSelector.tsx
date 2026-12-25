@@ -1,4 +1,5 @@
-import React, { type ReactNode, useMemo, useState } from 'react';
+import type React from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import clsx from 'clsx';
 
 import { useDialogOnNearestManager } from '../Dialog';

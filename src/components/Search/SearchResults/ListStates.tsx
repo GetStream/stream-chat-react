@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useSearchSourceResultsContext } from '../SearchSourceResultsContext';
 import type { ListEndReachedUIProps, ListLoadingNextPageUIProps } from '../../ListStates';
 import { useTranslationContext } from '../../../context';

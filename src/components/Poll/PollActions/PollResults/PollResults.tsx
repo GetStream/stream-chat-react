@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { PollOptionWithVotes } from './PollOptionWithVotes';
 import { Viewer } from '../../../Dialog';
 import { useStateStore } from '../../../../store';

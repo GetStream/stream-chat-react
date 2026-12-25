@@ -1,6 +1,5 @@
 /// <reference types="node" />
 import path from 'node:path';
-import React from 'react';
 import { act, render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { compile } from 'sass';

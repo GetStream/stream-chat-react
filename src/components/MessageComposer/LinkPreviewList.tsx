@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import type { LinkPreview, LinkPreviewsManagerState } from 'stream-chat';
 import { LinkPreviewsManager } from 'stream-chat';
 import { useStateStore } from '../../store';

@@ -71,7 +71,7 @@ export class BrowserPermission {
       });
       permissionState = permissionStatus.state;
       this.status.next(permissionStatus);
-    } catch (e) {
+    } catch {
       // The permission cannot be queried (e.g. camera and microphone in Firefox): assume granted.
       permissionState = 'granted' as PermissionState;
     }

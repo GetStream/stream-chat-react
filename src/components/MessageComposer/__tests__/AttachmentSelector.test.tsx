@@ -2,7 +2,6 @@
 // context). MessageComposer's send/update hooks import `useChannel` from this root barrel, and
 // a deep component import first would re-enter it and leave `useChannel` undefined under Vitest.
 import '../../..';
-import React from 'react';
 import {
   act,
   fireEvent,

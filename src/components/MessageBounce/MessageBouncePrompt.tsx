@@ -1,5 +1,4 @@
 import type { MouseEventHandler } from 'react';
-import React from 'react';
 import {
   useComponentContextIcons,
   useMessageBounceContext,

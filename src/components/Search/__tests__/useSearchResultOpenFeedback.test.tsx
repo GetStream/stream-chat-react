@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { StreamChat } from 'stream-chat';
 

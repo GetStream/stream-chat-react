@@ -1,4 +1,5 @@
-import React, { StrictMode, useMemo, useRef } from 'react';
+import type React from 'react';
+import { StrictMode, useMemo, useRef } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 
 import {

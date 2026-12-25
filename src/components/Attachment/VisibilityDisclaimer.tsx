@@ -1,4 +1,3 @@
-import React from 'react';
 import { useComponentContextIcons, useTranslationContext } from '../../context';
 
 export const VisibilityDisclaimer = () => {

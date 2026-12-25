@@ -1,6 +1,5 @@
 import type { LiveLocationPreview, StaticLocationPreview } from 'stream-chat';
 import type { ComponentType } from 'react';
-import React from 'react';
 import { useTranslationContext } from '../../../context';
 import { useComponentContextIcons } from '../../../context';
 import { RemoveAttachmentPreviewButton } from '../RemoveAttachmentPreviewButton';

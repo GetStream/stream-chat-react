@@ -163,7 +163,7 @@ export const makeDateMessageId = (date?: string | Date) => {
   let idSuffix;
   try {
     idSuffix = !date ? nanoid() : date instanceof Date ? date.toISOString() : date;
-  } catch (e) {
+  } catch {
     idSuffix = nanoid();
   }
   return `${CUSTOM_MESSAGE_TYPE.date}-${idSuffix}`;

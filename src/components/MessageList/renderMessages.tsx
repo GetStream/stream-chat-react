@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import React, { Fragment } from 'react';
+import { Fragment } from 'react';
 import type { GroupStyle, RenderedMessage } from './utils';
 import { getIsFirstUnreadMessage, isDateSeparatorMessage, isIntroMessage } from './utils';
 import { omitUndefinedProps } from './omitUndefinedProps';

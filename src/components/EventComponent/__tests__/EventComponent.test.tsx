@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { act, cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { LocalMessage } from 'stream-chat';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { SendButton } from '../SendButton';
 import { Channel } from '../../Channel';

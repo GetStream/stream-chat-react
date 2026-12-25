@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
 
 // The poll answer list's own empty state; its other states are the shared `List…` defaults.

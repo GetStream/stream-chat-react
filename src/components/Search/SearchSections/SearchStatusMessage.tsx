@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { SearchRetryButton } from './SearchRetryButton';
 import { useSearchContext } from '../SearchContext';
 import { useComponentContextIcons, useTranslationContext } from '../../../context';

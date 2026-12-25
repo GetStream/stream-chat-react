@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { Tooltip } from '../Tooltip';
 import { render } from '@testing-library/react';
 

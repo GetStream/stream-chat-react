@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { StateStore } from '@stream-io/state-store';
 import { ChannelWatchStatus } from 'stream-chat';

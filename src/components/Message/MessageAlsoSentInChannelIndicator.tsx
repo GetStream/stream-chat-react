@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContextIcons, useTranslationContext } from '../../context';
 import { useMessageAlsoSentInChannelNavigation } from './hooks';
 

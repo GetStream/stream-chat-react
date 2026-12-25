@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import React from 'react';
 import type { RoleMentionSuggestion } from 'stream-chat';
 import { ListItemLayout } from '../../../ListItemLayout';
 import { useComponentContextIcons, useTranslationContext } from '../../../../context';

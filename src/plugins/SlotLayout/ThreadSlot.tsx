@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 
 import { useChatViewContext } from './ChatView';
 import { useSlotThread } from './hooks';

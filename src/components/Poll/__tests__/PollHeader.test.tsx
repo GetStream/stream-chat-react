@@ -1,4 +1,3 @@
-import React from 'react';
 import { render } from '@testing-library/react';
 import { PollHeader } from '../PollHeader';
 import { PollProvider, TranslationProvider } from '../../../context';

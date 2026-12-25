@@ -1,4 +1,3 @@
-import React from 'react';
 import type { PropsWithChildrenOnly } from '../../types/types';
 
 export const MESSAGE_LIST_MAIN_PANEL_CLASS =

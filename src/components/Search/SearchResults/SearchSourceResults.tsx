@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SearchSource, SearchSourceState } from 'stream-chat';
 
 import { SearchSourceResultList as DefaultSearchSourceResultList } from './SearchSourceResultList';

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import React, { forwardRef } from 'react';
+import type React from 'react';
+import { forwardRef } from 'react';
 import type { StateStore } from '@stream-io/state-store';
 import type { PaginatorState } from 'stream-chat';
 

@@ -1,6 +1,6 @@
 /* eslint-disable sort-keys */
 
-import React from 'react';
+import type React from 'react';
 
 type LegacyReactionOptions = Array<{
   Component: React.ComponentType;
@@ -26,7 +26,6 @@ export type ReactionOptions =
     };
 
 export const mapEmojiMartData = (
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   emojiMartData: any,
 ): NonNullable<Exclude<ReactionOptions, LegacyReactionOptions>['extended']> => {
   if (!emojiMartData || !emojiMartData.emojis) {

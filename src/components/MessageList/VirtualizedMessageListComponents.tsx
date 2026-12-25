@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import throttle from 'lodash.throttle';
-import React from 'react';
 import type { ItemProps, ListItem } from 'react-virtuoso';
 
 import { VirtualizedMessageListLoadingNextPageUI } from './ListStates';

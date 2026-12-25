@@ -1,5 +1,6 @@
 import { convertTimestampToDate } from 'stream-chat';
-import React, { useCallback, useContext, useMemo, useState } from 'react';
+import type React from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import clsx from 'clsx';
 
 import type { BaseImageProps } from '../BaseImage';

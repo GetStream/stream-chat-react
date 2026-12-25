@@ -1,7 +1,8 @@
 import clsx from 'clsx';
 import { nanoid } from 'nanoid';
 import type { ComponentProps } from 'react';
-import React, { forwardRef, useCallback, useMemo } from 'react';
+import type React from 'react';
+import { forwardRef, useCallback, useMemo } from 'react';
 
 import { useHandleFileChangeWrapper } from './utils';
 import { useMessageComposerContext, useTranslationContext } from '../../context';
