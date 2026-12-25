@@ -5,11 +5,11 @@ type RestoreFunction = () => void;
 const snapshots = new WeakMap<MessageComposer, RestoreFunction>();
 
 /**
- * Snapshots the composer state before it enters edit mode. Does nothing when a snapshot already
- * exists, such as when switching between edits.
+ * Snapshots the composer state before it enters edit mode. Keeps the existing snapshot when
+ * switching between edits, and replaces one left by an edit that has ended.
  */
 export const savePreEditSnapshot = (messageComposer: MessageComposer) => {
-  if (snapshots.has(messageComposer)) return;
+  if (messageComposer.editedMessage && snapshots.has(messageComposer)) return;
 
   const composerState = messageComposer.state.getLatestValue();
   const textState = messageComposer.textComposer.state.getLatestValue();
@@ -39,9 +39,4 @@ export const restorePreEditSnapshot = (messageComposer: MessageComposer) => {
   } else {
     messageComposer.clear();
   }
-};
-
-/** Drops the snapshot without restoring it, e.g. after a successful edit save. */
-export const discardPreEditSnapshot = (messageComposer: MessageComposer) => {
-  snapshots.delete(messageComposer);
 };

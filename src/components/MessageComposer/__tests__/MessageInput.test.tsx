@@ -2125,6 +2125,38 @@ describe(`MessageInputFlat`, () => {
       });
     });
 
+    it('should restore the latest composer text when cancelling an edit after a saved one', async () => {
+      const { customChannel, customClient } = await setup();
+      vi.spyOn(customChannel.messageOperations, 'update').mockResolvedValue(undefined);
+      await renderComponent({ customChannel, customClient });
+      const textarea = await screen.findByPlaceholderText(inputPlaceholder);
+
+      await act(() => {
+        fireEvent.change(textarea, { target: { value: 'before the first edit' } });
+      });
+      await enterEditMode();
+      await waitFor(() => expect(textarea).toHaveValue(mainListMessage.text));
+      await act(() => {
+        fireEvent.change(textarea, { target: { value: 'edited text' } });
+      });
+      await act(() => fireEvent.click(screen.getByTestId('send-button')));
+      await waitFor(() => expect(textarea).toHaveValue(''));
+
+      await act(() => {
+        fireEvent.change(textarea, { target: { value: 'before the second edit' } });
+      });
+      await enterEditMode();
+      await waitFor(() => expect(textarea).toHaveValue(mainListMessage.text));
+      const cancelButton = await screen.findByTestId(
+        'quoted-message-preview-dismiss-btn',
+      );
+      await act(() => {
+        fireEvent.click(cancelButton);
+      });
+
+      await waitFor(() => expect(textarea).toHaveValue('before the second edit'));
+    });
+
     it('should return to empty composer when cancelling edit if composer was empty', async () => {
       await renderComponent();
       const textarea = await screen.findByPlaceholderText(inputPlaceholder);
@@ -2392,6 +2424,112 @@ describe(`MessageInputFlat`, () => {
       expect(await screen.findByPlaceholderText(inputPlaceholder)).toHaveValue(
         mainListMessage.text,
       );
+    });
+  });
+
+  describe('Channel draft on reopen', () => {
+    const flushMicrotasks = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    const setupDrafts = async ({ enabled = true }: { enabled?: boolean } = {}) => {
+      const { customChannel, customClient } = await setup();
+      const draft = generateMessageDraft({
+        channel_cid: customChannel.cid,
+        message: { custom: {}, id: nanoid(), text: 'Unsent text' },
+      });
+      customChannel.messageComposer.updateConfig({ drafts: { enabled } });
+      vi.spyOn(customChannel, 'createDraft').mockResolvedValue(fromPartial({}));
+      vi.spyOn(customChannel, 'deleteDraft').mockResolvedValue(fromPartial({}));
+      const getDraft = vi
+        .spyOn(customChannel, 'getDraft')
+        .mockResolvedValue(fromPartial({ draft }));
+      return { customChannel, customClient, draft, getDraft };
+    };
+
+    const typeAndLeave = async (
+      { customChannel, customClient }: Awaited<ReturnType<typeof setupDrafts>>,
+      text: string,
+    ) => {
+      const { unmount } = await renderComponent({ customChannel, customClient });
+      await act(() => customChannel.messageComposer.textComposer.setText(text));
+      unmount();
+      await flushMicrotasks();
+      expect(customChannel.messageComposer.textComposer.text).toBe('');
+    };
+
+    it.each([
+      ['', false],
+      [' in StrictMode', true],
+    ])('restores the draft the user left with%s', async (_, strictMode) => {
+      const context = await setupDrafts();
+      const { customChannel, customClient, getDraft } = context;
+      await typeAndLeave(context, 'Unsent text');
+      expect(getDraft).not.toHaveBeenCalled();
+
+      await renderComponent({ customChannel, customClient, strictMode });
+      await flushMicrotasks();
+
+      expect(getDraft).toHaveBeenCalledTimes(1);
+      expect(await screen.findByPlaceholderText(inputPlaceholder)).toHaveValue(
+        'Unsent text',
+      );
+    });
+
+    it('does not query a draft when the user left without one', async () => {
+      const context = await setupDrafts();
+      const { customChannel, customClient, getDraft } = context;
+      await typeAndLeave(context, '');
+
+      await renderComponent({ customChannel, customClient });
+      await flushMicrotasks();
+
+      expect(getDraft).not.toHaveBeenCalled();
+    });
+
+    it('does not query a draft when drafts are disabled', async () => {
+      const context = await setupDrafts({ enabled: false });
+      const { customChannel, customClient, getDraft } = context;
+      await typeAndLeave(context, 'Unsent text');
+
+      await renderComponent({ customChannel, customClient });
+      await flushMicrotasks();
+
+      expect(getDraft).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'typed text',
+        (composer: MessageComposerController) =>
+          composer.textComposer.setText('Typed while loading'),
+        'Typed while loading',
+      ],
+      [
+        'an edit',
+        (composer: MessageComposerController) =>
+          composer.initState({
+            composition: generateMessage({ cid, text: 'Message being edited', user }),
+          }),
+        'Message being edited',
+      ],
+    ])('keeps %s started while the draft loads', async (_, compose, expectedText) => {
+      const context = await setupDrafts();
+      const { customChannel, customClient, draft, getDraft } = context;
+      await typeAndLeave(context, 'Unsent text');
+      let resolveDraft: (response: Awaited<ReturnType<typeof getDraft>>) => void;
+      getDraft.mockReturnValue(
+        new Promise((resolve) => {
+          resolveDraft = resolve;
+        }),
+      );
+      await renderComponent({ customChannel, customClient });
+      expect(getDraft).toHaveBeenCalledTimes(1);
+
+      await act(() => compose(customChannel.messageComposer));
+      resolveDraft!(fromPartial({ draft }));
+      await flushMicrotasks();
+
+      expect(customChannel.messageComposer.textComposer.text).toBe(expectedText);
     });
   });
 });
