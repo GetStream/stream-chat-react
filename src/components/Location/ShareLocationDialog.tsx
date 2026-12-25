@@ -17,11 +17,10 @@ import {
 import { useMessageComposerController } from '../MessageComposer/hooks/useMessageComposerController';
 import { SwitchField } from '../Form/SwitchField';
 import { useNotificationApi } from '../Notifications';
-import type { Coords } from 'stream-chat';
+import type { Coords, MessageComposerConfig } from 'stream-chat';
 import { Button } from '../Button';
+import { useStateStore } from '../../store';
 import clsx from 'clsx';
-
-const MIN_LIVE_LOCATION_SHARE_DURATION = 60 * 1000; // 1 minute
 
 // Time the browser gets to produce a position. A first fix (e.g. a cold GPS start)
 // can take several seconds.
@@ -33,6 +32,10 @@ const DEFAULT_SHARE_LOCATION_DURATIONS = [
   8 * 60 * 60 * 1000, // 8 hours
 ];
 
+const configStateSelector = (state: MessageComposerConfig) => ({
+  minShareDurationMs: state.location.minShareDurationMs,
+});
+
 export type ShareGeolocationMapProps = Partial<Coords> & {
   loadingLocation: boolean;
   restartLocationWatching: () => void;
@@ -41,8 +44,13 @@ export type ShareGeolocationMapProps = Partial<Coords> & {
 
 export type ShareLocationDialogProps = {
   close: () => void;
+  /**
+   * Live location durations to offer, in milliseconds. Durations shorter than the composer's
+   * `location.minShareDurationMs` are left out. Defaults to 15 minutes, 1 hour and 8 hours.
+   */
   shareDurations?: number[];
   GeolocationMap?: ComponentType<ShareGeolocationMapProps>;
+  /** Renders the choices of the duration dropdown. Defaults to a menu item per duration. */
   DurationDropdownItems?: ComponentType<DurationDropdownItemsProps>;
 };
 
@@ -67,6 +75,7 @@ const LiveLocationDurationTrigger = ({
 
 export const ShareLocationDialog = ({
   close,
+  DurationDropdownItems = DefaultDurationDropdownItems,
   GeolocationMap = DefaultGeolocationMap,
   shareDurations = DEFAULT_SHARE_LOCATION_DURATIONS,
 }: ShareLocationDialogProps) => {
@@ -74,7 +83,11 @@ export const ShareLocationDialog = ({
   const { addNotification } = useNotificationApi();
   const { t } = useTranslationContext();
   const messageComposer = useMessageComposerController();
-  const [durations, setDurations] = useState<number[]>([]);
+  const { minShareDurationMs } = useStateStore(
+    messageComposer.configState,
+    configStateSelector,
+  );
+  const [liveLocationRequested, setLiveLocationRequested] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState<number | undefined>(undefined);
   const [geolocationPosition, setGeolocationPosition] =
     useState<GeolocationPosition | null>(null);
@@ -84,18 +97,25 @@ export const ShareLocationDialog = ({
   >(undefined);
 
   const validShareDurations = useMemo(
-    () => shareDurations.filter((d) => d >= MIN_LIVE_LOCATION_SHARE_DURATION),
-    [shareDurations],
+    () => shareDurations.filter((d) => d >= minShareDurationMs),
+    [minShareDurationMs, shareDurations],
   );
+  const canShareLiveLocation = validShareDurations.length > 0;
+  const liveLocationSwitchEnabled = liveLocationRequested && canShareLiveLocation;
+
+  const isSelectedDurationValid =
+    selectedDuration !== undefined && selectedDuration >= minShareDurationMs;
+  const durationToShare = isSelectedDurationValid
+    ? selectedDuration
+    : validShareDurations[0];
+  const durationMs = liveLocationSwitchEnabled ? durationToShare : undefined;
 
   const selectedDurationLabel = useMemo(
     () =>
-      durations.length > 0
-        ? t('duration.shareLocation', {
-            milliseconds: selectedDuration ?? durations[0],
-          })
+      durationMs !== undefined
+        ? t('duration.shareLocation', { milliseconds: durationMs })
         : undefined,
-    [durations, selectedDuration, t],
+    [durationMs, t],
   );
 
   const durationTriggerProps = useMemo(
@@ -174,7 +194,6 @@ export const ShareLocationDialog = ({
     return stopPositionWatching;
   }, [startPositionWatching, stopPositionWatching]);
 
-  const liveLocationSwitchEnabled = durations.length > 0;
   return (
     <Prompt.Root
       className='str-chat__share-location-dialog'
@@ -196,7 +215,7 @@ export const ShareLocationDialog = ({
           longitude={geolocationPosition?.coords.longitude}
           restartLocationWatching={startPositionWatching}
         />
-        {validShareDurations.length > 0 && (
+        {canShareLiveLocation && (
           <div
             className={clsx('str-chat__live-location-activation', {
               'str-chat__live-location-activation--expanded': liveLocationSwitchEnabled,
@@ -208,13 +227,8 @@ export const ShareLocationDialog = ({
               disabled={!geolocationPosition}
               onChange={(e) => {
                 e.stopPropagation();
-                if (liveLocationSwitchEnabled) {
-                  setDurations([]);
-                  setSelectedDuration(undefined);
-                } else {
-                  setDurations(validShareDurations);
-                  setSelectedDuration(validShareDurations[0]);
-                }
+                setLiveLocationRequested(!liveLocationSwitchEnabled);
+                setSelectedDuration(undefined);
               }}
               title={t(
                 'location.shareLocationDialog.shareLiveLocation.title',
@@ -229,9 +243,9 @@ export const ShareLocationDialog = ({
                   triggerProps={durationTriggerProps}
                 >
                   <DurationDropdownItems
-                    durations={durations}
+                    durations={validShareDurations}
                     selectDuration={setSelectedDuration}
-                    selectedDuration={selectedDuration}
+                    selectedDuration={durationMs}
                   />
                 </Dropdown>
               </div>
@@ -263,7 +277,7 @@ export const ShareLocationDialog = ({
               }
               messageComposer.locationComposer.setData({
                 ...coords,
-                durationMs: selectedDuration,
+                durationMs,
               });
               close();
             }}
@@ -299,7 +313,7 @@ export const ShareLocationDialog = ({
 
               messageComposer.locationComposer.setData({
                 ...coords,
-                durationMs: selectedDuration,
+                durationMs,
               });
               try {
                 await messageComposer.sendLocation();
@@ -329,11 +343,17 @@ export const ShareLocationDialog = ({
 };
 
 export type DurationDropdownItemsProps = {
+  /** Durations to offer, in milliseconds. */
   durations: number[];
+  /** The duration that will be shared, in milliseconds. */
   selectedDuration?: number;
+  /**
+   * Selects a duration, which does not have to be one of `durations`. A duration shorter than the
+   * composer's `location.minShareDurationMs` is replaced by the first of `durations`.
+   */
   selectDuration: (duration: number) => void;
 };
-const DurationDropdownItems = ({
+const DefaultDurationDropdownItems = ({
   durations,
   selectDuration,
   selectedDuration,

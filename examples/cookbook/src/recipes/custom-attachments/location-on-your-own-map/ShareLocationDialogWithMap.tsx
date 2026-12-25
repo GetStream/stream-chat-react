@@ -9,7 +9,7 @@ import './ShareLocationDialogWithMap.css';
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-// Declared once: the dialog filters out durations shorter than a minute whenever it gets a new list.
+// Declared once: the dialog filters out durations under the configured minimum whenever it gets a new list.
 const shareDurations = [15 * MINUTE, HOUR, 3 * HOUR];
 
 /** The browser's reason, in words the user can act on. */
