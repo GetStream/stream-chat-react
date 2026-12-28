@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { StateStore } from '@stream-io/state-store';
 
 import { useChatContext } from '../../context';
+import { useStateStore } from '../../store';
 import { WorkspaceNavigationProvider } from '../../context/WorkspaceNavigationContext';
 import {
   createThreadEntityBinding,
@@ -8,8 +10,8 @@ import {
 } from './ChatViewNavigationContext';
 import { getChatViewEntityBinding, useChatViewContext } from './ChatView';
 import { getLayoutViewState, useLayoutViewState } from './hooks/useLayoutViewState';
+import { SlotDrawingReportContext } from './layout/SlotDrawingReportContext';
 import { isPersistentSlotKind, useSlotRegistry } from './slotRegistry';
-import { readSlotStack, topOfStack } from './slotStack';
 
 import type { PropsWithChildren } from 'react';
 import type { Channel as StreamChannel, Thread as StreamThread } from 'stream-chat';
@@ -19,6 +21,122 @@ import type {
   WorkspaceNavigationOptions,
 } from '../../context/WorkspaceNavigationContext';
 import type { ChatViewEntityBinding } from './ChatView';
+import type { ReportSlotDrawing, SlotDrawing } from './layout/SlotDrawingReportContext';
+import type { ChatViewLayoutViewState } from './layoutController/layoutControllerTypes';
+import type { SlotKindRegistry } from './slotRegistry';
+
+type SlotDrawingReportsState = { reports: { drawing: SlotDrawing; slot: string }[] };
+
+const DRAWING_RANK: Record<SlotDrawing, number> = { all: 2, base: 0, topLayer: 1 };
+
+/**
+ * The most that a mounted component draws of each slot. A slot without an entry is drawn by the
+ * app, in a way the navigation does not know.
+ */
+const slotDrawingsSelector = ({ reports }: SlotDrawingReportsState) =>
+  reports.reduce<Record<string, SlotDrawing | undefined>>(
+    (drawings, { drawing, slot }) => {
+      const current = drawings[slot];
+      return current && DRAWING_RANK[current] > DRAWING_RANK[drawing]
+        ? drawings
+        : { ...drawings, [slot]: drawing };
+    },
+    {},
+  );
+
+const isThreadWithId = (binding: ChatViewEntityBinding | undefined, threadId: string) =>
+  binding?.kind === 'thread' &&
+  (binding.key === threadId || binding.source.id === threadId);
+
+type WorkspacePanelsSource = Pick<
+  ChatViewLayoutViewState,
+  'availableSlots' | 'slotBindings' | 'slotLayers'
+> & {
+  registry: SlotKindRegistry;
+  slotDrawings: ReturnType<typeof slotDrawingsSelector>;
+};
+
+const resolveWorkspacePanels = ({
+  availableSlots,
+  registry,
+  slotBindings,
+  slotDrawings,
+  slotLayers,
+}: WorkspacePanelsSource) => {
+  const bindingOf = (slot: string) => getChatViewEntityBinding(slotBindings[slot]);
+  // The slot whose base binding has entity `key`, found as `useSlotForKey` does.
+  const slotOfKey = (key?: string) =>
+    key === undefined
+      ? undefined
+      : availableSlots.find((slot) => bindingOf(slot)?.key === key);
+  // The first slot holding a thread, found as `useSlotForKind('thread')` does.
+  const activeThreadSlot = availableSlots.find(
+    (slot) => bindingOf(slot)?.kind === 'thread',
+  );
+  const shownLayersOf = (slot: string) =>
+    slotDrawings[slot] === 'base' ? [] : (slotLayers?.[slot] ?? []);
+  // What a slot shows: its top layer when something is stacked over the base, else the base. A
+  // slot drawn without its layers shows its base, whatever is stacked over it.
+  const visibleBindingOf = (slot: string) => {
+    const topLayer = shownLayersOf(slot).at(-1);
+    return topLayer ? getChatViewEntityBinding(topLayer) : bindingOf(slot);
+  };
+  // An entity opened into an occupied slot is stacked as a layer, so look at each slot's top
+  // layer, not only its base binding.
+  const slotShowingKey = (key: string) =>
+    availableSlots.find((slot) => visibleBindingOf(slot)?.key === key);
+  const slotShowingThread = availableSlots.find(
+    (slot) => visibleBindingOf(slot)?.kind === 'thread',
+  );
+  // Slots showing a channel, in layout order: the first is the primary channel panel, any later
+  // one is a channel opened beside it.
+  const slotsShowingChannel = availableSlots.filter(
+    (slot) => visibleBindingOf(slot)?.kind === 'channel',
+  );
+  // The first slot not holding a nav-rail list: the workspace's main panel.
+  const primarySlot = availableSlots.find(
+    (slot) => !isPersistentSlotKind(registry, bindingOf(slot)?.kind),
+  );
+  const hasContentBeneath = (slot?: string) => !!slot && shownLayersOf(slot).length > 0;
+  // The slot an entity is shown in. The same channel or thread can be open in several; the
+  // caller's own panel (a slot, see `WorkspacePanelProvider`) settles which one is meant.
+  const slotShowing = (key?: string, panel?: string) => {
+    if (key === undefined) return undefined;
+    if (panel && availableSlots.includes(panel) && visibleBindingOf(panel)?.key === key) {
+      return panel;
+    }
+    return slotShowingKey(key);
+  };
+  const slotShowingThreadId = (threadId: string, panel?: string) => {
+    // Only a `Slot` hides the base under its layers. Without one, the app may still show the base
+    // itself, e.g. with `useSlotThread`.
+    const isBaseCovered = (slot: string) =>
+      slotDrawings[slot] === 'all' && hasContentBeneath(slot);
+    const showsThreadAsBase = (slot: string) =>
+      !isBaseCovered(slot) && isThreadWithId(bindingOf(slot), threadId);
+    const showsThread = (slot: string) =>
+      showsThreadAsBase(slot) || isThreadWithId(visibleBindingOf(slot), threadId);
+    if (panel && availableSlots.includes(panel) && showsThread(panel)) return panel;
+    // A base goes first: an app that draws the thread itself may not declare its panel.
+    return availableSlots.find(showsThreadAsBase) ?? availableSlots.find(showsThread);
+  };
+
+  return {
+    activeThreadSlot,
+    bindingOf,
+    hasContentBeneath,
+    primarySlot,
+    slotOfKey,
+    slotShowing,
+    slotShowingKey,
+    slotShowingThread,
+    slotShowingThreadId,
+    slotsShowingChannel,
+    visibleBindingOf,
+  };
+};
+
+type WorkspacePanels = ReturnType<typeof resolveWorkspacePanels>;
 
 /**
  * Overrides members of the {@link WorkspaceNavigation} that ChatView derives, e.g. to open channels
@@ -50,58 +168,62 @@ export const WorkspaceNavigationAdapter = ({
   const { activeView, layoutController } = useChatViewContext();
   const { client } = useChatContext();
   const { availableSlots, slotBindings, slotLayers } = useLayoutViewState();
+  const [reportsStore] = useState(
+    () => new StateStore<SlotDrawingReportsState>({ reports: [] }),
+  );
+  const slotDrawings = useStateStore(reportsStore, slotDrawingsSelector);
+
+  const reportSlotDrawing = useCallback<ReportSlotDrawing>(
+    (slot, drawing) => {
+      const report = { drawing, slot };
+      reportsStore.next(({ reports }) => ({ reports: [...reports, report] }));
+      return () =>
+        reportsStore.next(({ reports }) => ({
+          reports: reports.filter((current) => current !== report),
+        }));
+    },
+    [reportsStore],
+  );
 
   const value = useMemo<WorkspaceNavigation>(() => {
-    const bindingOf = (slot: string) => getChatViewEntityBinding(slotBindings[slot]);
-    // The slot whose base binding has entity `key`, found as `useSlotForKey` does.
-    const slotOfKey = (key?: string) =>
-      key === undefined
-        ? undefined
-        : availableSlots.find((slot) => bindingOf(slot)?.key === key);
-    // The first slot holding a thread, found as `useSlotForKind('thread')` does.
-    const activeThreadSlot = availableSlots.find(
-      (slot) => bindingOf(slot)?.kind === 'thread',
-    );
-    // What a slot shows: its top layer when something is stacked over the base, else the base.
-    const visibleBindingOf = (slot: string) => {
-      const layers = slotLayers?.[slot];
-      return layers?.length
-        ? getChatViewEntityBinding(layers[layers.length - 1])
-        : bindingOf(slot);
-    };
-    // An entity opened into an occupied slot is stacked as a layer, so look at each slot's top
-    // layer, not only its base binding.
-    const slotShowingKey = (key: string) =>
-      availableSlots.find((slot) => visibleBindingOf(slot)?.key === key);
-    const slotShowingThread = availableSlots.find(
-      (slot) => visibleBindingOf(slot)?.kind === 'thread',
-    );
-    // Slots showing a channel, in layout order: the first is the primary channel panel, any later
-    // one is a channel opened beside it.
-    const slotsShowingChannel = availableSlots.filter(
-      (slot) => visibleBindingOf(slot)?.kind === 'channel',
-    );
-    // The first slot not holding a nav-rail list: the workspace's main panel.
-    const primarySlot = availableSlots.find(
-      (slot) => !isPersistentSlotKind(registry, bindingOf(slot)?.kind),
-    );
-    // Closing a panel beside the main one dismisses it whole, with whatever is stacked in it; the
-    // main panel only ever steps back one layer, so it is never emptied from under the workspace.
-    const dismissSlot = (slot: string) =>
-      slot === primarySlot ? close(slot) : release(slot);
-    const hasContentBeneath = (slot?: string) => !!slot && !!slotLayers?.[slot]?.length;
-    // The slot an entity is shown in. The same channel or thread can be open in several; the
-    // caller's own panel (a slot, see `WorkspacePanelProvider`) settles which one is meant.
-    const slotShowing = (key?: string, panel?: string) => {
-      if (key === undefined) return undefined;
-      if (
-        panel &&
-        availableSlots.includes(panel) &&
-        visibleBindingOf(panel)?.key === key
-      ) {
-        return panel;
-      }
-      return slotShowingKey(key);
+    const renderedPanels = resolveWorkspacePanels({
+      availableSlots,
+      registry,
+      slotBindings,
+      slotDrawings,
+      slotLayers,
+    });
+    const {
+      activeThreadSlot,
+      bindingOf,
+      hasContentBeneath,
+      slotOfKey,
+      slotShowing,
+      slotShowingKey,
+      slotsShowingChannel,
+      visibleBindingOf,
+    } = renderedPanels;
+
+    const readLatestPanels = () =>
+      resolveWorkspacePanels({
+        ...getLayoutViewState(layoutController.state.getLatestValue()),
+        registry,
+        slotDrawings: slotDrawingsSelector(reportsStore.getLatestValue()),
+      });
+
+    // Closing a panel beside the main one dismisses it whole, with whatever is stacked in it. The
+    // main panel steps back one layer, or is emptied when it shows no layers.
+    const dismissSlotFoundBy = (
+      findSlot: (panels: WorkspacePanels, panel?: string) => string | undefined,
+      options?: WorkspaceNavigationOptions,
+    ) => {
+      const panels = readLatestPanels();
+      const renderedSlot = findSlot(renderedPanels, options?.panel);
+      const slot = findSlot(panels, renderedSlot ?? options?.panel);
+      // A late call must not close what it names in another panel than the one it was made for.
+      if (!slot || (renderedSlot && slot !== renderedSlot)) return;
+      if (slot === panels.primarySlot && panels.hasContentBeneath(slot)) close(slot);
+      else release(slot);
     };
 
     const openChannels = availableSlots.reduce<StreamChannel[]>((acc, slot) => {
@@ -129,36 +251,25 @@ export const WorkspaceNavigationAdapter = ({
     return {
       canGoBack: (key, panel) => hasContentBeneath(slotShowing(key, panel)),
       closeChannel: (cid, options) => {
-        const slot = slotShowing(cid, options?.panel);
-        if (slot) dismissSlot(slot);
+        dismissSlotFoundBy((panels, panel) => panels.slotShowing(cid, panel), options);
       },
       closeThread: (threadId, options) => {
-        // The slot showing `threadId`; falls back to the first thread slot when it is unset or
-        // not found.
-        const slot =
-          (threadId === undefined
-            ? undefined
-            : options?.panel
-              ? slotShowing(threadId, options.panel)
-              : (slotOfKey(threadId) ?? slotShowingKey(threadId))) ??
-          activeThreadSlot ??
-          slotShowingThread;
-        if (slot) dismissSlot(slot);
+        dismissSlotFoundBy(
+          (panels, panel) =>
+            threadId === undefined
+              ? (panels.activeThreadSlot ?? panels.slotShowingThread)
+              : panels.slotShowingThreadId(threadId, panel),
+          options,
+        );
       },
       goBack: (key, options) => {
         const slot = slotShowing(key, options?.panel);
         if (!slot) return;
-        // `close` pops the top layer, revealing what it is stacked over. It acts on the layout as
-        // it is now, so the slot is checked the same way: `key` must still be its top layer, or
+        // `close` acts on the layout as it is now, so `key` must still be the slot's top layer, or
         // going back from something no longer shown would close what replaced it.
-        const stack = readSlotStack(
-          getLayoutViewState(layoutController.state.getLatestValue()),
-          slot,
-        );
-        // A layer, so something is beneath to go back to, and the one shown on top.
+        const panels = readLatestPanels();
         const isShownTopLayer =
-          stack.layers.length > 0 &&
-          getChatViewEntityBinding(topOfStack(stack))?.key === key;
+          panels.hasContentBeneath(slot) && panels.visibleBindingOf(slot)?.key === key;
         if (isShownTopLayer) close(slot);
       },
       // Active = shown: a channel covered by another panel stacked in its slot is not.
@@ -210,7 +321,9 @@ export const WorkspaceNavigationAdapter = ({
     open,
     registry,
     release,
+    reportsStore,
     slotBindings,
+    slotDrawings,
     slotLayers,
   ]);
 
@@ -226,6 +339,10 @@ export const WorkspaceNavigationAdapter = ({
   }, [deriveWorkspaceNavigation, value]);
 
   return (
-    <WorkspaceNavigationProvider value={derived}>{children}</WorkspaceNavigationProvider>
+    <SlotDrawingReportContext.Provider value={reportSlotDrawing}>
+      <WorkspaceNavigationProvider value={derived}>
+        {children}
+      </WorkspaceNavigationProvider>
+    </SlotDrawingReportContext.Provider>
   );
 };

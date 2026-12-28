@@ -1,7 +1,7 @@
 import React from 'react';
 import type { TranslationContextValue } from '../../../context/TranslationContext';
 import { StateStore } from '@stream-io/state-store';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import { ChatView, useChatViewContext } from '../ChatView';
@@ -12,8 +12,21 @@ import { getLayoutViewState, useLayoutViewState } from '../hooks';
 import {
   useWorkspaceNavigation,
   useWorkspacePanel,
+  WorkspacePanelProvider,
 } from '../../../context/WorkspaceNavigationContext';
+import { ChannelSlot } from '../ChannelSlot';
 import { Slot } from '../layout/Slot';
+import { ThreadSlot } from '../ThreadSlot';
+import { useSlotThread, useSlotThreads, useSlotTopLayerEntity } from '../hooks';
+import {
+  WorkspaceNavigationBackButton,
+  WorkspaceNavigationCloseButton,
+} from '../../../components/Button';
+import { Channel } from '../../../components/Channel';
+import { Chat } from '../../../components/Chat';
+import { Thread } from '../../../components/Thread';
+import { useThreadContext } from '../../../components/Threads';
+import { useChannelInstanceContext } from '../../../context';
 
 import { ChatProvider } from '../../../context/ChatContext';
 import { TranslationProvider } from '../../../context/TranslationContext';
@@ -22,6 +35,12 @@ import { Thread as StreamThreadClass } from 'stream-chat';
 import type { Channel as StreamChannel, Thread as StreamThread } from 'stream-chat';
 import type { ChatContextValue } from '../../../context/ChatContext';
 import type { LayoutController } from '../layoutController/layoutControllerTypes';
+import type { WorkspaceNavigation } from '../../../context/WorkspaceNavigationContext';
+import {
+  generateChannel,
+  generateMessage,
+  initClientWithChannels,
+} from '../../../mock-builders';
 import { mockT } from '../../../mock-builders/translator';
 
 const makeChannel = (cid: string) => ({ cid }) as unknown as StreamChannel;
@@ -3013,5 +3032,781 @@ describe('slot history of channel list selections', () => {
 
     expect(getChatViewEntityBinding(slotBindings.channel)?.source).toBe(channels[1]);
     expect(slotHistory.channel).toHaveLength(50);
+  });
+});
+
+describe('panels shown by the workspace navigation', () => {
+  const layouts = [
+    { id: 'channels' as const, slots: ['main', 'side'] },
+    { id: 'threads' as const, slots: ['main'] },
+  ];
+  const SlotHeader = () => (
+    <>
+      <WorkspaceNavigationBackButton />
+      <WorkspaceNavigationCloseButton />
+    </>
+  );
+  const ChannelPanel = () => {
+    const { channel } = useChannelInstanceContext();
+    return (
+      <div data-testid='channel-panel'>
+        {channel?.cid}
+        <SlotHeader />
+      </div>
+    );
+  };
+  const ThreadPanel = () => (
+    <div data-testid='thread-panel'>
+      {useThreadContext()?.id}
+      <SlotHeader />
+    </div>
+  );
+
+  const channelBindingOf = (channel: StreamChannel) => ({
+    key: channel.cid,
+    kind: 'channel' as const,
+    source: channel,
+  });
+  const threadBindingOf = (thread: StreamThread) => ({
+    key: thread.id,
+    kind: 'thread' as const,
+    source: thread,
+  });
+
+  const renderWorkspace = async (view: React.ReactNode = null) => {
+    const {
+      channels: [channelA, channelB, channelC],
+      client,
+    } = await initClientWithChannels({
+      channelsData: ['a', 'b', 'c'].map((id) =>
+        generateChannel({ channel: { id, type: 'messaging' } }),
+      ),
+    });
+    const [threadOne, threadTwo] = ['thread-1', 'thread-2'].map((id) =>
+      client.threads.ensure({
+        channel: channelA,
+        parentMessage: generateMessage({ cid: channelA.cid, id }),
+      }),
+    );
+
+    let layoutController: LayoutController | undefined;
+    let navigation: ReturnType<typeof useChatViewNavigation> | undefined;
+    let workspace: WorkspaceNavigation | undefined;
+    const Harness = () => {
+      layoutController = useChatViewContext().layoutController;
+      navigation = useChatViewNavigation();
+      workspace = useWorkspaceNavigation();
+      return null;
+    };
+    const renderView = (content: React.ReactNode) => (
+      <Chat client={client}>
+        <ChatView
+          layouts={layouts}
+          slotRenderers={{
+            channel: ({ source }) => (
+              <Channel channel={source}>
+                <ChannelPanel />
+              </Channel>
+            ),
+            thread: ({ source }) => (
+              <Thread thread={source}>
+                <ThreadPanel />
+              </Thread>
+            ),
+          }}
+          views={{ channels: content }}
+        >
+          <Harness />
+        </ChatView>
+      </Chat>
+    );
+    const { rerender } = render(renderView(view));
+
+    const getNavigation = () => navigation!;
+    const getWorkspace = () => workspace!;
+    act(() => getWorkspace().openChannel(channelA));
+
+    return {
+      channelA,
+      channelB,
+      channelC,
+      getNavigation,
+      getWorkspace,
+      rerenderView: (content: React.ReactNode) => rerender(renderView(content)),
+      slotKeys: (slot: string) => {
+        const state = viewState(layoutController);
+        return [state?.slotBindings[slot], ...(state?.slotLayers?.[slot] ?? [])].map(
+          (binding) => getChatViewEntityBinding(binding)?.key,
+        );
+      },
+      threadOne,
+      threadTwo,
+    };
+  };
+
+  describe('closing by id', () => {
+    it.each([[undefined], ['side']])(
+      'keeps the open thread when no panel shows the given id (panel: %s)',
+      async (panel) => {
+        const { getWorkspace, slotKeys, threadOne } = await renderWorkspace();
+        act(() => getWorkspace().openThread(threadOne));
+
+        act(() => getWorkspace().closeThread('missing', { panel }));
+
+        expect(slotKeys('side')).toEqual([threadOne.id]);
+      },
+    );
+
+    it('keeps the thread opened after the one a late closeThread names', async () => {
+      const { getWorkspace, slotKeys, threadOne, threadTwo } = await renderWorkspace();
+      act(() => getWorkspace().openThread(threadOne));
+      const { closeThread } = getWorkspace();
+      act(() => closeThread(threadOne.id));
+      act(() => getWorkspace().openThread(threadTwo));
+
+      act(() => closeThread(threadOne.id));
+
+      expect(slotKeys('side')).toEqual([threadTwo.id]);
+    });
+
+    it('keeps the channel opened after the one a late closeChannel names', async () => {
+      const { channelB, channelC, getWorkspace, slotKeys } = await renderWorkspace();
+      act(() => getWorkspace().openChannel(channelB, { additive: true }));
+      const { closeChannel } = getWorkspace();
+      act(() => closeChannel(channelB.cid));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+
+      act(() => closeChannel(channelB.cid));
+
+      expect(slotKeys('side')).toEqual([channelC.cid]);
+    });
+
+    it('keeps the thread in main after a repeated close of its side panel', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(
+          <>
+            <Slot slot='main' />
+            <Slot slot='side' />
+          </>,
+        );
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+      const { closeThread } = getWorkspace();
+      act(() => closeThread(threadOne.id, { panel: 'side' }));
+
+      act(() => closeThread(threadOne.id, { panel: 'side' }));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid, threadOne.id]);
+    });
+
+    it('keeps the channel in main after a repeated close of its side panel', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys } = await renderWorkspace();
+      act(() => getNavigation().pushLayer('side', channelBindingOf(channelA)));
+      const { closeChannel } = getWorkspace();
+      act(() => closeChannel(channelA.cid, { panel: 'side' }));
+
+      act(() => closeChannel(channelA.cid, { panel: 'side' }));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+    });
+
+    it('closes a thread opened after the navigation was read', async () => {
+      const { getWorkspace, slotKeys, threadOne } = await renderWorkspace();
+      const { closeThread, openThread } = getWorkspace();
+      act(() => openThread(threadOne));
+
+      act(() => closeThread(threadOne.id));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+    });
+
+    it.each(['main', 'side'])(
+      'keeps a thread covered in %s and the channel covering it',
+      async (slot) => {
+        const { channelC, getNavigation, getWorkspace, slotKeys, threadOne } =
+          await renderWorkspace(<Slot slot={slot} />);
+        act(() => {
+          getNavigation().open(threadBindingOf(threadOne), { slot });
+        });
+        act(() => getNavigation().pushLayer(slot, channelBindingOf(channelC)));
+
+        act(() => getWorkspace().closeThread(threadOne.id));
+
+        expect(slotKeys(slot)).toEqual([threadOne.id, channelC.cid]);
+      },
+    );
+
+    it('closes the first panel holding a thread without an id', async () => {
+      const { channelA, getWorkspace, slotKeys, threadOne } = await renderWorkspace();
+      act(() => getWorkspace().openThread(threadOne));
+
+      act(() => getWorkspace().closeThread());
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+    });
+
+    it('closes the panel holding a thread before one stacked in main without an id', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys, threadOne, threadTwo } =
+        await renderWorkspace();
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadTwo)));
+
+      act(() => getWorkspace().closeThread());
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid, threadTwo.id]);
+    });
+
+    it('steps back from a thread stacked in main without an id', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(<Slot slot='main' />);
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+
+      act(() => getWorkspace().closeThread());
+
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+    });
+
+    it('steps back in the main panel when a list holds the first slot', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(<Slot slot='side' />);
+      act(() => getNavigation().release('main'));
+      act(() => {
+        getNavigation().open({ kind: 'channelList', source: {} }, { slot: 'main' });
+      });
+      act(() => {
+        getNavigation().open(channelBindingOf(channelA), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('side', threadBindingOf(threadOne)));
+
+      act(() => getWorkspace().closeThread(threadOne.id));
+
+      expect(slotKeys('side')).toEqual([channelA.cid]);
+    });
+
+    it('closes the panel holding the thread before the one it is stacked in', async () => {
+      const { channelA, getNavigation, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(
+          <>
+            <Slot slot='main' />
+            <Slot slot='side' />
+          </>,
+        );
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+
+      act(() => getWorkspace().closeThread(threadOne.id));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid, threadOne.id]);
+    });
+
+    it('closes a channel shown in another panel than the given one', async () => {
+      const { channelA, channelB, getWorkspace, slotKeys } = await renderWorkspace();
+      act(() => getWorkspace().openChannel(channelB, { additive: true }));
+
+      act(() => getWorkspace().closeChannel(channelB.cid, { panel: 'main' }));
+
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+      expect(slotKeys('side')).toEqual([undefined]);
+    });
+
+    it('closes a thread opened without a binding key', async () => {
+      const { getNavigation, threadOne } = await renderWorkspace(
+        <ThreadSlot slot='side'>
+          <ThreadPanel />
+        </ThreadSlot>,
+      );
+      act(() => {
+        getNavigation().open({ kind: 'thread', source: threadOne });
+      });
+      expect(screen.getByTestId('thread-panel')).toHaveTextContent('thread-1');
+
+      fireEvent.click(screen.getByTestId('close-thread-button'));
+
+      expect(screen.queryByTestId('thread-panel')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with the same content in two Slots', () => {
+    const twoSlots = (
+      <>
+        <div data-testid='main-panel'>
+          <Slot slot='main' />
+        </div>
+        <div data-testid='side-panel'>
+          <Slot slot='side' />
+        </div>
+      </>
+    );
+
+    it('closes the stacked thread whose close button is clicked', async () => {
+      const { channelA, getNavigation, slotKeys, threadOne } =
+        await renderWorkspace(twoSlots);
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+
+      fireEvent.click(
+        within(screen.getByTestId('main-panel')).getByTestId('close-thread-button'),
+      );
+
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+      expect(slotKeys('side')).toEqual([threadOne.id]);
+    });
+
+    it('goes back in the panel whose back button is clicked', async () => {
+      const { channelA, channelB, channelC, getNavigation, slotKeys } =
+        await renderWorkspace(twoSlots);
+      act(() => {
+        getNavigation().open(channelBindingOf(channelC), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelB)));
+      act(() => getNavigation().pushLayer('side', channelBindingOf(channelB)));
+
+      fireEvent.click(
+        within(screen.getByTestId('side-panel')).getByTestId(
+          'channel-header-back-button',
+        ),
+      );
+
+      expect(slotKeys('side')).toEqual([channelC.cid]);
+      expect(slotKeys('main')).toEqual([channelA.cid, channelB.cid]);
+    });
+  });
+
+  describe('in a panel the app draws itself', () => {
+    const FirstThread = () => {
+      const thread = useSlotThread({ slot: 'side' });
+      return thread ? (
+        <Thread thread={thread}>
+          <ThreadPanel />
+        </Thread>
+      ) : null;
+    };
+    const EveryThread = () => (
+      <>
+        {useSlotThreads().map(({ slot, thread }) => (
+          <Thread key={slot} thread={thread}>
+            <ThreadPanel />
+          </Thread>
+        ))}
+      </>
+    );
+
+    it.each([
+      ['useSlotThread', <FirstThread key='first' />],
+      ['useSlotThreads', <EveryThread key='every' />],
+    ])('closes a thread drawn with %s under a channel', async (_, view) => {
+      const { channelA, channelC, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(view);
+      act(() => getWorkspace().openThread(threadOne));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+      expect(slotKeys('side')).toEqual([threadOne.id, channelC.cid]);
+      expect(screen.getByTestId('thread-panel')).toHaveTextContent('thread-1');
+
+      fireEvent.click(screen.getByTestId('close-thread-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+      expect(screen.queryByTestId('thread-panel')).not.toBeInTheDocument();
+    });
+
+    it('closes it rather than the same thread stacked in a Slot', async () => {
+      const { channelA, channelC, getNavigation, slotKeys, threadOne } =
+        await renderWorkspace(
+          <>
+            <Slot slot='main' />
+            <div data-testid='app-panel'>
+              <FirstThread />
+            </div>
+          </>,
+        );
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('side', channelBindingOf(channelC)));
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+
+      fireEvent.click(
+        within(screen.getByTestId('app-panel')).getByTestId('close-thread-button'),
+      );
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid, threadOne.id]);
+    });
+  });
+
+  describe('with layers the app draws over a slot component', () => {
+    const TopThread = () => {
+      const thread = useSlotTopLayerEntity({ kind: 'thread', slot: 'main' });
+      return thread ? (
+        <WorkspacePanelProvider panel='main'>
+          <Thread thread={thread}>
+            <ThreadPanel />
+          </Thread>
+        </WorkspacePanelProvider>
+      ) : null;
+    };
+
+    it.each(['thread-header-back-button', 'close-thread-button'])(
+      'steps back from the layer with its %s',
+      async (button) => {
+        const { channelA, getNavigation, getWorkspace, slotKeys, threadOne } =
+          await renderWorkspace(
+            <>
+              <ChannelSlot slot='main' />
+              <TopThread />
+            </>,
+          );
+        act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+        expect(getWorkspace().isThreadActive(threadOne.id)).toBe(true);
+
+        fireEvent.click(screen.getByTestId(button));
+
+        expect(slotKeys('main')).toEqual([channelA.cid]);
+        expect(getWorkspace().isChannelActive(channelA.cid)).toBe(true);
+      },
+    );
+
+    it('closes the thread ThreadSlot still shows beside the layer', async () => {
+      const Details = () => {
+        const details = useSlotTopLayerEntity({ kind: 'custom', slot: 'side' });
+        return details ? <aside /> : null;
+      };
+      const { getNavigation, getWorkspace, slotKeys, threadOne } = await renderWorkspace(
+        <>
+          <ThreadSlot slot='side'>
+            <ThreadPanel />
+          </ThreadSlot>
+          <Details />
+        </>,
+      );
+      act(() => getWorkspace().openThread(threadOne));
+      act(() =>
+        getNavigation().pushLayer('side', { key: 'details', kind: 'custom', source: {} }),
+      );
+
+      fireEvent.click(screen.getByTestId('close-thread-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+    });
+
+    it('keeps the thread a Slot covers when the app also reads the layer', async () => {
+      const Reader = () => {
+        useSlotTopLayerEntity({ kind: 'channel', slot: 'side' });
+        return null;
+      };
+      const { channelC, getNavigation, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(
+          <>
+            <Slot slot='side' />
+            <Reader />
+          </>,
+        );
+      act(() => getWorkspace().openThread(threadOne));
+      act(() => getNavigation().pushLayer('side', channelBindingOf(channelC)));
+
+      act(() => getWorkspace().closeThread(threadOne.id));
+
+      expect(slotKeys('side')).toEqual([threadOne.id, channelC.cid]);
+    });
+
+    it('does not count a layer read from a view that is not shown', async () => {
+      const Reader = () => {
+        useSlotTopLayerEntity({ kind: 'channel', slot: 'main', view: 'threads' });
+        return null;
+      };
+      const { channelA, channelC, getNavigation, getWorkspace, slotKeys } =
+        await renderWorkspace(
+          <>
+            <ChannelSlot slot='main' />
+            <Reader />
+          </>,
+        );
+      act(() => getNavigation().openView('threads'));
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelC)));
+      act(() => getNavigation().openView('channels'));
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelC)));
+
+      expect(slotKeys('main')).toEqual([channelA.cid, channelC.cid]);
+      expect(getWorkspace().isChannelActive(channelA.cid)).toBe(true);
+    });
+  });
+
+  describe('in a slot component without a slot prop', () => {
+    it('closes the slot the ThreadSlot draws, not the same thread stacked in main', async () => {
+      const { channelA, getNavigation, slotKeys, threadOne } = await renderWorkspace(
+        <>
+          <Slot slot='main' />
+          <div data-testid='side-panel'>
+            <ThreadSlot>
+              <ThreadPanel />
+            </ThreadSlot>
+          </div>
+        </>,
+      );
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', threadBindingOf(threadOne)));
+      const sidePanel = within(screen.getByTestId('side-panel'));
+      expect(
+        sidePanel.queryByTestId('thread-header-back-button'),
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(sidePanel.getByTestId('close-thread-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid, threadOne.id]);
+    });
+
+    it('reports the thread the ThreadSlot shows as active, not the channel over it', async () => {
+      const { channelC, getWorkspace, threadOne } = await renderWorkspace(
+        <ThreadSlot>
+          <ThreadPanel />
+        </ThreadSlot>,
+      );
+      act(() => getWorkspace().openThread(threadOne));
+
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+
+      expect(getWorkspace().isThreadActive(threadOne.id)).toBe(true);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(false);
+    });
+
+    it('closes the slot the ChannelSlot draws, not the same channel stacked in main', async () => {
+      const { channelB, getNavigation, slotKeys, threadOne } = await renderWorkspace(
+        <>
+          <Slot slot='main' />
+          <div data-testid='side-panel'>
+            <ChannelSlot>
+              <ChannelPanel />
+            </ChannelSlot>
+          </div>
+        </>,
+      );
+      act(() => {
+        getNavigation().open(threadBindingOf(threadOne), { slot: 'main' });
+      });
+      act(() => {
+        getNavigation().open(channelBindingOf(channelB), { slot: 'side' });
+      });
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelB)));
+
+      fireEvent.click(
+        within(screen.getByTestId('side-panel')).getByTestId('close-channel-button'),
+      );
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([threadOne.id, channelB.cid]);
+    });
+  });
+
+  describe('in a Slot with a second ChannelSlot for the same slot', () => {
+    const renderStackedThread = async () => {
+      const workspace = await renderWorkspace(
+        <>
+          <Slot slot='main' />
+          <ChannelSlot slot='main'>
+            <aside />
+          </ChannelSlot>
+        </>,
+      );
+      act(() =>
+        workspace.getNavigation().pushLayer('main', threadBindingOf(workspace.threadOne)),
+      );
+      return workspace;
+    };
+
+    it.each(['thread-header-back-button', 'close-thread-button'])(
+      'steps back from the stacked thread with its %s',
+      async (button) => {
+        const { channelA, getWorkspace, slotKeys, threadOne } =
+          await renderStackedThread();
+        expect(getWorkspace().isThreadActive(threadOne.id)).toBe(true);
+        expect(getWorkspace().isChannelActive(channelA.cid)).toBe(false);
+
+        fireEvent.click(screen.getByTestId(button));
+
+        expect(slotKeys('main')).toEqual([channelA.cid]);
+        expect(getWorkspace().isChannelActive(channelA.cid)).toBe(true);
+      },
+    );
+
+    it('shows the base again once the Slot unmounts', async () => {
+      const { channelA, getWorkspace, rerenderView, threadOne } =
+        await renderStackedThread();
+
+      rerenderView(
+        <ChannelSlot slot='main'>
+          <aside />
+        </ChannelSlot>,
+      );
+
+      expect(getWorkspace().isThreadActive(threadOne.id)).toBe(false);
+      expect(getWorkspace().isChannelActive(channelA.cid)).toBe(true);
+    });
+  });
+
+  describe('in a ChannelSlot or ThreadSlot without a Slot around it', () => {
+    const bareChannelSlot = (
+      <ChannelSlot slot='side'>
+        <ChannelPanel />
+      </ChannelSlot>
+    );
+    const bareThreadSlot = (
+      <ThreadSlot slot='side'>
+        <ThreadPanel />
+      </ThreadSlot>
+    );
+
+    const openBesideEachOther = async (view: React.ReactNode) => {
+      const workspace = await renderWorkspace(view);
+      const { channelB, channelC, getWorkspace } = workspace;
+      act(() => getWorkspace().openChannel(channelB, { additive: true }));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+      return workspace;
+    };
+
+    it('reports the channel ChannelSlot shows as active and closes its whole slot', async () => {
+      const { channelA, channelB, channelC, getWorkspace, slotKeys } =
+        await openBesideEachOther(bareChannelSlot);
+
+      expect(slotKeys('side')).toEqual([channelB.cid, channelC.cid]);
+      expect(screen.getByTestId('channel-panel')).toHaveTextContent(channelB.cid);
+      expect(getWorkspace().isChannelActive(channelB.cid)).toBe(true);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(false);
+      expect(screen.queryByTestId('channel-header-back-button')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('close-channel-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+      expect(screen.queryByTestId('channel-panel')).not.toBeInTheDocument();
+    });
+
+    it('reports the thread ThreadSlot shows as active, not the channel over it', async () => {
+      const { channelC, getWorkspace, threadOne } = await renderWorkspace(bareThreadSlot);
+      act(() => getWorkspace().openThread(threadOne));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+
+      expect(screen.getByTestId('thread-panel')).toHaveTextContent('thread-1');
+      expect(getWorkspace().isThreadActive(threadOne.id)).toBe(true);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(false);
+      expect(screen.queryByTestId('thread-header-back-button')).not.toBeInTheDocument();
+    });
+
+    it('closes the covered thread ThreadSlot shows with its close button', async () => {
+      const { channelA, channelC, getWorkspace, slotKeys, threadOne } =
+        await renderWorkspace(bareThreadSlot);
+      act(() => getWorkspace().openThread(threadOne));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+
+      fireEvent.click(screen.getByTestId('close-thread-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+      expect(screen.queryByTestId('thread-panel')).not.toBeInTheDocument();
+    });
+
+    it('resolves the slot of a ChannelSlot without a slot prop', async () => {
+      const { channelA, channelC, getNavigation, getWorkspace } = await renderWorkspace(
+        <ChannelSlot>
+          <ChannelPanel />
+        </ChannelSlot>,
+      );
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelC)));
+
+      expect(getWorkspace().isChannelActive(channelA.cid)).toBe(true);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(false);
+    });
+
+    it('empties the main panel with the layer it does not show', async () => {
+      const { channelA, channelC, getNavigation, getWorkspace, slotKeys } =
+        await renderWorkspace(
+          <ChannelSlot slot='main'>
+            <ChannelPanel />
+          </ChannelSlot>,
+        );
+      act(() => getNavigation().pushLayer('main', channelBindingOf(channelC)));
+      expect(screen.getByTestId('channel-panel')).toHaveTextContent(channelA.cid);
+
+      act(() => getWorkspace().closeChannel(channelA.cid));
+
+      expect(slotKeys('main')).toEqual([undefined]);
+    });
+
+    it('does not step back over a layer it does not show', async () => {
+      const { channelB, getNavigation, getWorkspace, slotKeys } =
+        await renderWorkspace(bareChannelSlot);
+      act(() => getWorkspace().openChannel(channelB, { additive: true }));
+      act(() => getNavigation().pushLayer('side', channelBindingOf(channelB)));
+
+      act(() => getWorkspace().goBack(channelB.cid));
+
+      expect(getWorkspace().canGoBack(channelB.cid)).toBe(false);
+      expect(slotKeys('side')).toEqual([channelB.cid, channelB.cid]);
+    });
+
+    it('keeps showing the base when one of two ChannelSlots of a slot unmounts', async () => {
+      const [first, second] = ['first', 'second'].map((key) => (
+        <ChannelSlot key={key} slot='side' />
+      ));
+      const { channelB, channelC, getWorkspace, rerenderView } = await renderWorkspace([
+        first,
+        second,
+      ]);
+      act(() => getWorkspace().openChannel(channelB, { additive: true }));
+      act(() => getWorkspace().openChannel(channelC, { additive: true }));
+
+      rerenderView([first]);
+
+      expect(getWorkspace().isChannelActive(channelB.cid)).toBe(true);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(false);
+    });
+
+    it('shows the layers once a Slot wraps the ChannelSlot', async () => {
+      const { channelB, channelC, getWorkspace, rerenderView, slotKeys } =
+        await openBesideEachOther(bareChannelSlot);
+
+      rerenderView(<Slot slot='side'>{bareChannelSlot}</Slot>);
+
+      expect(slotKeys('side')).toEqual([channelB.cid, channelC.cid]);
+      expect(getWorkspace().isChannelActive(channelB.cid)).toBe(false);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(true);
+    });
+
+    it('keeps the layers, back and close buttons inside a Slot', async () => {
+      const { channelA, channelB, channelC, getWorkspace, slotKeys } =
+        await openBesideEachOther(<Slot slot='side'>{bareChannelSlot}</Slot>);
+      const [covered, shown] = screen.getAllByTestId('channel-panel');
+
+      expect(covered).not.toBeVisible();
+      expect(shown).toHaveTextContent(channelC.cid);
+      expect(getWorkspace().isChannelActive(channelB.cid)).toBe(false);
+      expect(getWorkspace().isChannelActive(channelC.cid)).toBe(true);
+      expect(within(shown).getByTestId('close-channel-button')).toBeInTheDocument();
+
+      fireEvent.click(within(shown).getByTestId('channel-header-back-button'));
+
+      expect(slotKeys('side')).toEqual([channelB.cid]);
+      expect(getWorkspace().isChannelActive(channelB.cid)).toBe(true);
+
+      fireEvent.click(screen.getByTestId('close-channel-button'));
+
+      expect(slotKeys('side')).toEqual([undefined]);
+      expect(slotKeys('main')).toEqual([channelA.cid]);
+    });
   });
 });

@@ -1,4 +1,5 @@
-import { getChatViewEntityBinding } from '../ChatView';
+import { getChatViewEntityBinding, useChatViewContext } from '../ChatView';
+import { useReportSlotDrawing } from '../layout/SlotDrawingReportContext';
 import { useLayoutViewState } from './useLayoutViewState';
 
 import type { ChatView, ChatViewEntityBinding } from '../ChatView';
@@ -84,6 +85,10 @@ export const useSlotEntity = <TKind extends SlotEntityKind>({
  *
  * A layer never replaces the base binding, which {@link useSlotEntity} keeps returning.
  *
+ * Call it in a component that stays mounted and draws the layer. The workspace navigation then
+ * counts the layer as shown, so going back and closing work when it covers a `ChannelSlot` or a
+ * `ThreadSlot`.
+ *
  * @example
  * ```tsx
  * const profile = useSlotTopLayerEntity({ kind: 'userProfile', slot: 'main-thread' });
@@ -95,19 +100,21 @@ export const useSlotTopLayerEntity = <TKind extends SlotEntityKind>({
   slot,
   view,
 }: UseSlotEntityOptions<TKind>): SlotEntitySourceByKind<TKind> | undefined => {
+  const { activeView } = useChatViewContext();
   const { availableSlots, slotLayers } = useLayoutViewState(view);
 
-  for (const candidateSlot of resolveCandidateSlots(slot, availableSlots)) {
-    const layers = slotLayers?.[candidateSlot];
-    const topBinding = layers?.[layers.length - 1];
-    const entity = getChatViewEntityBinding(topBinding);
-    if (isEntityOfKind(entity, kind)) {
-      // Safe due to discriminant check on `kind` above.
-      return entity.source as SlotEntitySourceByKind<TKind>;
-    }
-  }
+  const topLayerOf = (candidateSlot: SlotName) =>
+    getChatViewEntityBinding(slotLayers?.[candidateSlot]?.at(-1));
+  const matchingSlot = resolveCandidateSlots(slot, availableSlots).find((candidateSlot) =>
+    isEntityOfKind(topLayerOf(candidateSlot), kind),
+  );
+  // The caller draws the layer it reads, so the workspace navigation counts it as shown.
+  const isViewShown = !view || view === activeView;
+  useReportSlotDrawing('topLayer', isViewShown ? matchingSlot : undefined);
 
-  return undefined;
+  return matchingSlot === undefined
+    ? undefined
+    : (topLayerOf(matchingSlot)?.source as SlotEntitySourceByKind<TKind>);
 };
 
 /**

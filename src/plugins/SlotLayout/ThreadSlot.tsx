@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 
 import { useChatViewContext } from './ChatView';
-import { useSlotThread } from './hooks';
+import { useSlotThreads } from './hooks';
+import { useReportSlotDrawing } from './layout/SlotDrawingReportContext';
 import { Thread, type ThreadProps } from '../../components/Thread';
 import { WorkspacePanelProvider } from '../../context/WorkspaceNavigationContext';
 
@@ -24,7 +25,9 @@ export const ThreadSlot = ({
   ...threadProps
 }: ThreadSlotProps) => {
   const { layoutController } = useChatViewContext();
-  const thread = useSlotThread({ slot });
+  const [drawn] = useSlotThreads({ slot });
+  const thread = drawn?.thread;
+  useReportSlotDrawing('base', drawn?.slot);
 
   useEffect(() => {
     if (!slot || !hideIfEmpty) return;
@@ -32,11 +35,11 @@ export const ThreadSlot = ({
     else layoutController.hide(slot);
   }, [hideIfEmpty, layoutController, slot, thread]);
 
-  if (!thread) return <>{fallback}</>;
+  if (!drawn) return <>{fallback}</>;
 
   return (
-    <WorkspacePanelProvider panel={slot}>
-      <Thread {...threadProps} thread={thread}>
+    <WorkspacePanelProvider panel={drawn.slot}>
+      <Thread {...threadProps} thread={drawn.thread}>
         {children}
       </Thread>
     </WorkspacePanelProvider>

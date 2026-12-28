@@ -1,4 +1,5 @@
-import { useSlotChannel } from './hooks';
+import { useSlotChannels } from './hooks';
+import { useReportSlotDrawing } from './layout/SlotDrawingReportContext';
 import { Channel as ChannelComponent, type ChannelProps } from '../../components/Channel';
 import { WorkspacePanelProvider } from '../../context/WorkspaceNavigationContext';
 
@@ -29,13 +30,14 @@ export const ChannelSlot = ({
   slot,
   ...channelProps
 }: ChannelSlotProps) => {
-  const channel = useSlotChannel({ slot });
+  const [drawn] = useSlotChannels({ slot });
+  useReportSlotDrawing('base', drawn?.slot);
 
-  if (!channel) return <>{fallback}</>;
+  if (!drawn) return <>{fallback}</>;
 
   return (
-    <WorkspacePanelProvider panel={slot}>
-      <ChannelComponent {...channelProps} channel={channel}>
+    <WorkspacePanelProvider panel={drawn.slot}>
+      <ChannelComponent {...channelProps} channel={drawn.channel}>
         {children}
       </ChannelComponent>
     </WorkspacePanelProvider>
