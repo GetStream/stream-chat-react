@@ -20,6 +20,7 @@ import {
 import { getChatViewEntityBinding } from '../slotBinding';
 import { hasSlotContent, renderSlotFromRegistry, useSlotRegistry } from '../slotRegistry';
 import { SlotBaseReportContext } from './SlotBaseReportContext';
+import { useReportSlotDrawing } from './SlotDrawingReportContext';
 
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { ChatViewEntityBinding } from '../slotBinding';
@@ -157,6 +158,7 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot(
     [ref],
   );
   useHideCoveredSlotBase(sectionRef, layers.length > 0);
+  useReportSlotDrawing('all', slot);
 
   const layerKeys = getLayerKeys(layers);
   const baseEntity = getChatViewEntityBinding(slotBindings[slot]);

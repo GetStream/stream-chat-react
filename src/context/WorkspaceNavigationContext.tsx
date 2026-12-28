@@ -95,14 +95,16 @@ export type WorkspaceNavigation = {
    */
   canGoBack: (key?: string, panel?: WorkspacePanelId) => boolean;
   /**
-   * Dismiss the channel with `cid` from the workspace. A panel opened beside the main one closes
-   * whole, with anything stacked in it; the main panel only steps back one layer.
+   * Dismiss the channel with `cid` from the workspace. Does nothing when no panel shows it. A panel
+   * opened beside the main one closes whole, with anything stacked in it; the main panel steps back
+   * one layer, or is emptied when it shows no layers.
    */
   closeChannel: (cid?: string, options?: WorkspaceNavigationOptions) => void;
   /**
-   * Dismiss a thread from the workspace: the panel of `threadId`, or the active thread panel when
-   * omitted. Panels close as in {@link WorkspaceNavigation.closeChannel}. Does not deactivate the
-   * thread instance; the caller owns that.
+   * Dismiss a thread from the workspace: the panel showing `threadId`, or the active thread panel
+   * when omitted. Does nothing when no panel shows `threadId`, also when it is open but covered.
+   * Panels close as in {@link WorkspaceNavigation.closeChannel}. Does not deactivate the thread
+   * instance; the caller owns that.
    */
   closeThread: (threadId?: string, options?: WorkspaceNavigationOptions) => void;
   /**
