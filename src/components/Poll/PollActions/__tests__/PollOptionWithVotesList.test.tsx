@@ -129,7 +129,7 @@ describe('PollOptionWithVotesList', () => {
     expect(queryPollVotesSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a vote that arrives in realtime after the first page failed in place of the error', async () => {
+  it('keeps the error when a vote arrives in realtime after the first page failed', async () => {
     const { client } = await renderVotesList({
       queryPollVotes: () => Promise.reject(new Error('votes failed')),
     });
@@ -141,8 +141,8 @@ describe('PollOptionWithVotesList', () => {
       );
     });
 
-    expect(await screen.findByText('Voting User')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load the list")).not.toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the list")).toBeInTheDocument();
+    expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
   });
 
   it('removes a vote moved to another option from the list', async () => {

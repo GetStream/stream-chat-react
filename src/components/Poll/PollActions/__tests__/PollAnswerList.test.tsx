@@ -206,7 +206,7 @@ describe('PollAnswerList', () => {
     expect(screen.queryByText('Comments loaded')).not.toBeInTheDocument();
   });
 
-  it('shows a comment that arrives in realtime after the first page failed in place of the error', async () => {
+  it('keeps the error when a comment arrives in realtime after the first page failed', async () => {
     const { client } = await renderAnswerList({
       queryPollVotes: () => Promise.reject(new Error('answers failed')),
     });
@@ -216,10 +216,31 @@ describe('PollAnswerList', () => {
       client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
     });
 
-    expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
     expect(
-      screen.queryByText("Couldn't load the list", { selector: LOAD_ERROR_TITLE }),
-    ).not.toBeInTheDocument();
+      screen.getByText("Couldn't load the list", { selector: LOAD_ERROR_TITLE }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Pizza, obviously')).not.toBeInTheDocument();
+  });
+
+  it('shows the error when the first page fails after a comment arrived in realtime', async () => {
+    let rejectFirstPage: (error: Error) => void = () => undefined;
+    const { client } = await renderAnswerList({
+      queryPollVotes: () =>
+        new Promise<QueryPollVotesResult>((_, reject) => {
+          rejectFirstPage = reject;
+        }),
+    });
+    act(() => {
+      client.dispatchEvent(generatePollVoteCastedEvent({ pollVote: answer }));
+    });
+    expect(await screen.findByText('Pizza, obviously')).toBeInTheDocument();
+
+    await act(async () => {
+      rejectFirstPage(new Error('answers failed'));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('shows a comment cast in realtime', async () => {

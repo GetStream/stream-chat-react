@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PaginatorState, PollVoteResponseData, PollVotesList } from 'stream-chat';
 
 import { useFirstPageLoadRetry } from '../../ListStates/hooks';
-import { getFirstPageLoadError } from '../../ListStates/utils';
+import { getErrorShownInPlaceOfList } from '../../ListStates/utils';
 import { useTranslationContext } from '../../../context';
 import { useStateStore } from '../../../store';
 
@@ -21,8 +21,17 @@ const isAwaitingFirstPage = ({
   lastQueryError,
 }: PaginatorState<PollVoteResponseData>) => !items && !lastQueryError;
 
+// A vote from a realtime event fills `items` before any page loads; only a loaded page clears
+// `hasMoreHead`.
+const hasLoadedPage = ({ hasMoreHead }: PaginatorState<PollVoteResponseData>) =>
+  !hasMoreHead;
+
 const paginatorStateSelector = (state: PaginatorState<PollVoteResponseData>) => ({
-  firstPageLoadError: getFirstPageLoadError(state),
+  firstPageLoadError: getErrorShownInPlaceOfList({
+    hasItemsToShow: hasLoadedPage(state),
+    isLoading: state.isLoading,
+    lastQueryError: state.lastQueryError,
+  }),
   hasMoreTail: state.hasMoreTail,
   isLoading: state.isLoading || isAwaitingFirstPage(state),
   items: state.items,
