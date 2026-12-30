@@ -87,6 +87,7 @@ export default defineConfig(({ mode }) => {
                 if (source === 'stream-chat') {
                   return localStreamChatEntry;
                 }
+                return undefined;
               },
             },
           ]

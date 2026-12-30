@@ -1,7 +1,6 @@
 import type { Attachment } from 'stream-chat';
 import { useTranslationContext } from '../../../context';
 import clsx from 'clsx';
-import React from 'react';
 
 export const UnableToRenderCard = ({ type }: { type?: Attachment['type'] }) => {
   const { t } = useTranslationContext();

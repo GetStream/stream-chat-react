@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTranslationContext } from '../../context';
 import type { RecordingPermission } from './classes/BrowserPermission';
 

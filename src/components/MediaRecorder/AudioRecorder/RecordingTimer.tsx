@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import { displayDuration } from '../../Attachment';
-import React from 'react';
 
 export type RecordingTimerProps = {
   durationSeconds: number;

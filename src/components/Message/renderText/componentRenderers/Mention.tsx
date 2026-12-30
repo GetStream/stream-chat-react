@@ -1,5 +1,4 @@
 import type { PropsWithChildren } from 'react';
-import React from 'react';
 
 import type { RenderTextMentionEntity } from '../rehypePlugins/mentionsMarkdownPlugin';
 

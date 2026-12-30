@@ -1,5 +1,5 @@
 import type { LocalMessage, PollState } from 'stream-chat';
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   getTranslatedMessageText,
   useChatContext,

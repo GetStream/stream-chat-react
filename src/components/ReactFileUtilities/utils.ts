@@ -86,7 +86,7 @@ async function getImageSource(fileLikes: FileLike[], src: string) {
   let res;
   try {
     res = await fetch(src);
-  } catch (e) {
+  } catch {
     return;
   }
   const contentType = res.headers.get('Content-type') || 'application/octet-stream';

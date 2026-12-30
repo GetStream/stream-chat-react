@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
 import { VOICE_RECORDING_TRANSCRIPT_CLASS_NAME } from './constants';
 

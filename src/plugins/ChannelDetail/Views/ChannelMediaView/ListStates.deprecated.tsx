@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { ChannelMediaEmpty } from './ListStates';
 
 // The deprecated name renders its new one, read when it renders, so import order cannot leave it

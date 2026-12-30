@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { useChatContext } from '../../context';
 import { WorkspaceNavigationProvider } from '../../context/WorkspaceNavigationContext';

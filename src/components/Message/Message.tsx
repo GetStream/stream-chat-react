@@ -87,9 +87,9 @@ const MessageWithContext = (props: MessageWithContextProps) => {
   const { isMyMessage } = permissions;
 
   const {
-    onUserClick: onUserClickPropToNotPass, // eslint-disable-line @typescript-eslint/no-unused-vars
-    onUserHover: onUserHoverPropToNotPass, // eslint-disable-line @typescript-eslint/no-unused-vars
-    permissions: permissionsPropToNotPass, // eslint-disable-line @typescript-eslint/no-unused-vars
+    onUserClick: onUserClickPropToNotPass,
+    onUserHover: onUserHoverPropToNotPass,
+    permissions: permissionsPropToNotPass,
     ...rest
   } = props;
 

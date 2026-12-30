@@ -11,7 +11,7 @@ import {
   useTranslationContext,
 } from '../../../context';
 import { BaseImage as DefaultBaseImage } from '../../BaseImage';
-import React, {
+import {
   type KeyboardEvent,
   type MouseEvent,
   useCallback,

@@ -16,9 +16,9 @@
       "poll": "sent"
     },
     "waitFor": ".str-chat__li .str-chat__poll",
-    "clip": ".str-chat__li",
+    "clip": ".str-chat__li .str-chat__message-inner",
     "hasText": "Trying to pin down the hike",
-    "padding": 0,
+    "padding": 16,
     "settleMs": 2500,
     "viewport": {
       "width": 1280,

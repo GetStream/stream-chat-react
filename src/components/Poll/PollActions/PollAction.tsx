@@ -1,5 +1,4 @@
 import type { PropsWithChildren } from 'react';
-import React from 'react';
 import { GlobalModal } from '../../Modal';
 import { useComponentContext } from '../../../context';
 import { Button } from '../../Button';

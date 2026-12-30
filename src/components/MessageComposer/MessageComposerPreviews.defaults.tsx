@@ -1,5 +1,4 @@
 /* eslint-disable sort-keys */
-import React from 'react';
 import {
   isLocalVoiceRecordingAttachment,
   isVoiceRecordingAttachment,

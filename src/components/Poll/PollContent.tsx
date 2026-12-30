@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import React from 'react';
 import { PollHeader as DefaultPollHeader } from './PollHeader';
 import { PollActions as DefaultPollActions } from './PollActions';
 import { PollOptionList } from './PollOptionList';

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SearchSourceState } from 'stream-chat';
 
 import {

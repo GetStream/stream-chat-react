@@ -1,4 +1,3 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from '../../../../../../axe-helper';
 import { AttachmentPreviewRoot } from '../AttachmentPreviewRoot';

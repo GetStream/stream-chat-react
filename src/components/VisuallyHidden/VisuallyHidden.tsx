@@ -1,4 +1,4 @@
-import React, { type ComponentPropsWithoutRef, type CSSProperties } from 'react';
+import { type ComponentPropsWithoutRef, type CSSProperties } from 'react';
 
 export type VisuallyHiddenProps = ComponentPropsWithoutRef<'span'>;
 

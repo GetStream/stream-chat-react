@@ -1,7 +1,6 @@
 import { type BaseImageProps, BaseImage as DefaultBaseImage } from '../BaseImage';
 import { Button } from '../Button';
 import clsx from 'clsx';
-import React from 'react';
 import {
   useComponentContext,
   useComponentContextIcons,

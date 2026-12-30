@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nsToDate, Thread } from 'stream-chat';
 import type {
   LocalScheduledMessage,

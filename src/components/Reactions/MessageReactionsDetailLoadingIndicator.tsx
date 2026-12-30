@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 /** Three skeleton rows, each an avatar and a line, while the reacting users load. */
 export const MessageReactionsDetailLoadingIndicator = () => {

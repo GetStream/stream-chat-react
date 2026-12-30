@@ -160,6 +160,7 @@ const EditPollForm = ({
       } catch {
         return 'The poll was deleted, but its message could not be. Press Delete to try again.';
       }
+      return undefined;
     }, 'The poll could not be deleted.');
 
   return (

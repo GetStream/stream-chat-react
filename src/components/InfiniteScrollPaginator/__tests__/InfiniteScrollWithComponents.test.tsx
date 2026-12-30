@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { StateStore } from '@stream-io/state-store';
 import type { PaginatorState } from 'stream-chat';

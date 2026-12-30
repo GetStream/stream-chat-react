@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContextIcons } from '../../context';
 import type { PropsWithChildrenOnly } from '../../types/types';
 

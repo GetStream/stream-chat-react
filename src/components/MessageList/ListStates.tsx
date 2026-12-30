@@ -1,5 +1,3 @@
-import React from 'react';
-
 import {
   ListLoadingNextPageUI as DefaultListLoadingNextPageUI,
   type ListEdge,

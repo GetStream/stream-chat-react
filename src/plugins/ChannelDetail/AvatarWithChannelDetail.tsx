@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { useCallback, useState } from 'react';
+import type React from 'react';
+import { useCallback, useState } from 'react';
 import type { Channel, ChannelStateData } from 'stream-chat';
 
 import { useComponentContext, useTranslationContext } from '../../context';

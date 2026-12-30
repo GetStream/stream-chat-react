@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { useUnreadMessagesNotification } from '../MessageList';
 import { initClientWithChannels } from '../../../../mock-builders';
 import { Chat } from '../../../Chat';

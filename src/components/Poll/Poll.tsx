@@ -1,4 +1,3 @@
-import React from 'react';
 import { PollContent as DefaultPollContent } from './PollContent';
 import { PollProvider, useComponentContext } from '../../context';
 import type { PollProps } from './types';

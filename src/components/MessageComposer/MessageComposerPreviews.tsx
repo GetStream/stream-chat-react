@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { useMessageComposerPreviewSetFilter } from './hooks/useMessageComposerPreviewSetFilter';
 import type { MessageComposerPreviewVisibilityFilterParams } from './hooks/useMessageComposerPreviewState';

@@ -1,4 +1,4 @@
-import React, { type PropsWithChildren } from 'react';
+import { type PropsWithChildren } from 'react';
 import { renderHook } from '@testing-library/react';
 import { SCHEDULED_MESSAGE_FAILURE_REASON } from 'stream-chat';
 import type { ScheduledMessageResponse } from 'stream-chat';

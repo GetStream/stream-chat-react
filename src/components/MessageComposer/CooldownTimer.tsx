@@ -1,4 +1,3 @@
-import React from 'react';
 import { useCooldownRemaining } from './hooks';
 
 export const CooldownTimer = () => {

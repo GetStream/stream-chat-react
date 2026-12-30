@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   cleanup,
@@ -108,6 +107,7 @@ const OWN_CAPABILITIES = [
   'pin-message',
   'quote-message',
   'read-events',
+  'mark-read',
 ];
 
 function generateAliceMessage(

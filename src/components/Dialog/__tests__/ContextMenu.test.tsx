@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DialogManagerProvider } from '../../../context';
 import { ContextMenu, ContextMenuButton, useContextMenuContext } from '../components';

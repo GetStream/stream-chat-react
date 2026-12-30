@@ -1,4 +1,3 @@
-import React from 'react';
 import { Poll as PollClass } from 'stream-chat';
 import type { Channel, StreamChat } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';

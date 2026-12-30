@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { useCallback, useMemo } from 'react';
+import type React from 'react';
+import { useCallback, useMemo } from 'react';
 import type {
   PollOptionResponseData,
   PollState,

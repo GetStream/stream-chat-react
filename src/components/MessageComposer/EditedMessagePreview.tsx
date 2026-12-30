@@ -1,4 +1,3 @@
-import React from 'react';
 import { QuotedMessagePreviewUI } from './QuotedMessagePreview';
 import type { LocalMessage } from 'stream-chat';
 import { useTranslationContext } from '../../context';

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import type { SearchControllerState } from 'stream-chat';
 
 import { SearchSourceResults as DefaultSourceSearchResults } from './SearchSourceResults';

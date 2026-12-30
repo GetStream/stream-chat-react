@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { useMessageComposerHasSendableData } from './hooks';
 import { useComponentContextIcons, useTranslationContext } from '../../context';
 import { Button } from '../Button';

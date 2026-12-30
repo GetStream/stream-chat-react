@@ -4,7 +4,6 @@
 // replacement instance is subscribed and activated, and that re-rendering the same instance does
 // neither again. Companion file: channelSwitchReset.test.tsx, for what a channel switch resets.
 
-import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 
 import { Channel } from '../Channel';

@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import type { Channel, ChannelConfig } from 'stream-chat';
+import type { Channel } from 'stream-chat';
 import { nowNs } from 'stream-chat';
 
 import {
@@ -16,6 +16,7 @@ import {
   useTranslationContext,
 } from '../../context';
 import { useStateStore } from '../../store';
+import { useMarkReadEnabled } from '../Channel/hooks/useMarkReadEnabled';
 import { useChannelMembershipState, useChannelMembersState } from '../ChannelList';
 import { useChannelListItemContext } from './ChannelListItem';
 import { Button } from '../Button';
@@ -266,21 +267,6 @@ const useLeaveAction = (): ChannelActionBehavior => {
   };
 
   return { title: t('channelListItem.leaveChannel.title', 'Leave Channel'), toggle };
-};
-
-const readEventsEnabledSelector = ({ readEvents }: ChannelConfig) => ({
-  readEventsEnabled: readEvents.enabled,
-});
-
-/**
- * Whether the channel accepts read events from the current user (`channel.readEventsEnabled`).
- * Subscribes to `channel.configState`, so a change to `readEvents.enabled` in the client's channel
- * configuration re-renders; the channel type's setting and the `read-events` capability come with
- * `channel.data`.
- */
-const useChannelReadEventsEnabled = (channel: Channel) => {
-  useStateStore(channel.configState, readEventsEnabledSelector);
-  return channel.readEventsEnabled;
 };
 
 // `hasUnread` is a getter over the own read row, so the selector calls it on every emission and
@@ -672,8 +658,8 @@ export const markUnreadChannelAction: ChannelActionSetItem = {
  * Drops the items of the default types that the connected user cannot perform on the row's
  * channel: `mute` and `leave` without the matching capability, `archive` and `pin` for a
  * non-member, `blockUser` unless the user is a member of a two-member channel whose other member
- * can be blocked, and `markUnread` for a non-member or a channel with read events off. The toggle
- * and items of any other `type` are kept.
+ * can be blocked, and `markUnread` for a non-member or while `channel.markReadEnabled` is false. The
+ * toggle and items of any other `type` are kept.
  */
 export const useBaseChannelActionSetFilter = (
   channelActionSet: ChannelActionSetItem[],
@@ -690,7 +676,7 @@ export const useBaseChannelActionSetFilter = (
 
   const ownCapabilities = channel.data?.own_capabilities;
   // Outside the memo, so the cached result follows config and capability changes.
-  const readEventsEnabled = useChannelReadEventsEnabled(channel);
+  const markReadEnabled = useMarkReadEnabled(channel);
 
   return useMemo(() => {
     const filtered = channelActionSet.filter((action) => {
@@ -706,9 +692,9 @@ export const useBaseChannelActionSetFilter = (
         case 'leave':
           return ownCapabilities?.includes('leave-channel');
         case 'markUnread':
-          // Without read events the LLC throws before sending, and the server ignores a
-          // non-member's mark.
-          return connectedUserIsMember && readEventsEnabled;
+          // While `markReadEnabled` is false the LLC throws before sending, and the server ignores
+          // a non-member's mark.
+          return connectedUserIsMember && markReadEnabled;
         case 'pin':
           return connectedUserIsMember;
         default:
@@ -721,7 +707,7 @@ export const useBaseChannelActionSetFilter = (
     canBlockUser,
     channelActionSet,
     connectedUserIsMember,
+    markReadEnabled,
     ownCapabilities,
-    readEventsEnabled,
   ]);
 };

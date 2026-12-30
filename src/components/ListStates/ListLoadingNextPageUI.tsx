@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { LoadingIndicator as DefaultLoadingIndicator } from '../Loading/LoadingIndicator';
 import { useComponentContext } from '../../context/ComponentContext';
 

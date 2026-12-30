@@ -1,5 +1,5 @@
 import type { ReactEventHandler } from 'react';
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useMessageContext } from './MessageContext';
 import { requireContext } from './requireContext';
 import {

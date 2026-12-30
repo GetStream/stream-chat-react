@@ -1,4 +1,3 @@
-import React from 'react';
 import { Viewer } from '../../Dialog';
 import { PollOptionList } from '../PollOptionList';
 import { useStateStore } from '../../../store';

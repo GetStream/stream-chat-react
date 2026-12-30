@@ -1,4 +1,4 @@
-import React, { type ComponentType } from 'react';
+import { type ComponentType } from 'react';
 
 import type { SectionNavigatorNavButtonProps } from './SectionNavigator';
 import { ListItemLayout } from '../../components/ListItemLayout';
@@ -19,7 +19,7 @@ export const ChannelDetailNavButton = ({
   className,
   LeadingIcon,
   // Dropped so it is not forwarded onto the DOM <button> via `...props`.
-  sectionId: _sectionId, // eslint-disable-line @typescript-eslint/no-unused-vars
+  sectionId: _sectionId,
   select,
   selected,
   title,

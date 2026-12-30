@@ -1,4 +1,3 @@
-import React from 'react';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 
 import { nanoid } from 'nanoid';

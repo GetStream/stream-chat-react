@@ -1,4 +1,3 @@
-import React from 'react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { ChannelConfigWithInfo } from 'stream-chat';
 

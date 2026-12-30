@@ -1,4 +1,3 @@
-import React from 'react';
 import { VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 
 import { useComponentContextIcons, useTranslationContext } from '../../../context';

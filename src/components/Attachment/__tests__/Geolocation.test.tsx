@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, type RenderResult, screen } from '@testing-library/react';
 import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';

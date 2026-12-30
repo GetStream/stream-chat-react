@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import debounce from 'lodash.debounce';
-import React, {
+import type React from 'react';
+import {
   createContext,
   useCallback,
   useContext,

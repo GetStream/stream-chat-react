@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { getVoiceTranscriptStatus, VOICE_TRANSCRIPT_STATUS } from 'stream-chat';
 
 import { useComponentContext, useTranslationContext } from '../../../context';

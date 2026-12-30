@@ -21,7 +21,6 @@ import {
 } from '@testing-library/react';
 import { Chat } from '../../Chat';
 import { Channel } from '../../Channel';
-import React from 'react';
 import { MessageComposer } from '../MessageComposer';
 import { Thread } from 'stream-chat';
 import { ThreadProvider } from '../../Threads';

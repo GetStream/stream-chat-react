@@ -1,5 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
-import React, { useEffect, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useRef } from 'react';
 
 export type SkipNavigationProps = Omit<ComponentPropsWithoutRef<'a'>, 'href'> & {
   /** Label of each link, given the target ID without `#`. Defaults to `Skip to {targetId}`. */

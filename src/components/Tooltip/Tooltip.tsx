@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import type { PopperLikePlacement } from '../Dialog';
 import { usePopoverPosition } from '../Dialog/hooks/usePopoverPosition';
 import clsx from 'clsx';

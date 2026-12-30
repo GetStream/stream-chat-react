@@ -1,4 +1,5 @@
-import React, { act } from 'react';
+import type React from 'react';
+import { act } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Dropdown, type DropdownTriggerProps, useDropdownContext } from '../Dropdown';
 import { GlobalModal, type ModalProps } from '../../Modal/GlobalModal';

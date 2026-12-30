@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
   Channel,
@@ -43,6 +42,7 @@ describe('ChannelListItemActionButtons defaults', () => {
   const ownCapabilities = [
     'ban-channel-members',
     'leave-channel',
+    'mark-read',
     'mute-channel',
     'read-events',
     'send-message',
@@ -1126,21 +1126,26 @@ describe('ChannelListItemActionButtons defaults', () => {
       expect(screen.queryByTestId('dropdown-action-mark-unread')).not.toBeInTheDocument();
     });
 
-    it('is not offered without the read-events capability', async () => {
-      const { channel, client } = await setupTwoMemberGroupChannel({
-        channelOverrides: {
-          own_capabilities: ownCapabilities.filter((c) => c !== 'read-events'),
-        },
-      });
+    it.each(['mark-read', 'read-events'])(
+      'is not offered without the %s capability',
+      async (capability) => {
+        const { channel, client } = await setupTwoMemberGroupChannel({
+          channelOverrides: {
+            own_capabilities: ownCapabilities.filter((c) => c !== capability),
+          },
+        });
 
-      act(() => {
-        renderWithAction(channel, client);
-      });
-      openDropdownMenu();
+        act(() => {
+          renderWithAction(channel, client);
+        });
+        openDropdownMenu();
 
-      expect(channel.readEventsEnabled).toBe(false);
-      expect(screen.queryByTestId('dropdown-action-mark-unread')).not.toBeInTheDocument();
-    });
+        expect(channel.markReadEnabled).toBe(false);
+        expect(
+          screen.queryByTestId('dropdown-action-mark-unread'),
+        ).not.toBeInTheDocument();
+      },
+    );
 
     it('follows read events being turned off and on in the client configuration', async () => {
       const { channel, client } = await setupTwoMemberGroupChannel();

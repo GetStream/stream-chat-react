@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Channel } from 'stream-chat';

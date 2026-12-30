@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useTranslationContext } from '../../context/TranslationContext';
 
 import type { LocalMessage } from 'stream-chat';

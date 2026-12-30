@@ -306,7 +306,7 @@ const isSearchUi = (value: unknown): value is SearchSettingsState['ui'] =>
 
 /** `?search_ui=original|unified` wins over the stored choice, so a link can pick the UI. */
 const getInitialSearchUi = (): SearchSettingsState['ui'] | undefined => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return undefined;
 
   const fromUrl = new URLSearchParams(window.location.search).get(searchUiUrlParam);
   if (isSearchUi(fromUrl)) return fromUrl;
@@ -315,8 +315,10 @@ const getInitialSearchUi = (): SearchSettingsState['ui'] | undefined => {
     const stored = window.localStorage.getItem(searchUiStorageKey);
     if (isSearchUi(stored)) return stored;
   } catch {
-    return;
+    return undefined;
   }
+
+  return undefined;
 };
 
 // Kept in step with the setting, so a reload doesn't bring back a choice the URL held before.
@@ -358,6 +360,8 @@ const getStoredDirection = (): ThemeSettingsState['direction'] | undefined => {
   } catch {
     return;
   }
+
+  return undefined;
 };
 
 const getStoredThemeMode = (): ThemeSettingsState['mode'] | undefined => {
@@ -374,6 +378,8 @@ const getStoredThemeMode = (): ThemeSettingsState['mode'] | undefined => {
   if (storedThemeMode === 'dark' || storedThemeMode === 'light') {
     return storedThemeMode;
   }
+
+  return undefined;
 };
 
 const normalizePanelLayoutSettings = (
@@ -437,6 +443,8 @@ const getThemeModeFromUrl = (): ThemeSettingsState['mode'] | undefined => {
   if (themeMode === 'dark' || themeMode === 'light') {
     return themeMode;
   }
+
+  return undefined;
 };
 
 const getLanguageFromUrl = (): string | undefined => {

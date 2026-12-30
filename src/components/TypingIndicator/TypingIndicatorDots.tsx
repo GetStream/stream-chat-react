@@ -1,5 +1,3 @@
-import React from 'react';
-
 /** Three dots, filled and animated only inside a `.str-chat__typing-indicator__dots` element. */
 export const TypingIndicatorDots = () => (
   <svg

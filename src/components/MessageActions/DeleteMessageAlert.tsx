@@ -1,6 +1,5 @@
 import { Alert } from '../Dialog';
 import { Button } from '../Button';
-import React from 'react';
 import { useModalContext, useTranslationContext } from '../../context';
 
 export type DeleteMessageAlertProps = {

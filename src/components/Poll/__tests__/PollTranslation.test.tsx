@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Poll } from 'stream-chat';
 import type { Channel, StreamChat } from 'stream-chat';
 import { fromPartial } from '@total-typescript/shoehorn';

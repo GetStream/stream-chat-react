@@ -1,5 +1,5 @@
 /* eslint-disable sort-keys */
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { useChatContext } from '../../context/ChatContext';
 import { useComponentContext } from '../../context/ComponentContext';

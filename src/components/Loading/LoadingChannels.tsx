@@ -1,5 +1,3 @@
-import React from 'react';
-
 const LoadingItems = () => (
   <div className='str-chat__channel-list-item-container'>
     <div

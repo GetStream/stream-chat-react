@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from '../Button';
 import clsx from 'clsx';
-import React, { forwardRef } from 'react';
+import { forwardRef } from 'react';
 
 export const QuickMessageActionsButton = forwardRef<HTMLButtonElement, ButtonProps>(
   function QuickMessageActionsButton({ className, ...props }, ref) {

@@ -1,0 +1,9 @@
+@layer stream-overrides {
+  .cookbook-location-preview-map {
+    flex-shrink: 0;
+    overflow: hidden;
+    width: 200px;
+    height: 120px;
+    border-radius: var(--str-chat__radius-md);
+  }
+}

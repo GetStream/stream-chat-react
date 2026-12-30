@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { POLL_COMPOSER_VALIDATION_CODE, pollComposerValidationError } from 'stream-chat';
 import type { PollComposerValidationCode } from 'stream-chat';

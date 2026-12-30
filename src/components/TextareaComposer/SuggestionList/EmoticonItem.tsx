@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import type { ComponentProps } from 'react';
-import React from 'react';
 import { EmojiContextMenuButton } from '../../Dialog';
 
 export type EmoticonItemProps = {
@@ -18,7 +17,6 @@ export type EmoticonItemProps = {
 } & ComponentProps<'button'>;
 
 export const EmoticonItem = (props: EmoticonItemProps) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { className, entity, focused: _, ...buttonProps } = props;
   const hasEntity = Object.keys(entity).length;
   if (!hasEntity) return null;

@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { Channel as ChannelType, LocalMessage, StreamChat } from 'stream-chat';

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { iconMap } from './iconMap';
 import { mergeFileIconSizeConfig } from './FileIconSet';
 import { mimeTypeToExtensionMap } from './mimeTypes';

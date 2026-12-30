@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { LocalMessage } from 'stream-chat';
 
 import { useTranslationContext } from '../../context/TranslationContext';

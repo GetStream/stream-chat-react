@@ -1,4 +1,3 @@
-import React from 'react';
 import { AIStates } from 'stream-chat';
 import type { AIState, Channel } from 'stream-chat';
 

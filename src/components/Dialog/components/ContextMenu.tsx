@@ -170,6 +170,8 @@ const ContextMenuButtonWithSubmenu = ({
   const [dialogContainer, setDialogContainer] = useState<HTMLDivElement | null>(null);
   const keepSubmenuOpenFlag = useRef(false);
   const dialogCloseTimeout = useRef<NodeJS.Timeout | null>(null);
+  // A random id generated once per mount (memoized with no deps), not on every render.
+  // eslint-disable-next-line react-hooks/purity
   const dialogId = useMemo(() => `submenu-${Math.random().toString(36).slice(2)}`, []);
   const { dialog, dialogManager } = useDialogOnNearestManager({ id: dialogId });
   const dialogIsOpen = useDialogIsOpen(dialogId, dialogManager?.id);
@@ -952,25 +954,25 @@ export const ContextMenu = (props: ContextMenuProps) => {
       ['aria-describedby']: ariaDescribedBy,
       ['aria-label']: ariaLabel,
       ['aria-labelledby']: ariaLabelledBy,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       backButtonAriaLabel: _bbal,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       backLabel: _b,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       enableAnimations: _ea,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       Header: _h,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       items: _i,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       ItemsWrapper: _w,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       keyboardNavigation: _kn,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       menuClassName: _m,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       onClose: _c,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
       role: _r,
       ...anchorDivProps
     } = menuProps;

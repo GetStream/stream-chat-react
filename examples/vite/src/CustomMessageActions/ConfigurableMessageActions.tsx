@@ -52,6 +52,8 @@ const getNotificationError = (error: unknown): Error | undefined => {
 
     if (typeof message === 'string') return new Error(message);
   }
+
+  return undefined;
 };
 
 type CustomDeleteMessageAlertProps = {

@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { act, cleanup, render, type RenderResult } from '@testing-library/react';
 
 import { ImageComponent } from '../../Attachment/Image';

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 
 import { createChatViewSlotBinding, getChatViewEntityBinding } from './slotBinding';
 import { useChatViewContext } from './ChatView';

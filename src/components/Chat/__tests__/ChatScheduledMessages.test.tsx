@@ -1,4 +1,4 @@
-import React, { StrictMode } from 'react';
+import { StrictMode } from 'react';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { ScheduledMessagePaginator } from 'stream-chat';
 import type { StreamChat } from 'stream-chat';

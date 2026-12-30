@@ -1,3 +1,38 @@
+## [15.3.0](https://github.com/GetStream/stream-chat-react/compare/v15.2.0...v15.3.0) (2026-12-23)
+
+### Bug Fixes
+
+* **AIStateIndicator:** follow the channel prop outside Channel ([#3526](https://github.com/GetStream/stream-chat-react/issues/3526)) ([24dc936](https://github.com/GetStream/stream-chat-react/commit/24dc9367330dbd6cf1c71ef10204086b92e37ce2)), closes [#3520](https://github.com/GetStream/stream-chat-react/issues/3520)
+* **BlockUser:** make every block action block the user and report the result ([#3501](https://github.com/GetStream/stream-chat-react/issues/3501)) ([f060948](https://github.com/GetStream/stream-chat-react/commit/f060948ffba22ab484be6e04698b8c94e069c07a))
+* **Channel:** show the newest messages when a channel or thread is reopened after a jump ([#3491](https://github.com/GetStream/stream-chat-react/issues/3491)) ([7b0537c](https://github.com/GetStream/stream-chat-react/commit/7b0537c09ee41ca5af55b0a95afa6223fc44273b))
+* correct right-to-left behavior across chat UI ([#3549](https://github.com/GetStream/stream-chat-react/issues/3549)) ([b69d3e3](https://github.com/GetStream/stream-chat-react/commit/b69d3e3d3854ec187cf76cc8c9203b39b9b757b1))
+* **deps:** bump @stream-io/state-store to 1.4.1 ([#3518](https://github.com/GetStream/stream-chat-react/issues/3518)) ([6636392](https://github.com/GetStream/stream-chat-react/commit/66363926ef0d1d836a270b3f9009d74b6d0ea797))
+* **GroupAvatar:** show a people icon at sizes without member avatars ([#3532](https://github.com/GetStream/stream-chat-react/issues/3532)) ([07415c5](https://github.com/GetStream/stream-chat-react/commit/07415c5238b4cedc3a47f45498edd5cf66f92c36))
+* **MessageComposer:** keep a loaded draft through a StrictMode remount ([#3542](https://github.com/GetStream/stream-chat-react/issues/3542)) ([3261cd0](https://github.com/GetStream/stream-chat-react/commit/3261cd0880bcdf5aff1962de63f8dcd5cf642ad2))
+* **MessageList:** keep the user's scroll while restoring the anchor after an older page loads ([#3484](https://github.com/GetStream/stream-chat-react/issues/3484)) ([361f0ac](https://github.com/GetStream/stream-chat-react/commit/361f0acbc1b40a47164c7a4ef25e2036d5d89225))
+* **MessageList:** make the scroll container a Tab stop only while it scrolls ([#3517](https://github.com/GetStream/stream-chat-react/issues/3517)) ([087c49b](https://github.com/GetStream/stream-chat-react/commit/087c49b08b30e80f272779f07984771bec9b50aa))
+* **Message:** say when a resent edit is past the edit window ([#3550](https://github.com/GetStream/stream-chat-react/issues/3550)) ([9b77e76](https://github.com/GetStream/stream-chat-react/commit/9b77e76f55602eee90f62259037b40d83396485e))
+* **Poll:** mirror the vote bar fill in RTL ([#3525](https://github.com/GetStream/stream-chat-react/issues/3525)) ([2d1812a](https://github.com/GetStream/stream-chat-react/commit/2d1812a6d02bbf905bd1a269e4e18f3b5c6b5c76))
+* **ScheduledMessages:** stop endless list loading, duplicate notifications and early notice ([#3523](https://github.com/GetStream/stream-chat-react/issues/3523)) ([be254e3](https://github.com/GetStream/stream-chat-react/commit/be254e323da8261d85eac26891c6797e99e920aa))
+* **SlotLayout:** cap slot history and the history saved with the layout ([#3533](https://github.com/GetStream/stream-chat-react/issues/3533)) ([8102e40](https://github.com/GetStream/stream-chat-react/commit/8102e40e733488782d1e276b252b2ebf1b039977)), closes [GetStream/getstream.io#1692](https://github.com/GetStream/getstream.io/issues/1692)
+* **styling:** replace CSS variable reads that nothing declares ([#3530](https://github.com/GetStream/stream-chat-react/issues/3530)) ([2d24dcb](https://github.com/GetStream/stream-chat-react/commit/2d24dcb6ce3f5988969289532fe607d71b0934c3))
+* **VirtualizedMessageList:** keep the list at the newest message under reduced motion ([#3552](https://github.com/GetStream/stream-chat-react/issues/3552)) ([c27229b](https://github.com/GetStream/stream-chat-react/commit/c27229b5345e4a634c953b87f41972cbe44b2ea7))
+
+### Features
+
+* **Attachment:** show voice note transcripts under the player ([#3475](https://github.com/GetStream/stream-chat-react/issues/3475)) ([f3bb988](https://github.com/GetStream/stream-chat-react/commit/f3bb9885051bda787e24b8bae5c84c7adc0b3c94)), closes [#3489](https://github.com/GetStream/stream-chat-react/issues/3489) [#3489](https://github.com/GetStream/stream-chat-react/issues/3489) [#3512](https://github.com/GetStream/stream-chat-react/issues/3512) [#3513](https://github.com/GetStream/stream-chat-react/issues/3513) [#3513](https://github.com/GetStream/stream-chat-react/issues/3513)
+* **ChannelListItem:** let apps customize row actions and show their notices in the channel list ([#3535](https://github.com/GetStream/stream-chat-react/issues/3535)) ([7e2ff79](https://github.com/GetStream/stream-chat-react/commit/7e2ff79e3c2c1bdedc8b1da9d52b619a27499586))
+* follow the mark-read capability in useMarkRead and "Mark as unread" ([#3544](https://github.com/GetStream/stream-chat-react/issues/3544)) ([f3fb81a](https://github.com/GetStream/stream-chat-react/commit/f3fb81a7b74b161c361953f3f7d96f16e203c833))
+* mark a channel unread without a message (soft unread) ([#3534](https://github.com/GetStream/stream-chat-react/issues/3534)) ([b216988](https://github.com/GetStream/stream-chat-react/commit/b216988250fff3b202c5e602fcc1f66947b2668b))
+* **MessageActions:** respect channel message edit and delete windows ([#3545](https://github.com/GetStream/stream-chat-react/issues/3545)) ([52ed9dc](https://github.com/GetStream/stream-chat-react/commit/52ed9dcb3d3e0f0bbcd0db76db86ed28cafd2dda))
+* **Message:** show played receipts on voice messages and audio files ([#3503](https://github.com/GetStream/stream-chat-react/issues/3503)) ([6629b6b](https://github.com/GetStream/stream-chat-react/commit/6629b6be35af370a2a5985bebed5c97b2ecef047))
+* remove the ai-components, a2ui and openui entry points ([#3520](https://github.com/GetStream/stream-chat-react/issues/3520)) ([0f567fc](https://github.com/GetStream/stream-chat-react/commit/0f567fc24ec41b6b46b63dfa5c0e926712f41183)), closes [GetStream/getstream.io#1481](https://github.com/GetStream/getstream.io/issues/1481) [GetStream/getstream.io#1579](https://github.com/GetStream/getstream.io/issues/1579)
+* **Search:** add the unified search sections view ([#3546](https://github.com/GetStream/stream-chat-react/issues/3546)) ([b2c9aed](https://github.com/GetStream/stream-chat-react/commit/b2c9aed3d43ca78db53f309dc5b75de443513fd6))
+
+### Chores
+
+* **deps:** bump vite to 8.4.4 to fix CVE-2026-140097 ([#3541](https://github.com/GetStream/stream-chat-react/issues/3541)) ([6444c22](https://github.com/GetStream/stream-chat-react/commit/6444c22864f9ca3b1aa6f0a8ed1dc66b647c6ea3))
+
 ## [15.2.0](https://github.com/GetStream/stream-chat-react/compare/v15.1.0...v15.2.0) (2026-12-10)
 
 ### Bug Fixes

@@ -239,7 +239,7 @@ export class AudioPlayer {
       try {
         this.elementRef.pause();
         this.state.partialNext({ isPlaying: false });
-      } catch (e) {
+      } catch {
         this.registerError({ errCode: 'failed-to-start' });
       }
     }, 2000);

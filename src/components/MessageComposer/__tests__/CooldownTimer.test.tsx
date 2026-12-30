@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, type RenderResult, screen } from '@testing-library/react';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { CooldownTimer } from '../CooldownTimer';

@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContextIcons } from '../../context';
 import { TextInput } from '../Form';
 import type { ScheduleTimeInputProps } from './ScheduleTimeDialog';

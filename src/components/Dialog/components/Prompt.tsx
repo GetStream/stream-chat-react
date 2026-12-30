@@ -1,4 +1,5 @@
-import React, { type ComponentProps, type PropsWithChildren } from 'react';
+import type React from 'react';
+import { type ComponentProps, type PropsWithChildren } from 'react';
 import clsx from 'clsx';
 import { Button, type ButtonProps } from '../../Button';
 import {

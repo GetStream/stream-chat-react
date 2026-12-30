@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useTranslationContext } from '../../../context';
 
 import type { SearchSource } from 'stream-chat';

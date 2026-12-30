@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 
 import { getChatViewEntityBinding, useChatViewContext } from './ChatView';
 import { ChatViewNavigator } from './ChatViewNavigator';

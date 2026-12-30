@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 
 import type { MessageTextProps } from './MessageText';
 import { MessageText as DefaultMessageText } from './MessageText';

@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import React from 'react';
 import type { SearchControllerState } from 'stream-chat';
 
 import { ChannelListHeader as DefaultChannelListHeader } from './ChannelListHeader';

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { Button } from '../Button';
-import React, { type ComponentProps } from 'react';
+import { type ComponentProps } from 'react';
 import { useComponentContextIcons, useTranslationContext } from '../../context';
 import type { AttachmentLoadingState } from 'stream-chat';
 

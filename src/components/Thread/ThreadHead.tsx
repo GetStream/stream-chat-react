@@ -1,5 +1,4 @@
 import { convertTimestampToDate } from 'stream-chat';
-import React from 'react';
 
 import type { MessageProps } from '../Message';
 import { Message } from '../Message';

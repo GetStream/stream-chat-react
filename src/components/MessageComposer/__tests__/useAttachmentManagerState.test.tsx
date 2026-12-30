@@ -1,6 +1,5 @@
 // Import the package barrel first so it evaluates in order (see AttachmentSelector.test.tsx).
 import '../../..';
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { Chat } from '../../Chat';
 import { Channel } from '../../Channel';

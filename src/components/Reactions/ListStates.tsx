@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { MessageReactionsDetailLoadingIndicator } from './MessageReactionsDetailLoadingIndicator';
 import { useComponentContext } from '../../context';
 

@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { MessageContext } from '../../context/MessageContext';
 import { useTranslationContext } from '../../context/TranslationContext';

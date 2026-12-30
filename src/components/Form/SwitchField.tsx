@@ -7,7 +7,8 @@ import type {
   PropsWithChildren,
   ReactNode,
 } from 'react';
-import React, { isValidElement, useContext, useRef, useState } from 'react';
+import type React from 'react';
+import { isValidElement, useContext, useRef, useState } from 'react';
 import { useStableId } from '../UtilityComponents/useStableId';
 import { AriaLiveAnnouncerContext } from '../Accessibility';
 import { useTranslationContext } from '../../context';

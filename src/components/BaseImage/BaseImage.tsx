@@ -1,4 +1,5 @@
-import React, { forwardRef, useEffect, useMemo, useState } from 'react';
+import type React from 'react';
+import { forwardRef, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useComponentContext } from '../../context/ComponentContext';
 import { DownloadButton } from '../Attachment';

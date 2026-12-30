@@ -1,5 +1,4 @@
 import { CheckSignIcon } from '../../MessageComposer/icons';
-import React from 'react';
 import {
   useComponentContextIcons,
   useMessageComposerContext,

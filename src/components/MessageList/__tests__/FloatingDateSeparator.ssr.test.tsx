@@ -1,5 +1,5 @@
 // @vitest-environment node
-import React, { createRef } from 'react';
+import { createRef } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import { FloatingDateSeparator } from '../FloatingDateSeparator';

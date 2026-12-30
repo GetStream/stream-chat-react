@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { type ComponentProps } from 'react';
+import { type ComponentProps } from 'react';
 import { useComponentContextIcons } from '../../context';
 
 export type BadgeVariant =

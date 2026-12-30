@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChannelPaginator, SearchController, UserSearchSource } from 'stream-chat';

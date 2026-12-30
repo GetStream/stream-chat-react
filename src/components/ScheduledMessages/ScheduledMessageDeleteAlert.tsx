@@ -1,4 +1,3 @@
-import React from 'react';
 import type { LocalScheduledMessage } from 'stream-chat';
 
 import { useTranslationContext } from '../../context';

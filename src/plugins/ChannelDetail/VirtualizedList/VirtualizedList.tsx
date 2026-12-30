@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
-import React, { forwardRef, useCallback, useMemo } from 'react';
+import { forwardRef, useCallback, useMemo } from 'react';
 import type { ComputeItemKey, VirtuosoProps } from 'react-virtuoso';
 import { Virtuoso } from 'react-virtuoso';
 

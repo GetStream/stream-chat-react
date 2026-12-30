@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { useComponentContext } from '../../context';
 import { FileSizeIndicator as DefaultFileSizeIndicator } from '../Attachment/components/FileSizeIndicator';
 

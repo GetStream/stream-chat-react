@@ -1,5 +1,6 @@
 /* eslint-disable sort-keys */
-import React, { forwardRef, useState } from 'react';
+import type React from 'react';
+import { forwardRef, useState } from 'react';
 
 import { GlobalModal } from '../Modal';
 import {

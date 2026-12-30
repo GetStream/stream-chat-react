@@ -1,4 +1,3 @@
-import React from 'react';
 import type { MessageContextValue } from '../../context/MessageContext';
 import { useMessageContext } from '../../context/MessageContext';
 import { QuotedMessagePreviewUI } from '../MessageComposer/QuotedMessagePreview';

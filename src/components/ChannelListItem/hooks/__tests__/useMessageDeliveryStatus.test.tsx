@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { renderHook } from '@testing-library/react';
 import type { Channel, LocalMessage, MessageResponse, StreamChat } from 'stream-chat';
 import { nsToMs } from 'stream-chat';

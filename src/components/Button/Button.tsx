@@ -1,4 +1,4 @@
-import React, { type ComponentProps, forwardRef } from 'react';
+import { type ComponentProps, forwardRef } from 'react';
 import clsx from 'clsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';

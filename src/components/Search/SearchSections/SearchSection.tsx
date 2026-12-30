@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type { SearchControllerState, SearchSource, SearchSourceState } from 'stream-chat';
 
@@ -42,7 +43,7 @@ const EXPANDED_SKELETON_ROW_COUNT = 8;
 
 export type SearchSectionProps = {
   /** The row component for the source's items, picked by `SearchSections` by the source's `type`. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
   itemComponent: ComponentType<{ item: any }>;
   /** The search source the section shows. */
   source: SearchSource;

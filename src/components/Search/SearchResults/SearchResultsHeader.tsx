@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import React from 'react';
 import type { SearchSource, SearchSourceState } from 'stream-chat';
 
 import { useSearchContext } from '../SearchContext';

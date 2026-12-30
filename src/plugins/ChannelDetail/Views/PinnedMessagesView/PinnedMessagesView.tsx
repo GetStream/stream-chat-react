@@ -1,5 +1,6 @@
 import type { LocalMessage, MessageResponse, MessageSearchSource } from 'stream-chat';
-import React, { useCallback, useMemo } from 'react';
+import type React from 'react';
+import { useCallback, useMemo } from 'react';
 
 import {
   useComponentContext,

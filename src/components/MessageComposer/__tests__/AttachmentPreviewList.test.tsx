@@ -1,4 +1,5 @@
-import React, { act } from 'react';
+import type React from 'react';
+import { act } from 'react';
 import { fireEvent, render, type RenderResult, screen } from '@testing-library/react';
 import {
   AttachmentPreviewList,

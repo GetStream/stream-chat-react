@@ -1,4 +1,4 @@
-import React, {
+import {
   type PropsWithChildren,
   useLayoutEffect,
   useMemo,
@@ -144,7 +144,7 @@ export const MediaContainer = (props: RenderMediaProps) => {
   }
 
   const mediaAttachment = mediaAttachments[0];
-  const { attachments: _attachments, ...rest } = props; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { attachments: _attachments, ...rest } = props;
 
   if (isVideoAttachment(mediaAttachment, SUPPORTED_VIDEO_FORMATS)) {
     return <VideoContainer attachment={mediaAttachment} {...rest} />;

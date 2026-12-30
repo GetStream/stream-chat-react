@@ -1,5 +1,5 @@
 import { useComponentContextIcons } from '../../context';
-import React, { type ComponentType } from 'react';
+import { type ComponentType } from 'react';
 import type { LocalAttachment, LocalVoiceRecordingAttachment } from 'stream-chat';
 import clsx from 'clsx';
 

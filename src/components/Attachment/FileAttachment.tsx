@@ -1,4 +1,3 @@
-import React from 'react';
 import { useComponentContext } from '../../context/ComponentContext';
 import { FileIcon } from '../FileIcon';
 import type { Attachment } from 'stream-chat';

@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import React, {
+import type React from 'react';
+import {
   type ComponentType,
   createContext,
   type ReactNode,

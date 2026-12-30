@@ -1,4 +1,4 @@
-import React, { StrictMode } from 'react';
+import { StrictMode } from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { Picker } from '../Picker';
 

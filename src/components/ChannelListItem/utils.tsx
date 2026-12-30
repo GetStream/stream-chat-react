@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Channel, LocalMessage, PollVoteResponseData } from 'stream-chat';
 

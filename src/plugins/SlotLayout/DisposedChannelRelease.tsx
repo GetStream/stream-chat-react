@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import type { Channel, ChannelStateData, Thread, ThreadState } from 'stream-chat';
 
 import { useStateStore } from '../../store';

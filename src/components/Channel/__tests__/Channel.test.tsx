@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn';
 import { nanoid } from 'nanoid';
-import React, { useEffect } from 'react';
+import type React from 'react';
+import { useEffect } from 'react';
 import type {
   ChannelResponse,
   Channel as ChannelType,
@@ -808,7 +809,7 @@ describe('Channel', () => {
         ['should not', 'another'],
       ])(
         '%s reset channel unread UI state on channel.truncated for the %s channel',
-        async (expected, forChannel) => {
+        async (_expected, forChannel) => {
           const unread_messages = 20;
           const NO_UNREAD_TEXT = 'no-unread-text';
           const UNREAD_TEXT = `unread-text-${unread_messages}`;

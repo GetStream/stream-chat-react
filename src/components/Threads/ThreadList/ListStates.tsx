@@ -1,4 +1,3 @@
-import React from 'react';
 import type { PaginatorState, Thread } from 'stream-chat';
 
 import {

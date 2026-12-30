@@ -1,6 +1,6 @@
 import { convertTimestampToDate } from 'stream-chat';
 import type { ComponentPropsWithoutRef } from 'react';
-import React, { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import clsx from 'clsx';
 
 import type { MessagePaginatorAggregateState, ThreadState } from 'stream-chat';

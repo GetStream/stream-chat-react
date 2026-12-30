@@ -112,7 +112,7 @@ describe('ChannelPreview utils', () => {
         'channelWithHTMLInMessage',
         channelWithHTMLInMessage,
       ],
-    ])('should return %s for %s', async (expectedValue, testCaseName, c) => {
+    ])('should return %s for %s', async (expectedValue, _testCaseName, c) => {
       const t = mockT as TranslationContextValue['t'];
       const channel = await getQueriedChannelInstance(c);
       const preview = getLatestMessagePreview(channel, t);

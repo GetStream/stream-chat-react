@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { ThreadHead as DefaultThreadHead } from '../../Thread/ThreadHead';
 import { useComponentContext } from '../../../context';
 import { useThreadContext } from '../../Threads';

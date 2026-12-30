@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import type { ComponentProps, ReactNode } from 'react';
-import React from 'react';
 
 export type FieldErrorProps = ComponentProps<'div'> & {
   /** Error message or custom content, e.g. an icon with text. */

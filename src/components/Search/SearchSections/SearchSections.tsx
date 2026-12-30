@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { getSearchSourceStatus, getSearchStatus } from 'stream-chat';
 import type { SearchController, SearchControllerState, SearchSource } from 'stream-chat';
 

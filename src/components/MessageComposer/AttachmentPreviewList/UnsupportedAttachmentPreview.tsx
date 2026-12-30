@@ -1,4 +1,3 @@
-import React from 'react';
 import type { AnyLocalAttachment, LocalUploadAttachment } from 'stream-chat';
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
 import { RemoveAttachmentPreviewButton } from '../RemoveAttachmentPreviewButton';

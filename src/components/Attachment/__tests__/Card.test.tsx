@@ -1,4 +1,3 @@
-import React from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
 
 import { Card, type CardProps } from '../LinkPreview/Card';

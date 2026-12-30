@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import type { PropsWithChildren } from 'react';
-import React, { useCallback, useEffect, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDialogIsOpen, useOpenedDialogCount } from '../hooks';
 import { Portal } from '../../Portal/Portal';
 import {

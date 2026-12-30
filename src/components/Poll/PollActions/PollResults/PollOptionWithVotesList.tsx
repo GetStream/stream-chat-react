@@ -1,4 +1,3 @@
-import React from 'react';
 import { PollVoteListing } from '../../PollVote';
 import { usePollOptionVotesPagination } from '../../hooks';
 import {

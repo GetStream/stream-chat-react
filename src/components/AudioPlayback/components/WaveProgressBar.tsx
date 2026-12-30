@@ -1,5 +1,6 @@
 import throttle from 'lodash.throttle';
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { resampleWaveformData } from '../../Attachment/audioSampling';
 import type { SeekFn as AudioPlayerSeekFn } from '../AudioPlayer';

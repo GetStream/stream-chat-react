@@ -38,6 +38,8 @@ const normalizeSavedPipelineStep = (value: unknown): SavedPipelineStep | undefin
       payloadMode: value.payloadMode,
     };
   }
+
+  return undefined;
 };
 
 const normalizeSavedPipeline = (value: unknown): SavedEventPipeline | undefined => {

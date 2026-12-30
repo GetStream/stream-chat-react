@@ -1,6 +1,6 @@
 import { POLL_COMPOSER_VALIDATION_CODE, pollComposerValidationError } from 'stream-chat';
 import type { PollComposerState, PollComposerValidationCode } from 'stream-chat';
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { NumericInput } from '../../Form/NumericInput';
 import { SwitchField, SwitchFieldLabel } from '../../Form/SwitchField';
 import { useTranslationContext } from '../../../context';

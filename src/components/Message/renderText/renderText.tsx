@@ -1,4 +1,3 @@
-import React from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import { find } from 'linkifyjs';
 import remarkGfm from 'remark-gfm';
@@ -67,7 +66,7 @@ export const defaultAllowedTagNames: Array<
 function formatUrlForDisplay(url: string) {
   try {
     return decodeURIComponent(url).replace(detectHttp, '');
-  } catch (e) {
+  } catch {
     return url;
   }
 }
@@ -75,7 +74,7 @@ function formatUrlForDisplay(url: string) {
 function encodeDecode(url: string) {
   try {
     return encodeURI(decodeURIComponent(url));
-  } catch (error) {
+  } catch {
     return url;
   }
 }

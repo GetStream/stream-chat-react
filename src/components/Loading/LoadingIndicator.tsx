@@ -1,4 +1,3 @@
-import React from 'react';
 import { useComponentContextIcons } from '../../context';
 import type { BaseIconProps } from '../Icons/BaseIcon';
 

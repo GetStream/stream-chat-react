@@ -1,4 +1,3 @@
-import React from 'react';
 import { resolveAttachmentFileSize, resolveAttachmentFullByteSize } from 'stream-chat';
 
 import { useComponentContext } from '../../context';
