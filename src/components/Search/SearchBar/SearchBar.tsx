@@ -1,10 +1,11 @@
 import clsx from 'clsx';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getMaxQueryLength, limitQuery } from './queryLength';
 import { useSearchContext } from '../SearchContext';
 import { useSearchQueriesInProgress } from '../hooks';
+import { claimEscape } from '../../../a11y/a11yUtils';
 import { useInteractionAnnouncements } from '../../Accessibility';
 import { useComponentContextIcons, useTranslationContext } from '../../../context';
 import { useIsInPanelNavigationControl } from '../../../context/PanelNavigationContext';
@@ -51,26 +52,44 @@ export const SearchBar = () => {
       .filter(Boolean)
       .join(' ') || undefined;
 
+  const isInsideSearch = useCallback(
+    (target: EventTarget | null) =>
+      !!containerRef.current?.contains(target as Node | null) ||
+      isInPanelNavigationControl(target),
+    [containerRef, isInPanelNavigationControl],
+  );
+
+  const exitSearchOnEscape = useCallback(
+    (event: KeyboardEvent | React.KeyboardEvent) => {
+      if (!isActive || !claimEscape(event)) return;
+      searchController.exit();
+      // Keep focus on the input rather than letting it drop to the body.
+      input?.focus();
+    },
+    [input, isActive, searchController],
+  );
+
+  const wasLastPressInsideRef = useRef(false);
+
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
-      pointerDownInsideRef.current =
-        !!containerRef.current?.contains(event.target as Node | null) ||
-        isInPanelNavigationControl(event.target);
+      const isInside = isInsideSearch(event.target);
+      pointerDownInsideRef.current = isInside;
+      wasLastPressInsideRef.current = isInside;
     };
     // Capture phase, so it runs before the input's blur.
     document.addEventListener('pointerdown', handlePointerDown, true);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
     };
-  }, [containerRef, isInPanelNavigationControl]);
+  }, [isInsideSearch]);
 
   useEffect(() => {
-    if (!input) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        searchController.exit();
-        // Keep focus on the input rather than letting it drop to the body.
-        input.focus();
+      const isFocusLostByPressInside =
+        event.target === document.body && wasLastPressInsideRef.current;
+      if (isInsideSearch(event.target) || isFocusLostByPressInside) {
+        exitSearchOnEscape(event);
       }
     };
 
@@ -78,10 +97,15 @@ export const SearchBar = () => {
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [searchController, input]);
+  }, [exitSearchOnEscape, isInsideSearch]);
 
   return (
-    <div className='str-chat__search-bar' data-testid='search-bar' role='search'>
+    <div
+      className='str-chat__search-bar'
+      data-testid='search-bar'
+      onKeyDown={exitSearchOnEscape}
+      role='search'
+    >
       <div
         className={clsx('str-chat__search-bar__input-wrapper', {
           'str-chat__search-bar__input-wrapper--active': isActive,

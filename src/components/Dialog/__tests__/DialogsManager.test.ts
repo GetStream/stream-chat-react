@@ -96,6 +96,15 @@ describe('DialogManager', () => {
     expect(dialogManager.openDialogCount).toBe(2);
   });
 
+  it('keeps closeOnEscape when it is omitted', () => {
+    const dialogManager = new DialogManager();
+    dialogManager.getOrCreate({ closeOnEscape: true, id: dialogId });
+
+    dialogManager.getOrCreate({ id: dialogId });
+
+    expect(dialogManager.get(dialogId)?.closeOnEscape).toBe(true);
+  });
+
   it('keeps only the target dialog in the stack when opening with closeRest', () => {
     const dialogManager = new DialogManager();
 

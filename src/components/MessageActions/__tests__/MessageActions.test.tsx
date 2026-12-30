@@ -250,7 +250,11 @@ describe('<MessageActions />', () => {
       expect(screen.getByTestId(dialogOverlayTestId)).toBeInTheDocument();
 
       await act(async () => {
-        await fireEvent.keyUp(document, { charCode: 27, code: 'Escape', key: 'Escape' });
+        await fireEvent.keyDown(document, {
+          charCode: 27,
+          code: 'Escape',
+          key: 'Escape',
+        });
       });
 
       expect(screen.queryByTestId(dialogOverlayTestId)).not.toBeInTheDocument();
@@ -835,7 +839,11 @@ describe('<MessageActions />', () => {
       expect(screen.getByTestId(reactionSelectorTestId)).toBeInTheDocument();
 
       await act(async () => {
-        await fireEvent.keyUp(document, { charCode: 27, code: 'Escape', key: 'Escape' });
+        await fireEvent.keyDown(document, {
+          charCode: 27,
+          code: 'Escape',
+          key: 'Escape',
+        });
       });
 
       expect(screen.queryByTestId(reactionSelectorTestId)).not.toBeInTheDocument();

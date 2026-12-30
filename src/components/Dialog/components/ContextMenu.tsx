@@ -22,7 +22,7 @@ import {
   useComponentContextIcons,
   useTranslationContext,
 } from '../../../context';
-import { createRovingFocusKeyDownHandler } from '../../../a11y/a11yUtils';
+import { claimEscape, createRovingFocusKeyDownHandler } from '../../../a11y/a11yUtils';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useStableId } from '../../UtilityComponents/useStableId';
 import { requireContext } from '../../../context/requireContext';
@@ -192,6 +192,8 @@ const ContextMenuButtonWithSubmenu = ({
     referenceElement: buttonRef.current,
   });
 
+  const focusInNestedLayerRef = useRef<EventTarget | null>(null);
+
   const closeDialogLazily = useCallback(() => {
     if (dialogCloseTimeout.current) clearTimeout(dialogCloseTimeout.current);
     dialogCloseTimeout.current = setTimeout(() => {
@@ -234,15 +236,16 @@ const ContextMenuButtonWithSubmenu = ({
     const parentButton = buttonRef.current;
     if (!dialogIsOpen || !parentButton) return;
     const hideOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.target === focusInNestedLayerRef.current) return;
+      if (!claimEscape(event)) return;
       handleClose(event);
       closeSubmenu();
     };
 
-    document.addEventListener('keyup', hideOnEscape, { capture: true });
+    document.addEventListener('keydown', hideOnEscape, { capture: true });
 
     return () => {
-      document.removeEventListener('keyup', hideOnEscape, { capture: true });
+      document.removeEventListener('keydown', hideOnEscape, { capture: true });
     };
   }, [dialogIsOpen, handleClose, closeSubmenu]);
 
@@ -280,7 +283,11 @@ const ContextMenuButtonWithSubmenu = ({
             if (isBlurredDescendant) return;
             closeSubmenu();
           }}
-          onFocus={keepSubmenuOpen}
+          onFocus={(event) => {
+            const isInSubmenu = event.currentTarget.contains(event.target);
+            focusInNestedLayerRef.current = isInSubmenu ? null : event.target;
+            keepSubmenuOpen();
+          }}
           onMouseEnter={keepSubmenuOpen}
           onMouseLeave={closeSubmenu}
           ref={(element) => {
@@ -749,18 +756,20 @@ export function ContextMenuContent({
     [keyboardNavigationItemSelector],
   );
 
-  const escapeConsumedRef = useRef(false);
+  const isSubmenuLevel = menuStack.length > 1;
 
   const keyboardNavigationHandler = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if (event.key === 'Escape') {
-        if (dialogSubmenuOpenCountRef.current > 0) return;
+        const isFromNestedLayer = !event.currentTarget.contains(event.target as Node);
+        if (isFromNestedLayer || dialogSubmenuOpenCountRef.current > 0) return;
 
-        event.preventDefault();
+        if (!isSubmenuLevel && !onClose) return;
+        if (!claimEscape(event)) return;
+
         event.stopPropagation();
 
-        if (menuStack.length > 1) {
-          escapeConsumedRef.current = true;
+        if (isSubmenuLevel) {
           returnToParentMenu();
         } else {
           closeMenu();
@@ -770,16 +779,8 @@ export function ContextMenuContent({
 
       rovingFocusKeyDownHandler(event);
     },
-    [closeMenu, menuStack.length, returnToParentMenu, rovingFocusKeyDownHandler],
+    [closeMenu, isSubmenuLevel, onClose, returnToParentMenu, rovingFocusKeyDownHandler],
   );
-
-  const suppressEscapeKeyUp = useCallback((event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && escapeConsumedRef.current) {
-      escapeConsumedRef.current = false;
-      event.stopPropagation();
-    }
-  }, []);
-  const isSubmenuLevel = menuStack.length > 1;
 
   return (
     <ContextMenuContext.Provider
@@ -803,7 +804,6 @@ export function ContextMenuContent({
         className={clsx(className, activeMenu.menuClassName)}
         data-str-chat-enable-animations={enableAnimations}
         onKeyDownCapture={keyboardNavigationHandler}
-        onKeyUpCapture={suppressEscapeKeyUp}
         ref={contextMenuRootRef}
         {...contextMenuRootProps}
       >

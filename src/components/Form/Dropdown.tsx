@@ -7,7 +7,7 @@ import type {
   ReactNode,
   Ref,
 } from 'react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { createRovingFocusKeyDownHandler } from '../../a11y/a11yUtils';
 import {
@@ -156,14 +156,11 @@ export const Dropdown = ({
     [],
   );
 
-  const escapeConsumedRef = useRef(false);
-
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        escapeConsumedRef.current = true;
         close();
         return;
       }
@@ -174,13 +171,6 @@ export const Dropdown = ({
     },
     [close, rovingFocusKeyDownHandler],
   );
-
-  const suppressEscapeKeyUp = useCallback((event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && escapeConsumedRef.current) {
-      escapeConsumedRef.current = false;
-      event.stopPropagation();
-    }
-  }, []);
 
   const DropdownTriggerComponent = TriggerComponent;
 
@@ -201,7 +191,6 @@ export const Dropdown = ({
             className={clsx('str-chat__dropdown__items', className)}
             onClick={close}
             onKeyDown={handleKeyDown}
-            onKeyUpCapture={suppressEscapeKeyUp}
             ref={setFloatingElement}
             role='menu'
             style={{

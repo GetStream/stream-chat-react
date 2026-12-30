@@ -12,6 +12,8 @@ import {
   useState,
 } from 'react';
 
+import { claimEscape } from '../../../a11y/a11yUtils';
+
 export type SectionNavigatorLayout = string;
 
 export const SECTION_NAVIGATOR_LAYOUT = {
@@ -132,6 +134,8 @@ export const SectionNavigator = ({
   ...props
 }: SectionNavigatorProps) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const drawerOpenerRef = useRef<Element | null>(null);
   const [internalLayout, setInternalLayout] =
     useState<SectionNavigatorLayout>(defaultLayout);
   const [history, setHistory] = useState<SectionNavigatorRoute[]>(
@@ -145,7 +149,10 @@ export const SectionNavigator = ({
   const isInlineLayout = layout === SECTION_NAVIGATOR_LAYOUT.inline;
   const showDockedNavigation = !isInlineLayout || !currentSection;
 
-  const openNavigation = useCallback(() => setIsNavigationOpen(true), []);
+  const openNavigation = useCallback(() => {
+    drawerOpenerRef.current = document.activeElement;
+    setIsNavigationOpen(true);
+  }, []);
   const closeNavigation = useCallback(() => setIsNavigationOpen(false), []);
 
   const historyPush = useCallback(
@@ -176,11 +183,21 @@ export const SectionNavigator = ({
     if (!isNavigationOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeNavigation();
+      const root = rootRef.current;
+      const target = event.target as Node;
+      const isDrawerTopmost = root?.contains(target) || target.contains(root);
+      if (!isDrawerTopmost || !claimEscape(event)) return;
+
+      const isFocusInDrawer = drawerRef.current?.contains(document.activeElement);
+      closeNavigation();
+      if (isFocusInDrawer && drawerOpenerRef.current instanceof HTMLElement) {
+        drawerOpenerRef.current.focus();
+      }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () =>
+      document.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [closeNavigation, isNavigationOpen]);
 
   useEffect(() => {
@@ -288,7 +305,10 @@ export const SectionNavigator = ({
               tabIndex={-1}
               type='button'
             />
-            <div className='str-chat__section-navigator__navigation-drawer'>
+            <div
+              className='str-chat__section-navigator__navigation-drawer'
+              ref={drawerRef}
+            >
               {navigation}
             </div>
           </div>

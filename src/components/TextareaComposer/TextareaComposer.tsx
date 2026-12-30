@@ -28,6 +28,7 @@ import {
 } from '../../context';
 import { useStateStore } from '../../store';
 import { useStableId } from '../UtilityComponents/useStableId';
+import { claimEscape } from '../../a11y/a11yUtils';
 import { getTextDirAttribute } from '../../utils/textDirection';
 import { SuggestionList as DefaultSuggestionList } from './SuggestionList';
 import { useSuggestionsOpen } from './hooks/useSuggestionsOpen';
@@ -235,7 +236,10 @@ const TextareaComposerWithLiveAnnouncements = ({
         textComposer.suggestions &&
         textComposer.suggestions.searchSource.items?.length
       ) {
-        if (event.key === 'Escape') return textComposer.closeSuggestions();
+        if (event.key === 'Escape') {
+          if (!suggestionsOpen || claimEscape(event)) textComposer.closeSuggestions();
+          return;
+        }
         // `focusedItemIndex` indexes the same `searchSource.items` array the list renders, so the
         // option announced to screen readers is the one Enter inserts.
         const loadedItems = textComposer.suggestions.searchSource.items;
@@ -271,7 +275,7 @@ const TextareaComposerWithLiveAnnouncements = ({
         }
       } else if (
         textComposer.command &&
-        (event.key === 'Escape' ||
+        (claimEscape(event) ||
           (event.key === 'Backspace' && shouldBackspaceExitCommandMode(textareaValue)))
       ) {
         event.preventDefault();
@@ -290,6 +294,7 @@ const TextareaComposerWithLiveAnnouncements = ({
       onKeyDown,
       shouldSubmit,
       submitMessage,
+      suggestionsOpen,
       textComposer,
       textareaRef,
     ],

@@ -96,9 +96,6 @@ export const AssistantWidget = ({
 
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !isOpen) return;
-    // Escape inside the open widget is the widget's, so handlers on the page don't act on it too,
-    // such as the channel list's search, which focuses its input on any Escape.
-    event.stopPropagation();
     if (!isEscapeForWindow(event, windowRef.current, launcherRef.current)) return;
     event.preventDefault();
     close();
