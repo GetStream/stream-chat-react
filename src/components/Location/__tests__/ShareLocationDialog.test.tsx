@@ -8,26 +8,17 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { axe } from '../../../../axe-helper';
 import { Channel } from '../../Channel';
 import { Chat } from '../../Chat';
 import { initClientWithChannels } from '../../../mock-builders';
 import { ShareLocationDialog } from '../ShareLocationDialog';
 import type {
+  DurationDropdownItemsProps,
   ShareGeolocationMapProps,
   ShareLocationDialogProps,
 } from '../ShareLocationDialog';
-import { useMessageComposerController } from '../../MessageComposer/hooks/useMessageComposerController';
 import type { Channel as ChannelType, StreamChat } from 'stream-chat';
-
-vi.mock('../../MessageComposer/hooks/useMessageComposerController', () => ({
-  useMessageComposerController: vi.fn().mockReturnValue({
-    locationComposer: {
-      initState: vi.fn(),
-      setData: vi.fn(),
-    },
-    sendLocation: vi.fn(),
-  }),
-}));
 
 vi.mock('../../Notifications', async (importOriginal) => ({
   ...((await importOriginal()) as object),
@@ -194,11 +185,11 @@ describe('ShareLocationDialog', () => {
       justRerender();
     });
 
-    waitFor(() => {
+    await waitFor(() => {
       expect(geolocationMap.dataset.latitude).toBeUndefined();
       expect(geolocationMap.dataset.longitude).toBeUndefined();
       expect(geolocationMap.dataset.loading).toBe('false');
-      expect(geolocationMap.dataset.error).toEqual(error);
+      expect(geolocationMap.dataset.error).toBe(String(error));
     });
 
     const coords = { latitude: 1, longitude: 10 };
@@ -207,9 +198,9 @@ describe('ShareLocationDialog', () => {
       justRerender();
     });
 
-    waitFor(() => {
-      expect(geolocationMap.dataset.latitude).toBe(coords.latitude);
-      expect(geolocationMap.dataset.longitude).toBe(coords.longitude);
+    await waitFor(() => {
+      expect(geolocationMap.dataset.latitude).toBe(String(coords.latitude));
+      expect(geolocationMap.dataset.longitude).toBe(String(coords.longitude));
       expect(geolocationMap.dataset.loading).toBe('false');
       expect(geolocationMap.dataset.error).toBeUndefined();
     });
@@ -414,13 +405,13 @@ describe('ShareLocationDialog', () => {
   });
 
   it('closes the dialog', async () => {
-    await renderComponent({ props: { close } });
-    const messageComposer = useMessageComposerController();
+    const { channel } = await renderComponent({ props: { close } });
+    const initState = vi.spyOn(channel.messageComposer.locationComposer, 'initState');
     await act(async () => {
       await fireEvent.click(screen.getByText('Cancel'));
     });
     expect(close).toHaveBeenCalledTimes(1);
-    expect(messageComposer.locationComposer.initState).toHaveBeenCalledTimes(1);
+    expect(initState).toHaveBeenCalledTimes(1);
   });
 
   it('attaches the position to message composition', async () => {
@@ -432,22 +423,24 @@ describe('ShareLocationDialog', () => {
       },
     );
 
-    const { justRerender } = await renderComponent({ props: { close } });
-    const messageComposer = useMessageComposerController();
+    const { channel, justRerender } = await renderComponent({ props: { close } });
+    const { messageComposer } = channel;
+    const initState = vi.spyOn(messageComposer.locationComposer, 'initState');
+    const setData = vi.spyOn(messageComposer.locationComposer, 'setData');
     const coords = { latitude: 1, longitude: 10 };
     await act(() => {
       callbacks.onSuccess({ coords });
       justRerender();
     });
-    waitFor(() => {
+    await waitFor(() => {
       expect(screen.getByText('Attach')).toBeEnabled();
     });
     await act(async () => {
       await fireEvent.click(screen.getByText('Attach'));
     });
     expect(close).toHaveBeenCalledTimes(1);
-    expect(messageComposer.locationComposer.initState).not.toHaveBeenCalledTimes(1);
-    expect(messageComposer.locationComposer.setData).toHaveBeenCalledWith(
+    expect(initState).not.toHaveBeenCalled();
+    expect(setData).toHaveBeenCalledWith(
       expect.objectContaining({ ...coords, durationMs: undefined }),
     );
   });
@@ -461,24 +454,306 @@ describe('ShareLocationDialog', () => {
       },
     );
 
-    const { justRerender } = await renderComponent({ props: { close } });
-    const messageComposer = useMessageComposerController();
+    const { channel, justRerender } = await renderComponent({ props: { close } });
+    const { messageComposer } = channel;
+    const initState = vi.spyOn(messageComposer.locationComposer, 'initState');
+    const setData = vi.spyOn(messageComposer.locationComposer, 'setData');
+    const sendLocation = vi
+      .spyOn(messageComposer, 'sendLocation')
+      .mockResolvedValue(undefined);
     const coords = { latitude: 1, longitude: 10 };
     await act(() => {
       callbacks.onSuccess({ coords });
       justRerender();
     });
-    waitFor(() => {
+    await waitFor(() => {
       expect(screen.getByText('Share')).toBeEnabled();
     });
     await act(async () => {
       await fireEvent.click(screen.getByText('Share'));
     });
     expect(close).toHaveBeenCalledTimes(1);
-    expect(messageComposer.locationComposer.initState).not.toHaveBeenCalledTimes(1);
-    expect(messageComposer.locationComposer.setData).toHaveBeenCalledWith(
+    expect(initState).not.toHaveBeenCalled();
+    expect(setData).toHaveBeenCalledWith(
       expect.objectContaining({ ...coords, durationMs: undefined }),
     );
-    expect(messageComposer.sendLocation).toHaveBeenCalledTimes(1);
+    expect(sendLocation).toHaveBeenCalledTimes(1);
+  });
+
+  describe('live location durations', () => {
+    const SECOND = 1000;
+    const MINUTE = 60 * SECOND;
+    const HOUR = 60 * MINUTE;
+
+    const getTrigger = () => document.querySelector<HTMLButtonElement>(DROPDOWN_SELECTOR);
+    const getOptions = () =>
+      screen.queryAllByRole('menuitemradio').map(({ textContent }) => textContent);
+    const click = (element: HTMLElement | null) =>
+      act(async () => {
+        await fireEvent.click(element!);
+      });
+    const toggleLiveLocation = () =>
+      click(screen.getByTestId(SHARE_LIVE_LOCATION_SWITCH_TEST_ID));
+    const setMinShareDuration = (client: StreamChat, minShareDurationMs: number) =>
+      act(() =>
+        client.config.set({ messageComposer: { location: { minShareDurationMs } } }),
+      );
+    const toSharedDuration = (endAt?: Date | string) =>
+      Math.round((new Date(endAt!).getTime() - Date.now()) / SECOND) * SECOND;
+
+    const openDialog = async ({
+      minShareDurationMs,
+      props,
+    }: {
+      minShareDurationMs?: number;
+      props?: Partial<ShareLocationDialogProps>;
+    } = {}) => {
+      watchPosition.mockImplementationOnce((onSuccess) => {
+        onSuccess({ coords: { latitude: 1, longitude: 10 } });
+        return 1;
+      });
+      const {
+        channels: [channel],
+        client,
+      } = await initClientWithChannels({ customUser: user });
+      if (minShareDurationMs !== undefined) {
+        setMinShareDuration(client, minShareDurationMs);
+      }
+      const sendSharedLocation = vi
+        .spyOn(channel, 'sendSharedLocation')
+        .mockResolvedValue({} as never);
+      const result = await renderComponent({ channel, client, props });
+      const getSharedDuration = () =>
+        toSharedDuration(sendSharedLocation.mock.calls[0][0].end_at);
+      const getAttachedDuration = async () => {
+        const composition = await channel.messageComposer.compose();
+        return toSharedDuration(composition?.message.shared_location?.end_at);
+      };
+      return {
+        ...result,
+        channel,
+        client,
+        getAttachedDuration,
+        getSharedDuration,
+        sendSharedLocation,
+      };
+    };
+
+    it('shares the first default duration until another one is selected', async () => {
+      const { getSharedDuration } = await openDialog();
+      await toggleLiveLocation();
+
+      expect(getTrigger()).toHaveTextContent('15 minutes');
+      await click(screen.getByText('Share'));
+
+      expect(getSharedDuration()).toBe(15 * MINUTE);
+    });
+
+    it('shares the selected duration', async () => {
+      const { getSharedDuration } = await openDialog();
+      await toggleLiveLocation();
+      await click(getTrigger());
+      await click(screen.getByRole('menuitemradio', { name: '8 hours' }));
+
+      expect(getTrigger()).toHaveTextContent('8 hours');
+      await click(screen.getByText('Share'));
+
+      expect(getSharedDuration()).toBe(8 * HOUR);
+    });
+
+    it('starts from the first duration after live location is turned off and on', async () => {
+      await openDialog();
+      await toggleLiveLocation();
+      await click(getTrigger());
+      await click(screen.getByRole('menuitemradio', { name: '8 hours' }));
+
+      await toggleLiveLocation();
+      expect(getTrigger()).toBeNull();
+      await toggleLiveLocation();
+
+      expect(getTrigger()).toHaveTextContent('15 minutes');
+    });
+
+    it('shares a static location after live location is turned off', async () => {
+      const { sendSharedLocation } = await openDialog();
+      await toggleLiveLocation();
+      await toggleLiveLocation();
+      await click(screen.getByText('Share'));
+
+      expect(sendSharedLocation).toHaveBeenCalledTimes(1);
+      expect(sendSharedLocation.mock.calls[0][0]).not.toHaveProperty('end_at');
+    });
+
+    it('moves focus through the durations with the arrow keys and back to the trigger', async () => {
+      const { container } = await openDialog();
+      await toggleLiveLocation();
+      getTrigger()?.focus();
+      await click(getTrigger());
+      const [first, second] = screen.getAllByRole('menuitemradio');
+      await waitFor(() => expect(first).toHaveFocus());
+
+      fireEvent.keyDown(first, { key: 'ArrowDown' });
+      expect(second).toHaveFocus();
+      expect(await axe(container)).toHaveNoViolations();
+      await act(async () => {
+        await fireEvent.keyDown(second, { key: 'Escape' });
+      });
+
+      expect(getOptions()).toEqual([]);
+      await waitFor(() => expect(getTrigger()).toHaveFocus());
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('closes the menu and returns focus to the trigger after a selection', async () => {
+      await openDialog();
+      await toggleLiveLocation();
+      getTrigger()?.focus();
+      await click(getTrigger());
+      await waitFor(() => expect(screen.getAllByRole('menuitemradio')[0]).toHaveFocus());
+
+      await click(screen.getByRole('menuitemradio', { name: 'an hour' }));
+
+      expect(getOptions()).toEqual([]);
+      await waitFor(() => expect(getTrigger()).toHaveFocus());
+    });
+
+    it('renders the custom DurationDropdownItems and shares the duration it selects', async () => {
+      const CustomDurationDropdownItems = ({
+        durations,
+        selectDuration,
+        selectedDuration,
+      }: DurationDropdownItemsProps) => (
+        <button onClick={() => selectDuration(2 * HOUR)}>
+          {`${durations.length} choices, ${selectedDuration}`}
+        </button>
+      );
+      const { getSharedDuration } = await openDialog({
+        minShareDurationMs: 2 * HOUR,
+        props: { DurationDropdownItems: CustomDurationDropdownItems },
+      });
+      await toggleLiveLocation();
+      await click(getTrigger());
+
+      expect(getOptions()).toEqual([]);
+      await click(screen.getByText(`1 choices, ${8 * HOUR}`));
+
+      expect(getTrigger()).toHaveTextContent('2 hours');
+      await click(screen.getByText('Share'));
+      expect(getSharedDuration()).toBe(2 * HOUR);
+    });
+
+    it('replaces a custom selection below the minimum with the first valid duration', async () => {
+      const TooShortDurationDropdownItems = ({
+        selectDuration,
+      }: DurationDropdownItemsProps) => (
+        <button onClick={() => selectDuration(SECOND)}>Too short</button>
+      );
+      const { getSharedDuration } = await openDialog({
+        props: { DurationDropdownItems: TooShortDurationDropdownItems },
+      });
+      await toggleLiveLocation();
+      await click(getTrigger());
+      await click(screen.getByText('Too short'));
+
+      expect(getTrigger()).toHaveTextContent('15 minutes');
+      await click(screen.getByText('Share'));
+      expect(getSharedDuration()).toBe(15 * MINUTE);
+    });
+
+    describe('with a minimum above one minute', () => {
+      const minShareDurationMs = 30 * MINUTE;
+
+      it('offers only valid durations and shares the preselected one', async () => {
+        const { getSharedDuration } = await openDialog({ minShareDurationMs });
+        await toggleLiveLocation();
+        await click(getTrigger());
+
+        expect(getOptions()).toEqual(['an hour', '8 hours']);
+        expect(getTrigger()).toHaveTextContent('an hour');
+        await click(screen.getByText('Share'));
+
+        expect(getSharedDuration()).toBe(HOUR);
+        expect(close).toHaveBeenCalledTimes(1);
+      });
+
+      it('attaches the preselected duration to the composed message', async () => {
+        const { getAttachedDuration } = await openDialog({ minShareDurationMs });
+        await toggleLiveLocation();
+        await click(screen.getByText('Attach'));
+
+        expect(await getAttachedDuration()).toBe(HOUR);
+      });
+    });
+
+    it('offers and shares durations under one minute when the minimum allows them', async () => {
+      const { getSharedDuration } = await openDialog({
+        minShareDurationMs: 30 * SECOND,
+        props: { shareDurations: [10 * SECOND, 30 * SECOND, 5 * MINUTE] },
+      });
+      await toggleLiveLocation();
+      await click(getTrigger());
+
+      expect(getOptions()).toEqual(['a few seconds', '5 minutes']);
+      await click(screen.getByText('Share'));
+
+      expect(getSharedDuration()).toBe(30 * SECOND);
+    });
+
+    describe('when the minimum changes while the dialog is open', () => {
+      it.each([
+        ['Share', '15 minutes', 'an hour', HOUR],
+        ['Attach', '15 minutes', 'an hour', HOUR],
+        ['Share', '8 hours', '8 hours', 8 * HOUR],
+        ['Attach', '8 hours', '8 hours', 8 * HOUR],
+      ])(
+        '%s with %s selected uses %s, as the trigger shows',
+        async (action, selected, expectedLabel, expectedDuration) => {
+          const { client, getAttachedDuration, getSharedDuration } = await openDialog();
+          await toggleLiveLocation();
+          await click(getTrigger());
+          await click(screen.getByRole('menuitemradio', { name: selected }));
+
+          setMinShareDuration(client, 30 * MINUTE);
+
+          expect(getTrigger()).toHaveTextContent(expectedLabel);
+          await click(screen.getByText(action));
+          const duration =
+            action === 'Share' ? getSharedDuration() : await getAttachedDuration();
+          expect(duration).toBe(expectedDuration);
+        },
+      );
+
+      it('updates the choices of the open menu', async () => {
+        const { client } = await openDialog();
+        await toggleLiveLocation();
+        await click(getTrigger());
+
+        setMinShareDuration(client, 30 * MINUTE);
+
+        expect(getOptions()).toEqual(['an hour', '8 hours']);
+        expect(screen.getByRole('menuitemradio', { name: 'an hour' })).toBeChecked();
+      });
+
+      it('hides live sharing and shares a static location when no offered duration is valid', async () => {
+        const TwoDaysDurationDropdownItems = ({
+          selectDuration,
+        }: DurationDropdownItemsProps) => (
+          <button onClick={() => selectDuration(48 * HOUR)}>Two days</button>
+        );
+        const { client, sendSharedLocation } = await openDialog({
+          props: { DurationDropdownItems: TwoDaysDurationDropdownItems },
+        });
+        await toggleLiveLocation();
+        await click(getTrigger());
+        await click(screen.getByText('Two days'));
+
+        setMinShareDuration(client, 24 * HOUR);
+
+        expect(screen.queryByTestId(SHARE_LIVE_LOCATION_SWITCH_TEST_ID)).toBeNull();
+        await click(screen.getByText('Share'));
+        expect(sendSharedLocation).toHaveBeenCalledTimes(1);
+        expect(sendSharedLocation.mock.calls[0][0]).not.toHaveProperty('end_at');
+      });
+    });
   });
 });

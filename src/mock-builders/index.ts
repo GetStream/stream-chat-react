@@ -8,6 +8,10 @@ const token = 'dummy_token';
 
 const connectUser = (client: StreamChat, user: Partial<UserResponse>) =>
   new Promise<void>((resolve) => {
+    // Set before the socket is marked up, as the real `connectUser` does, for store subscribers.
+    client.user = { ...user, mutes: [] } as UserResponse;
+    client['_user'] = { ...user } as UserResponse;
+    // `userID` is a getter derived from `client.user?.id` (set above), so it is not assigned.
     // Marks the socket up: `channel.watch()` and `client.queryChannels()` wait for a live
     // connection instead of degrading to `watch: false`. Written through the public store, not the
     // internal `_setStatus`; `lastHealthyAt` is stamped since a real socket never goes online
@@ -19,9 +23,6 @@ const connectUser = (client: StreamChat, user: Partial<UserResponse>) =>
     // The request layer holds any watching request until a connection ID exists, so omitting this
     // makes every mocked `watch()` wait forever.
     client.connectionIdManager.resolveConnectionId('dummy_connection_id');
-    client.user = { ...user, mutes: [] } as UserResponse;
-    client['_user'] = { ...user } as UserResponse;
-    // `userID` is a getter derived from `client.user?.id` (set above), so it is not assigned.
     client.wsPromise = Promise.resolve() as StreamChat['wsPromise'];
     resolve();
   });

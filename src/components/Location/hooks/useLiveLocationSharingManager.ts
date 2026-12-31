@@ -1,6 +1,11 @@
 import { LiveLocationManager } from 'stream-chat';
 import { useEffect, useMemo } from 'react';
-import type { LiveLocationManagerConstructorParameters, StreamChat } from 'stream-chat';
+import type {
+  LiveLocationManagerConstructorParameters,
+  StreamChat,
+  WatchLocation,
+} from 'stream-chat';
+import { useConnectedUserId } from './useConnectedUserId';
 
 const isMobile = () => /Mobi/i.test(navigator.userAgent);
 /** Whether the user agent matches Safari. False without `navigator`. */
@@ -28,6 +33,15 @@ const browser = () => {
   return 'other';
 };
 
+/**
+ * Creates the `LiveLocationManager` that reports the position for the live locations of the user
+ * connected to `client`. Returns `null` without a client or a connected user. A new user, `client`,
+ * `watchLocation` or `getDeviceId` replaces the manager, so keep both functions referentially stable.
+ *
+ * After a logout while the WebSocket is already down, the manager keeps watching the position, without
+ * sending it, until the next render or until the next login connects. Pass `client: null` on logout to
+ * release it at once.
+ */
 export const useLiveLocationSharingManager = ({
   client,
   getDeviceId,
@@ -36,17 +50,24 @@ export const useLiveLocationSharingManager = ({
   client?: StreamChat | null;
   getDeviceId?: () => string;
 }) => {
+  const userId = useConnectedUserId(client);
+
   const manager = useMemo(() => {
-    if (!client) return null;
+    if (!client || !userId) return null;
+
+    const watchLocationOfUser: WatchLocation = (handler) =>
+      watchLocation((coords) => {
+        if (client.userId === userId) handler(coords);
+      });
 
     return new LiveLocationManager({
       client,
       getDeviceId:
         getDeviceId ??
-        (() => `web-${isMobile() ? 'mobile' : 'desktop'}-${browser()}-${client.userID}`),
-      watchLocation,
+        (() => `web-${isMobile() ? 'mobile' : 'desktop'}-${browser()}-${userId}`),
+      watchLocation: watchLocationOfUser,
     });
-  }, [client, getDeviceId, watchLocation]);
+  }, [client, getDeviceId, userId, watchLocation]);
 
   useEffect(() => {
     if (!manager) return;
