@@ -27,6 +27,7 @@ import type {
 } from './ChatViewNavigationContext';
 import type {
   ChatViewLayoutViewState,
+  DuplicateEntityPolicy,
   LayoutController,
   LayoutSlotBinding,
   OpenResult,
@@ -53,6 +54,20 @@ const toViewSlotRuntime = (viewState: ChatViewLayoutViewState): ViewSlotRuntime 
   slotBindings: viewState.slotBindings,
   slotLayers: viewState.slotLayers ?? {},
 });
+
+// Every available slot stays, including ones the layout's order doesn't list. `slot` goes before the
+// first of them that comes after it in that order.
+const withAvailableSlot = (runtime: ViewSlotRuntime, slot: SlotName): ViewSlotRuntime => {
+  const { availableSlots, orderedSlots } = runtime;
+  if (availableSlots.includes(slot)) return runtime;
+  const position = orderedSlots.indexOf(slot);
+  const before = availableSlots.findIndex(
+    (candidate) => orderedSlots.indexOf(candidate) > position,
+  );
+  const nextAvailableSlots = [...availableSlots];
+  nextAvailableSlots.splice(before === -1 ? nextAvailableSlots.length : before, 0, slot);
+  return { ...runtime, availableSlots: nextAvailableSlots };
+};
 
 // Per-view action resolvers (`viewActionSlotResolvers`) can pick the slot for these kinds.
 const VIEW_ACTION_BY_KIND: Partial<
@@ -257,49 +272,55 @@ export class ChatViewNavigator implements ChatViewNavigation {
     binding: ChatViewEntityBinding,
     options?: ChatViewOpenOptions,
   ): OpenResult {
-    // Resolve the target slot before any mutation, so a rejected open is a no-op: no view switch
-    // and no dependent-slot teardown.
+    // The target slot and the duplicate policy are resolved before any change, so a rejected open
+    // leaves the layout as it is.
     const state = this.layoutController.state.getLatestValue();
     const kindView = resolveSlotKindView(this.registry, binding.kind);
     const targetView = kindView ?? state.activeView;
     const runtime = toViewSlotRuntime(getLayoutViewState(state, targetView));
 
-    if (options?.exclusive && !options.additive) {
-      // A requested slot that holds a persistent list is not replaced: the primary slot is.
-      const requestedSlot = this.declaredSlot(runtime, options.slot);
-      const slot =
-        requestedSlot && !this.isPersistentSlot(runtime.slotBindings, requestedSlot)
-          ? requestedSlot
-          : this.primarySlot(runtime);
-      if (!slot) return { reason: 'no-available-slot', status: 'rejected' };
-      if (kindView) this.openView(targetView, options);
-      this.makeAvailable(slot);
-      return this.openAlone(binding, slot);
-    }
-
-    const targetSlot = this.resolveTargetSlot({
-      additive: options?.additive,
-      kind: binding.kind,
-      requestedSlot: options?.slot,
-      runtime,
-      view: targetView,
-    });
+    const isExclusive = !!options?.exclusive && !options.additive;
+    const targetSlot = isExclusive
+      ? this.resolveExclusiveSlot(runtime, options?.slot)
+      : this.resolveTargetSlot({
+          additive: options?.additive,
+          kind: binding.kind,
+          requestedSlot: options?.slot,
+          runtime,
+          view: targetView,
+        });
     if (!targetSlot) return { reason: 'no-available-slot', status: 'rejected' };
+
+    // Only a binding that becomes a slot's base can be a duplicate. An exclusive open empties every
+    // other slot except persistent ones, so only a persistent kind can be one there.
+    const canBeDuplicate = isExclusive
+      ? isPersistentSlotKind(this.registry, binding.kind)
+      : this.resolvePlacement(
+          binding,
+          targetSlot,
+          withAvailableSlot(runtime, targetSlot),
+          options,
+        ).type === 'replace';
+    const duplicateEntityPolicy = canBeDuplicate
+      ? this.layoutController.getDuplicatePolicy?.(createChatViewSlotBinding(binding), {
+          targetSlot,
+          view: targetView,
+        })
+      : undefined;
+    if (duplicateEntityPolicy === 'reject') {
+      return { reason: 'duplicate-binding', status: 'rejected' };
+    }
 
     // Kinds that declare a target view switch to it on open (e.g. channel -> channels);
     // view-agnostic kinds (thread) open in the active view.
     if (kindView) this.openView(targetView, options);
     this.makeAvailable(targetSlot);
+    if (isExclusive) return this.openAlone(binding, targetSlot, duplicateEntityPolicy);
 
     // Read after the view switch, which a custom controller may use to restore the view's layers.
     const current = toViewSlotRuntime(this.readActiveView());
     const stack = readSlotStack(current, targetSlot);
-    const placement = resolveOpenPlacement({
-      binding,
-      isSecondarySlot: targetSlot !== this.primarySlot(current),
-      options,
-      stack,
-    });
+    const placement = this.resolvePlacement(binding, targetSlot, current, options);
 
     if (placement.type === 'alreadyShown') {
       return { slot: targetSlot, status: 'opened' };
@@ -337,8 +358,31 @@ export class ChatViewNavigator implements ChatViewNavigation {
       );
     }
     return this.layoutController.openInLayout(createChatViewSlotBinding(binding), {
+      duplicateEntityPolicy,
       targetSlot,
     });
+  }
+
+  private resolvePlacement(
+    binding: ChatViewEntityBinding,
+    slot: SlotName,
+    runtime: ViewSlotRuntime,
+    options?: ChatViewOpenOptions,
+  ) {
+    return resolveOpenPlacement({
+      binding,
+      isSecondarySlot: slot !== this.primarySlot(runtime),
+      options,
+      stack: readSlotStack(runtime, slot),
+    });
+  }
+
+  // A requested slot that holds a persistent list is not replaced: the primary slot is.
+  private resolveExclusiveSlot(runtime: ViewSlotRuntime, slot?: SlotName) {
+    const requestedSlot = this.declaredSlot(runtime, slot);
+    return requestedSlot && !this.isPersistentSlot(runtime.slotBindings, requestedSlot)
+      ? requestedSlot
+      : this.primarySlot(runtime);
   }
 
   private resolveTargetSlot({
@@ -394,7 +438,11 @@ export class ChatViewNavigator implements ChatViewNavigation {
   // Leaves `binding` as the only content of the active view: every other non-persistent slot is
   // released, including one its layout has made unavailable for now, and `slot` keeps no layers,
   // with `binding` as its base.
-  private openAlone(binding: ChatViewEntityBinding, slot: SlotName): OpenResult {
+  private openAlone(
+    binding: ChatViewEntityBinding,
+    slot: SlotName,
+    duplicateEntityPolicy?: DuplicateEntityPolicy,
+  ): OpenResult {
     const runtime = toViewSlotRuntime(this.readActiveView());
     const occupiedSlots = new Set([
       ...runtime.availableSlots,
@@ -426,6 +474,7 @@ export class ChatViewNavigator implements ChatViewNavigation {
       return { slot, status: 'opened' };
     }
     return this.layoutController.openInLayout(createChatViewSlotBinding(binding), {
+      duplicateEntityPolicy,
       targetSlot: slot,
     });
   }
@@ -441,21 +490,11 @@ export class ChatViewNavigator implements ChatViewNavigation {
   // Makes a slot the active view's layout declares available, so a binding can go into it. Runs
   // after the view switch, so it changes the view the binding opens in.
   private makeAvailable(slot: SlotName) {
-    const { availableSlots, orderedSlots } = toViewSlotRuntime(this.readActiveView());
-    if (availableSlots.includes(slot)) return;
-    // Every available slot stays, including ones the layout's order doesn't list. `slot` goes
-    // before the first of them that comes after it in that order.
-    const position = orderedSlots.indexOf(slot);
-    const before = availableSlots.findIndex(
-      (candidate) => orderedSlots.indexOf(candidate) > position,
+    const runtime = toViewSlotRuntime(this.readActiveView());
+    if (runtime.availableSlots.includes(slot)) return;
+    this.layoutController.setAvailableSlots(
+      withAvailableSlot(runtime, slot).availableSlots,
     );
-    const nextAvailableSlots = [...availableSlots];
-    nextAvailableSlots.splice(
-      before === -1 ? nextAvailableSlots.length : before,
-      0,
-      slot,
-    );
-    this.layoutController.setAvailableSlots(nextAvailableSlots);
   }
 
   private readActiveView() {

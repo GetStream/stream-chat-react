@@ -5,6 +5,7 @@ import type {
   ChatViewLayoutViewState,
   CreateLayoutControllerOptions,
   DuplicateEntityPolicy,
+  GetDuplicatePolicyOptions,
   LayoutController as LayoutControllerApi,
   LayoutRuntimeState,
   LayoutSlotBinding,
@@ -156,18 +157,23 @@ const isSameSlotBinding = (
   return first === second;
 };
 
-const findBindingSlot = (
+// The slot that makes `binding` a duplicate in `targetSlot`: another one holding it. None when
+// `targetSlot` holds it too, as opening it there adds no copy.
+const findDuplicateSlot = (
   viewState: ChatViewLayoutViewState,
   binding: LayoutSlotBinding,
+  targetSlot: SlotName,
 ): SlotName | undefined => {
   const identityKey = resolveBindingKey(binding);
   if (!identityKey) return;
 
-  return viewState.availableSlots.find((slot) => {
+  const holdsBinding = (slot: SlotName) => {
     const boundBinding = viewState.slotBindings[slot];
-    if (!boundBinding) return false;
-    return resolveBindingKey(boundBinding) === identityKey;
-  });
+    return !!boundBinding && resolveBindingKey(boundBinding) === identityKey;
+  };
+  if (holdsBinding(targetSlot)) return;
+
+  return viewState.availableSlots.find(holdsBinding);
 };
 
 const pushSlotHistory = (
@@ -521,6 +527,26 @@ export class LayoutController implements LayoutControllerApi {
     });
   };
 
+  getDuplicatePolicy = (
+    binding: LayoutSlotBinding,
+    { targetSlot, view }: GetDuplicatePolicyOptions,
+  ): DuplicateEntityPolicy | undefined => {
+    const current = this.state.getLatestValue();
+    const activeViewState = toViewState(current, view);
+    const existingSlot = findDuplicateSlot(activeViewState, binding, targetSlot);
+    if (!existingSlot) return undefined;
+
+    return (
+      this.resolveDuplicateEntity?.({
+        activeViewState,
+        binding,
+        existingSlot,
+        requestedSlot: targetSlot,
+        state: { ...current, activeView: view },
+      }) ?? this.duplicateEntityPolicy
+    );
+  };
+
   openInLayout: LayoutControllerApi['openInLayout'] = (binding, openOptions) => {
     const current = this.state.getLatestValue();
     const activeViewState = toViewState(current);
@@ -533,33 +559,26 @@ export class LayoutController implements LayoutControllerApi {
       } satisfies OpenResult;
     }
 
-    const existingBindingSlot = findBindingSlot(activeViewState, binding);
+    const duplicateSlot = findDuplicateSlot(activeViewState, binding, targetSlot);
+    const duplicatePolicy = duplicateSlot
+      ? (openOptions?.duplicateEntityPolicy ??
+        this.getDuplicatePolicy(binding, { targetSlot, view: current.activeView }))
+      : undefined;
 
-    if (existingBindingSlot) {
-      const duplicatePolicy =
-        this.resolveDuplicateEntity?.({
-          activeViewState,
-          binding,
-          existingSlot: existingBindingSlot,
-          requestedSlot: openOptions?.targetSlot,
-          state: current,
-        }) ?? this.duplicateEntityPolicy;
+    if (duplicatePolicy === 'reject') {
+      return {
+        reason: 'duplicate-binding',
+        status: 'rejected',
+      } satisfies OpenResult;
+    }
 
-      if (duplicatePolicy === 'reject') {
-        return {
-          reason: 'duplicate-binding',
-          status: 'rejected',
-        } satisfies OpenResult;
-      }
-
-      if (duplicatePolicy === 'move' && existingBindingSlot !== targetSlot) {
-        this.state.next((nextState) =>
-          mergeViewState(
-            nextState,
-            clearSlotBinding(toViewState(nextState), existingBindingSlot),
-          ),
-        );
-      }
+    if (duplicatePolicy === 'move' && duplicateSlot) {
+      this.state.next((nextState) =>
+        mergeViewState(
+          nextState,
+          clearSlotBinding(toViewState(nextState), duplicateSlot),
+        ),
+      );
     }
 
     const replacedBinding = toViewState(this.state.getLatestValue()).slotBindings[

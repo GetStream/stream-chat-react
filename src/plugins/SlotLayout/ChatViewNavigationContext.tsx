@@ -46,7 +46,8 @@ export type ChatViewOpenOptions = {
    * second one side by side. The resolver skips the slot already holding the same kind and targets
    * the first free non-persistent slot, then any free slot, then the last non-persistent slot. A
    * single-slot layout has no secondary slot, so it opens normally. Does not affect slot choice
-   * when `slot` is set.
+   * when `slot` is set. Opening what the secondary slot already shows on top changes nothing and
+   * returns `opened`.
    *
    * @default false
    */
@@ -119,8 +120,9 @@ export type ChatViewNavigation = {
    *
    * @param binding - Entity to open.
    * @param options - See {@link ChatViewOpenOptions}.
-   * @returns An {@link OpenResult}. When no slot resolves, the call is a rejected no-op: no view
-   * switch and no dependent-slot teardown.
+   * @returns An {@link OpenResult}. A `rejected` open, for want of a slot or by the duplicate policy,
+   * leaves the layout as it is (with a custom layout controller, only if it has
+   * `getDuplicatePolicy`).
    */
   open: (binding: ChatViewEntityBinding, options?: ChatViewOpenOptions) => OpenResult;
   /**

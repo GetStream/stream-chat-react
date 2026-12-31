@@ -45,7 +45,7 @@ export const WorkspaceNavigationAdapter = ({
   children,
   deriveWorkspaceNavigation,
 }: PropsWithChildren<WorkspaceNavigationAdapterProps>) => {
-  const { close, open, release } = useChatViewNavigation();
+  const { close, open, openView, release } = useChatViewNavigation();
   const registry = useSlotRegistry();
   const { activeView, layoutController } = useChatViewContext();
   const { client } = useChatContext();
@@ -186,10 +186,14 @@ export const WorkspaceNavigationAdapter = ({
       },
       isThreadsView,
       openChannel: (channel, options) => {
-        void open(
+        const result = open(
           { key: channel.cid ?? undefined, kind: 'channel', source: channel },
           withExclusiveDefault(options),
         );
+        // Another panel of the channels view already holds the channel, so that view is shown.
+        if (result.status === 'rejected' && result.reason === 'duplicate-binding') {
+          openView('channels');
+        }
       },
       openChannels,
       openThread: (target, options) => {
@@ -208,6 +212,7 @@ export const WorkspaceNavigationAdapter = ({
     close,
     layoutController,
     open,
+    openView,
     registry,
     release,
     slotBindings,

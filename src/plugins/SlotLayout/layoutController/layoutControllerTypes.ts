@@ -56,8 +56,18 @@ export type ResolveTargetSlotArgs = {
   state: ChatViewLayoutState;
 };
 
+/**
+ * What happens when an open would make an entity the base of a slot while another available slot of
+ * the view has it as its base: `allow` shows it in both, `move` empties the other slot, layers
+ * included, `reject` leaves the layout as it is. Opening it as a layer, or into the slot whose base
+ * it already is, is not a duplicate.
+ */
 export type DuplicateEntityPolicy = 'allow' | 'move' | 'reject';
 
+/**
+ * The layout before the open changes it. `activeViewState` and `state.activeView` are those of the
+ * view the entity would open in, which may not be on screen yet.
+ */
 export type ResolveDuplicateEntityArgs = {
   activeViewState: ChatViewLayoutViewState;
   binding: LayoutSlotBinding;
@@ -79,7 +89,19 @@ export type OpenResult =
   | { reason: 'duplicate-binding' | 'no-available-slot'; status: 'rejected' };
 
 export type OpenOptions = {
+  /**
+   * The policy already resolved for this open, e.g. with `getDuplicatePolicy`, applied if the
+   * binding is a duplicate. Left out, the controller resolves it.
+   */
+  duplicateEntityPolicy?: DuplicateEntityPolicy;
   targetSlot?: SlotName;
+};
+
+export type GetDuplicatePolicyOptions = {
+  /** The slot the entity would open into. */
+  targetSlot: SlotName;
+  /** The view it would open in, which may not be the active one. */
+  view: LayoutView;
 };
 
 export type OpenViewOptions = {
@@ -152,12 +174,22 @@ export type CreateLayoutControllerOptions = {
 /**
  * Holds a `ChatView`'s layout state (views, slot bindings, layers, history) and changes it on
  * request. Slot methods such as `bind` and `pushLayer` act on the slot they are given;
- * `openInLayout` also applies the duplicate-entity policy, which can clear the slot already
+ * `openInLayout` also applies the duplicate-entity policy, which can clear another slot
  * holding the entity. Choosing the slot for an entity, and what to close around it, is up to the
  * navigation layer (`useChatViewNavigation()`).
  */
 export type LayoutController = {
   bind: (slot: SlotName, binding: LayoutSlotBinding) => void;
+  /**
+   * The policy for opening `binding` into `targetSlot`, or `undefined` when it would not be a
+   * duplicate. Must not change the layout: navigation asks before it changes anything, so a rejected
+   * open leaves the layout as it is. Without this method, a rejection in `openInLayout` comes after
+   * the view has switched and threads have closed.
+   */
+  getDuplicatePolicy?: (
+    binding: LayoutSlotBinding,
+    options: GetDuplicatePolicyOptions,
+  ) => DuplicateEntityPolicy | undefined;
   /** Pushes a binding onto the top of `slot`'s layer stack. */
   pushLayer: (slot: SlotName, binding: LayoutSlotBinding) => void;
   /** Pops the top layer of `slot`. Does nothing when it has none. */

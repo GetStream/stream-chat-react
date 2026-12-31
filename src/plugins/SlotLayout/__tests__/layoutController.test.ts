@@ -138,6 +138,79 @@ describe('layoutController', () => {
     ).toBe('messaging:one');
   });
 
+  it('reopens a binding in the slot that holds it under duplicateEntityPolicy reject', () => {
+    const controller = new LayoutController({
+      duplicateEntityPolicy: 'reject',
+      initialState: { availableSlots: ['slot1', 'slot2'] },
+    });
+    const channel = makeChannel('messaging:one');
+    const reopened = makeBinding('channel', channel, channel.cid);
+    controller.openInLayout(makeBinding('channel', channel, channel.cid), {
+      targetSlot: 'slot1',
+    });
+
+    expect(controller.openInLayout(reopened, { targetSlot: 'slot1' }).status).toBe(
+      'replaced',
+    );
+    expect(viewState(controller).slotBindings.slot1).toBe(reopened);
+  });
+
+  it('getDuplicatePolicy reads the policy of a view without changing the layout', () => {
+    const channel = makeChannel('messaging:one');
+    const binding = makeBinding('channel', channel, channel.cid);
+    const controller = new LayoutController({
+      duplicateEntityPolicy: 'reject',
+      initialState: { availableSlots: ['slot1', 'slot2'] },
+    });
+    controller.openInLayout(binding, { targetSlot: 'slot1' });
+    controller.setActiveView('threads');
+    const before = controller.state.getLatestValue();
+
+    expect(
+      controller.getDuplicatePolicy(binding, { targetSlot: 'slot2', view: 'channels' }),
+    ).toBe('reject');
+    expect(
+      controller.getDuplicatePolicy(binding, { targetSlot: 'slot1', view: 'channels' }),
+    ).toBeUndefined();
+    expect(
+      controller.getDuplicatePolicy(binding, { targetSlot: 'slot2', view: 'threads' }),
+    ).toBeUndefined();
+    expect(controller.state.getLatestValue()).toBe(before);
+  });
+
+  it('openInLayout ignores the policy it is given when nothing is a duplicate', () => {
+    const controller = new LayoutController({
+      initialState: { availableSlots: ['slot1', 'slot2'] },
+    });
+    const binding = makeBinding('channel', makeChannel('messaging:one'), 'messaging:one');
+
+    expect(
+      controller.openInLayout(binding, {
+        duplicateEntityPolicy: 'reject',
+        targetSlot: 'slot1',
+      }).status,
+    ).toBe('opened');
+  });
+
+  it('openInLayout applies the policy it is given', () => {
+    const channel = makeChannel('messaging:one');
+    const binding = makeBinding('channel', channel, channel.cid);
+    const resolveDuplicateEntity = vi.fn(() => 'reject' as const);
+    const controller = new LayoutController({
+      initialState: { availableSlots: ['slot1', 'slot2'] },
+      resolveDuplicateEntity,
+    });
+    controller.openInLayout(binding, { targetSlot: 'slot1' });
+    controller.openInLayout(binding, {
+      duplicateEntityPolicy: 'move',
+      targetSlot: 'slot2',
+    });
+
+    expect(resolveDuplicateEntity).not.toHaveBeenCalled();
+    expect(viewState(controller).slotBindings.slot1).toBeUndefined();
+    expect(viewState(controller).slotBindings.slot2).toBe(binding);
+  });
+
   it('openView updates activeView', () => {
     const controller = new LayoutController({
       initialState: {
