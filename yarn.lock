@@ -1882,7 +1882,7 @@ __metadata:
     react: "npm:^19.2.6"
     react-dom: "npm:^19.2.6"
     react-leaflet: "npm:^5.0.0"
-    stream-chat: "npm:^10.8.0"
+    stream-chat: "npm:^10.9.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.4"
@@ -1900,7 +1900,7 @@ __metadata:
     emoji-mart: "npm:^5.6.0"
     react: "npm:^19.2.6"
     react-dom: "npm:^19.2.6"
-    stream-chat: "npm:^10.8.0"
+    stream-chat: "npm:^10.9.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.4"
@@ -1932,7 +1932,7 @@ __metadata:
     react-dom: "npm:^19.2.6"
     react-stately: "npm:3.46.0"
     sass: "npm:^1.100.0"
-    stream-chat: "npm:^10.8.0"
+    stream-chat: "npm:^10.9.0"
     stream-chat-react: "workspace:^"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.4"
@@ -2311,15 +2311,6 @@ __metadata:
   dependencies:
     "@types/lodash": "npm:*"
   checksum: 10c0/93f7096dcaea8f54a4f52d5175d97a471f155f5bae4649c967cc29bcae506a456476d13b4392361799b31c3b96659560e1bbfddf00f550a50c685f6c037411a6
-  languageName: node
-  linkType: hard
-
-"@types/lodash.uniqby@npm:^4.7.9":
-  version: 4.7.9
-  resolution: "@types/lodash.uniqby@npm:4.7.9"
-  dependencies:
-    "@types/lodash": "npm:*"
-  checksum: 10c0/b508927c8bd9a840c629169f8573d0f33a12c7232b4315785537f25914dec441323c54ba609f75fdefaa53f7ecd56f29bd6f598c3920ade45532b8eab76bf044
   languageName: node
   linkType: hard
 
@@ -9892,7 +9883,6 @@ __metadata:
     "@types/lodash.debounce": "npm:^4.0.9"
     "@types/lodash.mergewith": "npm:^4.6.9"
     "@types/lodash.throttle": "npm:^4.1.9"
-    "@types/lodash.uniqby": "npm:^4.7.9"
     "@types/node": "npm:^24.13.3"
     "@types/react": "npm:^19.2.15"
     "@types/react-dom": "npm:^19.2.3"
@@ -9916,7 +9906,6 @@ __metadata:
     lodash.debounce: "npm:^4.0.8"
     lodash.mergewith: "npm:^4.6.2"
     lodash.throttle: "npm:^4.1.1"
-    lodash.uniqby: "npm:^4.7.0"
     mdast-util-to-string: "npm:^4.0.0"
     nanoid: "npm:^3.3.12"
     prettier: "npm:^3.8.3"
@@ -9932,7 +9921,7 @@ __metadata:
     remark-parse: "npm:^11.0.0"
     sass: "npm:^1.100.0"
     semantic-release: "npm:^25.0.3"
-    stream-chat: "npm:^10.8.0"
+    stream-chat: "npm:^10.9.0"
     typescript: "npm:^6.0.3"
     unified: "npm:^11.0.5"
     unist-builder: "npm:^4.0.0"
@@ -9948,7 +9937,7 @@ __metadata:
     modern-normalize: ^3.0.1
     react: ^19.0.0 || ^18.0.0 || ^17.0.0
     react-dom: ^19.0.0 || ^18.0.0 || ^17.0.0
-    stream-chat: ^10.8.0
+    stream-chat: ^10.9.0
   dependenciesMeta:
     "@parcel/watcher":
       built: true
@@ -9970,9 +9959,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"stream-chat@npm:^10.8.0":
-  version: 10.8.0
-  resolution: "stream-chat@npm:10.8.0"
+"stream-chat@npm:^10.9.0":
+  version: 10.9.0
+  resolution: "stream-chat@npm:10.9.0"
   dependencies:
     "@stream-io/logger": "npm:^2.1.0"
     "@stream-io/state-store": "npm:^1.4.1"
@@ -9981,7 +9970,7 @@ __metadata:
   dependenciesMeta:
     husky:
       built: true
-  checksum: 10c0/582cf030562afd82485f4e78434230bd69c35cba014d748b1d1c6d7f83a0fd2f8d97c27e75bb937834a69d9fe07607c79c14b44d09ffbd17a4b866ba73b0bb8e
+  checksum: 10c0/f851f04b4f9bdf408e386925c451756b6c43a82ccd901abe43dc3045e858c90932a9235cffe1b131c9b2aadd3aeeeb61ebe199d69219590ba3d207dd7b9423fd
   languageName: node
   linkType: hard
 

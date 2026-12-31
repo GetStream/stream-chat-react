@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { Poll } from 'stream-chat';
-import type { PollVoteResponseData } from 'stream-chat';
+import type { Poll, PollVoteResponseData, StreamChat } from 'stream-chat';
 
 import { PollOptionWithVotesList } from '../PollResults/PollOptionWithVotesList';
 import {
@@ -12,7 +11,9 @@ import {
 import type { ComponentContextValue } from '../../../../context/ComponentContext';
 import type { ListLoadingNextPageUIProps } from '../../../ListStates';
 import {
+  generateMessage,
   generatePoll,
+  generatePollVoteCastedEvent,
   generateUser,
   getTestClientWithUser,
   mockChatContext,
@@ -20,10 +21,12 @@ import {
 } from '../../../../mock-builders';
 import { mockT } from '../../../../mock-builders/translator';
 
-type QueryOptionVotesResult = Awaited<ReturnType<Poll['queryOptionVotes']>>;
+type QueryPollVotes = StreamChat['queryPollVotes'];
+type QueryPollVotesResult = Awaited<ReturnType<QueryPollVotes>>;
 
 const pollData = generatePoll();
 const option = pollData.options[0];
+const otherOption = pollData.options[1];
 
 const vote = {
   created_at: '2024-10-22T15:58:27.756166Z',
@@ -38,23 +41,25 @@ const vote = {
 const votesPage = (
   votes: PollVoteResponseData[],
   next?: string,
-): Promise<QueryOptionVotesResult> =>
-  Promise.resolve({ duration: '', next, votes } as QueryOptionVotesResult);
+): Promise<QueryPollVotesResult> =>
+  Promise.resolve({ duration: '', next, votes } as QueryPollVotesResult);
 
-const pending = () => new Promise<QueryOptionVotesResult>(() => undefined);
+const pending = () => new Promise<QueryPollVotesResult>(() => undefined);
 
 const renderVotesList = async ({
   overrides = {},
-  queryOptionVotes,
+  queryPollVotes,
 }: {
   overrides?: Partial<ComponentContextValue>;
-  queryOptionVotes: Poll['queryOptionVotes'];
+  queryPollVotes: QueryPollVotes;
 }) => {
   const client = await getTestClientWithUser(generateUser());
-  const poll = new Poll({ client, poll: pollData });
-  const queryOptionVotesSpy = vi
-    .spyOn(poll, 'queryOptionVotes')
-    .mockImplementation(queryOptionVotes);
+  client.polls.hydratePollCache([generateMessage({ poll: pollData })]);
+  client.polls.registerSubscriptions();
+  const poll = client.polls.fromState(pollData.id) as Poll;
+  const queryPollVotesSpy = vi
+    .spyOn(client, 'queryPollVotes')
+    .mockImplementation(queryPollVotes);
 
   const result = render(
     <ChatProvider value={mockChatContext({ client })}>
@@ -68,7 +73,7 @@ const renderVotesList = async ({
     </ChatProvider>,
   );
 
-  return { ...result, client, queryOptionVotesSpy };
+  return { ...result, client, queryPollVotesSpy };
 };
 
 /** jsdom has no layout: a root with an `offsetParent` reads as scrolled to its bottom edge. */
@@ -89,7 +94,7 @@ describe('PollOptionWithVotesList', () => {
   });
 
   it('shows the loading state below the option header while the first page loads', async () => {
-    const { container } = await renderVotesList({ queryOptionVotes: pending });
+    const { container } = await renderVotesList({ queryPollVotes: pending });
 
     expect(
       container.querySelector(
@@ -100,7 +105,7 @@ describe('PollOptionWithVotesList', () => {
 
   it('shows the ListLoadErrorUI below the option header when the first page fails', async () => {
     const { container } = await renderVotesList({
-      queryOptionVotes: () => Promise.reject(new Error('votes failed')),
+      queryPollVotes: () => Promise.reject(new Error('votes failed')),
     });
 
     expect(await screen.findByText("Couldn't load the list")).toBeInTheDocument();
@@ -113,38 +118,59 @@ describe('PollOptionWithVotesList', () => {
   });
 
   it('queries a failed first page again only on Try again, not on scrolling', async () => {
-    const { container, queryOptionVotesSpy } = await renderVotesList({
-      queryOptionVotes: () => Promise.reject(new Error('votes failed')),
+    const { container, queryPollVotesSpy } = await renderVotesList({
+      queryPollVotes: () => Promise.reject(new Error('votes failed')),
     });
     await screen.findByText("Couldn't load the list");
 
     act(() => scrollToBottom(container));
     await act(() => Promise.resolve());
 
-    expect(queryOptionVotesSpy).toHaveBeenCalledTimes(1);
+    expect(queryPollVotesSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the error when a vote arrives in realtime before the first page loads', async () => {
+  it('keeps the error when a vote arrives in realtime after the first page failed', async () => {
     const { client } = await renderVotesList({
-      queryOptionVotes: () => Promise.reject(new Error('votes failed')),
+      queryPollVotes: () => Promise.reject(new Error('votes failed')),
     });
     await screen.findByText("Couldn't load the list");
 
     act(() => {
-      client.dispatchEvent({ poll_vote: vote, type: 'poll.vote_casted' });
+      client.dispatchEvent(
+        generatePollVoteCastedEvent({ poll: pollData, pollVote: vote }),
+      );
     });
 
     expect(screen.getByText("Couldn't load the list")).toBeInTheDocument();
     expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
   });
 
+  it('removes a vote moved to another option from the list', async () => {
+    const { client } = await renderVotesList({
+      queryPollVotes: () => votesPage([vote]),
+    });
+    await screen.findByText('Voting User');
+
+    act(() => {
+      client.dispatchEvent({
+        ...generatePollVoteCastedEvent({
+          poll: pollData,
+          pollVote: { ...vote, option_id: otherOption.id },
+        }),
+        type: 'poll.vote_changed',
+      });
+    });
+
+    expect(screen.queryByText('Voting User')).not.toBeInTheDocument();
+  });
+
   it('queries the first page again on Try again and shows the loaded votes', async () => {
-    const queryOptionVotes = vi
-      .fn<Poll['queryOptionVotes']>()
+    const queryPollVotes = vi
+      .fn<QueryPollVotes>()
       .mockRejectedValueOnce(new Error('votes failed'))
       .mockImplementationOnce(() => votesPage([vote]));
-    const { container, queryOptionVotesSpy } = await renderVotesList({
-      queryOptionVotes,
+    const { container, queryPollVotesSpy } = await renderVotesList({
+      queryPollVotes,
     });
 
     const retryButton = await screen.findByRole('button', { name: 'Try again' });
@@ -156,37 +182,55 @@ describe('PollOptionWithVotesList', () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByText('Voting User')).toBeInTheDocument();
-    expect(queryOptionVotesSpy).toHaveBeenCalledTimes(2);
-    expect(queryOptionVotesSpy.mock.calls[1][0]?.options?.next).toBeUndefined();
+    expect(queryPollVotesSpy).toHaveBeenCalledTimes(2);
+    expect(queryPollVotesSpy.mock.calls[1][1]?.next).toBeUndefined();
   });
 
   it('keeps the loaded votes without an error when a further page fails', async () => {
-    const queryOptionVotes = vi
-      .fn<Poll['queryOptionVotes']>()
+    const queryPollVotes = vi
+      .fn<QueryPollVotes>()
       .mockImplementationOnce(() => votesPage([vote], 'next-cursor'))
       .mockRejectedValueOnce(new Error('next page failed'));
-    const { container, queryOptionVotesSpy } = await renderVotesList({
-      queryOptionVotes,
+    const { container, queryPollVotesSpy } = await renderVotesList({
+      queryPollVotes,
     });
     await screen.findByText('Voting User');
 
     act(() => scrollToBottom(container));
 
-    await vi.waitFor(() => expect(queryOptionVotesSpy).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(2));
     await act(() => Promise.resolve());
     expect(screen.getByText('Voting User')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load the list")).not.toBeInTheDocument();
   });
 
+  it('queries every page with the server page size', async () => {
+    const queryPollVotes = vi
+      .fn<QueryPollVotes>()
+      .mockImplementationOnce(() => votesPage([vote], 'next-cursor'))
+      .mockImplementationOnce(() => votesPage([]));
+    const { container, queryPollVotesSpy } = await renderVotesList({
+      queryPollVotes,
+    });
+    await screen.findByText('Voting User');
+
+    act(() => scrollToBottom(container));
+
+    await vi.waitFor(() => expect(queryPollVotesSpy).toHaveBeenCalledTimes(2));
+    expect(queryPollVotesSpy.mock.calls[0][1]).not.toHaveProperty('limit');
+    expect(queryPollVotesSpy.mock.calls[1][1]).not.toHaveProperty('limit');
+    expect(queryPollVotesSpy.mock.calls[1][1]?.next).toBe('next-cursor');
+  });
+
   it('renders the LoadingIndicator from ComponentContext while the next page loads', async () => {
     const CustomLoadingIndicator = () => <div data-testid='custom-loading-indicator' />;
-    const queryOptionVotes = vi
-      .fn<Poll['queryOptionVotes']>()
+    const queryPollVotes = vi
+      .fn<QueryPollVotes>()
       .mockImplementationOnce(() => votesPage([vote], 'next-cursor'))
       .mockImplementationOnce(pending);
     const { container } = await renderVotesList({
       overrides: { LoadingIndicator: CustomLoadingIndicator },
-      queryOptionVotes,
+      queryPollVotes,
     });
 
     await screen.findByText('Voting User');
@@ -203,8 +247,8 @@ describe('PollOptionWithVotesList', () => {
   it('renders ListLoadingNextPageUI over the LoadingIndicator while the next page loads', async () => {
     const CustomLoadingIndicator = () => <div data-testid='custom-loading-indicator' />;
     const ListLoadingNextPageUI = () => <div data-testid='next-page' />;
-    const queryOptionVotes = vi
-      .fn<Poll['queryOptionVotes']>()
+    const queryPollVotes = vi
+      .fn<QueryPollVotes>()
       .mockImplementationOnce(() => votesPage([vote], 'next-cursor'))
       .mockImplementationOnce(pending);
     const { container } = await renderVotesList({
@@ -212,7 +256,7 @@ describe('PollOptionWithVotesList', () => {
         ListLoadingNextPageUI,
         LoadingIndicator: CustomLoadingIndicator,
       },
-      queryOptionVotes,
+      queryPollVotes,
     });
 
     await screen.findByText('Voting User');
@@ -232,7 +276,7 @@ describe('PollOptionWithVotesList', () => {
 
     await renderVotesList({
       overrides: { ListLoadingNextPageUI },
-      queryOptionVotes: () => votesPage([vote], 'next-cursor'),
+      queryPollVotes: () => votesPage([vote], 'next-cursor'),
     });
 
     expect(await screen.findByText('Voting User')).toBeInTheDocument();

@@ -196,7 +196,7 @@ yarn api-surface check --doc ai-docs/v15-breaking-changes.md --diff diff.json
   - `stream-chat@10.0.0-rc.22` `package.json` dependencies: `@stream-io/logger`, `@stream-io/state-store ^1.1.6`, `axios`, `linkifyjs` (no `dayjs` / `i18next`)
   - `@stream-io/i18n@1.0.2` `package.json` dependencies: `dayjs ^1.11.23`, `i18next ^26.4.2`
   - `@stream-io/state-store` `dist/esm/state-store.d.ts` `class StateStore` with `protected value / handlers / preprocessors`
-  - `master:src/store/hooks/useStateStore.ts:4` `import type { StateStore } from '@stream-io/state-store'` (v14: `from 'stream-chat'`); `master:src/components/Dialog/service/DialogManager.ts` and `master:src/components/InfiniteScrollPaginator/hooks/useCursorPaginator.ts` likewise
+  - `master:src/store/hooks/useStateStore.ts:4` `import type { StateStore } from '@stream-io/state-store'` (v14: `from 'stream-chat'`); `master:src/components/Dialog/service/DialogManager.ts` likewise
   - commits: `99cbe6704` (PR #3237, "BREAKING CHANGE: requires stream-chat v10"); `eb3ae7a5d` (PR #3284); `f68cad332` (PR #3271, drops `i18next` / `dayjs` / `moment-timezone`)
   - corpus: `examples/examples/vite/src/AppSettings/state.ts:1` `'"stream-chat"' has no exported member 'StateStore'` (LLC side of the same move)
 - Docs impact:

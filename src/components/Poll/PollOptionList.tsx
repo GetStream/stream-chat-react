@@ -35,8 +35,8 @@ export const PollOptionList = ({
   const closeViewAllOptions = useCallback(() => setViewAllOptionsOpen(false), []);
   const openViewAllOptions = useCallback(() => setViewAllOptionsOpen(true), []);
 
-  const showMoreOptionsButton =
-    typeof optionsDisplayCount === 'number' && options.length > optionsDisplayCount;
+  const hiddenOptionsCount =
+    typeof optionsDisplayCount === 'number' ? options.length - optionsDisplayCount : 0;
 
   return (
     <>
@@ -53,10 +53,10 @@ export const PollOptionList = ({
           />
         ))}
       </div>
-      {showMoreOptionsButton && (
+      {hiddenOptionsCount > 0 && (
         <PollAction
           buttonText={t('poll.optionList.moreOptions.label', {
-            count: options.length,
+            count: hiddenOptionsCount,
             defaultValue_one: '+{{count}} more option',
             defaultValue_other: '+{{count}} more options',
           })}
