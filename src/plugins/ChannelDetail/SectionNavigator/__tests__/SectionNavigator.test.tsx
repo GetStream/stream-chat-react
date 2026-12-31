@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Chat } from '../../../../components/Chat';
+import { GlobalModal } from '../../../../components/Modal';
+import { getTestClientWithUser } from '../../../../mock-builders';
 import {
   SectionNavigator,
   type SectionNavigatorNavButtonProps,
@@ -238,6 +241,55 @@ describe('SectionNavigator', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(overlay()).not.toHaveClass(OVERLAY_OPEN_CLASS);
+  });
+
+  it.each([
+    ['its opener', () => screen.getByText('Open menu')],
+    ['the modal', () => screen.getByRole('dialog', { name: 'Channel detail' })],
+    ['the drawer', () => screen.getByText('Files nav')],
+  ])('closes the drawer before the modal with focus on %s', async (_, getFocused) => {
+    const onClose = vi.fn();
+    render(
+      <Chat client={await getTestClientWithUser({ id: 'alice' })}>
+        <GlobalModal aria-label='Channel detail' onClose={onClose} open>
+          <SectionNavigator layout='inline' sections={drawerSections} />
+        </GlobalModal>
+      </Chat>,
+    );
+    const opener = await screen.findByText('Open menu');
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    const drawer = screen.getByText('Files nav').closest(OVERLAY_SELECTOR);
+    expect(drawer).toHaveClass(OVERLAY_OPEN_CLASS);
+    const focused = getFocused();
+    act(() => focused.focus());
+
+    fireEvent.keyDown(focused, { key: 'Escape' });
+
+    expect(drawer).not.toHaveClass(OVERLAY_OPEN_CLASS);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(drawer?.contains(focused) ? opener : focused).toHaveFocus();
+
+    fireEvent.keyDown(focused, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an Escape pressed beside the navigator alone', () => {
+    const { container } = render(
+      <>
+        <input aria-label='Beside' />
+        <SectionNavigator layout='inline' sections={drawerSections} />
+      </>,
+    );
+    fireEvent.click(screen.getByText('Open menu'));
+
+    const isUnhandled = fireEvent.keyDown(screen.getByLabelText('Beside'), {
+      key: 'Escape',
+    });
+
+    expect(isUnhandled).toBe(true);
+    expect(container.querySelector(OVERLAY_SELECTOR)).toHaveClass(OVERLAY_OPEN_CLASS);
   });
 
   it('lets a custom layout observer set the layout', () => {

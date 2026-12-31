@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createRovingFocusKeyDownHandler, getNextRovingFocusIndex } from '../a11yUtils';
+import {
+  claimEscape,
+  createRovingFocusKeyDownHandler,
+  getNextRovingFocusIndex,
+} from '../a11yUtils';
 
 describe('getNextRovingFocusIndex', () => {
   it('returns null for unsupported keys', () => {
@@ -146,5 +150,24 @@ describe('createRovingFocusKeyDownHandler', () => {
 
     expect(preventDefault).not.toHaveBeenCalled();
     expect(focusItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('claimEscape', () => {
+  it.each([
+    ['claims an unhandled Escape', { key: 'Escape' }, true, true],
+    [
+      'handles a repeated Escape without claiming it',
+      { key: 'Escape', repeat: true },
+      false,
+      true,
+    ],
+    ['leaves other keys alone', { key: 'Enter' }, false, false],
+  ])('%s', (_, init, isClaimed, isHandled) => {
+    const event = new KeyboardEvent('keydown', { cancelable: true, ...init });
+
+    expect(claimEscape(event)).toBe(isClaimed);
+    expect(event.defaultPrevented).toBe(isHandled);
+    expect(claimEscape(event)).toBe(false);
   });
 });

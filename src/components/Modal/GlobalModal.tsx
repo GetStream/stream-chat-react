@@ -27,6 +27,7 @@ import {
   useModalDialogIsOpen,
   useModalDialogIsTopmost,
 } from '../Dialog';
+import { claimEscape } from '../../a11y/a11yUtils';
 import { useResolvedModalAriaProps } from '../../a11y/hooks/useResolvedModalAriaProps';
 import { useStableId } from '../UtilityComponents/useStableId';
 
@@ -163,7 +164,7 @@ export const GlobalModal = ({
     dialogRootOnKeyDown?.(event);
     if (event.defaultPrevented || !isTopmost) return;
 
-    if (event.key === 'Escape') {
+    if (claimEscape(event)) {
       maybeClose('escape', event);
       return;
     }

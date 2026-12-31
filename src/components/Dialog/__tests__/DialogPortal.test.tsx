@@ -160,7 +160,7 @@ describe('DialogPortal', () => {
     fireEvent.click(screen.getByTestId('open-dialog-escape-default'));
     expect(screen.getByTestId('escape-default-content')).toBeInTheDocument();
 
-    fireEvent.keyUp(document, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.queryByTestId('escape-default-content')).not.toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('DialogPortal', () => {
     fireEvent.click(screen.getByTestId('open-dialog-escape-off'));
     expect(screen.getByTestId('escape-off-content')).toBeInTheDocument();
 
-    fireEvent.keyUp(document, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.getByTestId('escape-off-content')).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe('DialogPortal', () => {
     });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    fireEvent.keyUp(document, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -7,6 +7,8 @@ export type GetDialogParams = {
 export type GetOrCreateDialogParams = GetDialogParams & {
   /** Per-dialog override. Defaults to the manager's `closeOnClickOutside`. */
   closeOnClickOutside?: boolean;
+  /** Whether Escape closes the dialog. Keeps the current value when omitted. */
+  closeOnEscape?: boolean;
 };
 
 type DialogId = string;
@@ -14,6 +16,7 @@ type DialogId = string;
 export type Dialog = {
   close: () => void;
   closeOnClickOutside?: boolean;
+  closeOnEscape?: boolean;
   id: DialogId;
   isOpen: boolean | undefined;
   open: (zIndex?: number) => void;
@@ -61,7 +64,7 @@ export class DialogManager {
     return this.state.getLatestValue().dialogsById[id];
   }
 
-  getOrCreate({ closeOnClickOutside, id }: GetOrCreateDialogParams) {
+  getOrCreate({ closeOnClickOutside, closeOnEscape, id }: GetOrCreateDialogParams) {
     let dialog = this.get(id);
     if (!dialog) {
       dialog = {
@@ -69,6 +72,7 @@ export class DialogManager {
           this.close(id);
         },
         closeOnClickOutside,
+        closeOnEscape,
         id,
         isOpen: false,
         open: () => {
@@ -88,8 +92,11 @@ export class DialogManager {
       }));
     }
 
+    const closesOnEscape = closeOnEscape ?? dialog.closeOnEscape;
     const shouldUpdateDialogSettings =
-      dialog.closeOnClickOutside !== closeOnClickOutside || !!dialog.removalTimeout;
+      dialog.closeOnClickOutside !== closeOnClickOutside ||
+      dialog.closeOnEscape !== closesOnEscape ||
+      !!dialog.removalTimeout;
 
     if (shouldUpdateDialogSettings) {
       if (dialog.removalTimeout) clearTimeout(dialog.removalTimeout);
@@ -100,12 +107,14 @@ export class DialogManager {
           [id]: {
             ...current.dialogsById[id],
             closeOnClickOutside,
+            closeOnEscape: closesOnEscape,
             removalTimeout: undefined,
           },
         },
-        openedDialogIds: current.dialogsById[id]?.isOpen
-          ? [...current.openedDialogIds.filter((dialogId) => dialogId !== id), id]
-          : current.openedDialogIds,
+        openedDialogIds:
+          current.dialogsById[id]?.isOpen && !current.openedDialogIds.includes(id)
+            ? [...current.openedDialogIds, id]
+            : current.openedDialogIds,
       }));
     }
 

@@ -242,7 +242,12 @@ whether it is open ([`useDialog.ts`](../src/components/Dialog/hooks/useDialog.ts
 of stacked dialogs and closes the others when a dialog opens with `closeRest` (`toggle` with
 `closeAll`). `DialogPortal` handles clicks outside.
 
-**Avoid:** an `isOpen` `useState` and a hand-made click-outside listener for a popover.
+One Escape press closes one layer. Handle Escape on `keydown`, only while the layer is the active one
+and only when `claimEscape(event)` ([`a11yUtils.ts`](../src/a11y/a11yUtils.ts)) returns `true`. It
+marks the press as handled, and returns `false` for one already handled or a held-down key.
+
+**Avoid:** an `isOpen` `useState` and a hand-made click-outside listener for a popover; closing on
+Escape `keyup`, or on any Escape pressed on the page.
 
 ## Layout
 

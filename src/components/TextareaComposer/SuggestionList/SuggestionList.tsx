@@ -293,6 +293,11 @@ export const SuggestionList = ({
     });
   }, [announceInteraction, items, showSuggestionsList, suggestionMenuLabel]);
 
+  const dismissSuggestions = useCallback(() => {
+    textComposer.closeSuggestions();
+    textareaRef.current?.focus();
+  }, [textareaRef, textComposer]);
+
   if (!showSuggestionsList) return null;
 
   return (
@@ -320,6 +325,7 @@ export const SuggestionList = ({
         menuClassName={
           suggestions.searchSource.type === 'commands' ? CommandsMenuClassName : undefined
         }
+        onClose={dismissSuggestions}
         role='presentation'
       />
     </div>

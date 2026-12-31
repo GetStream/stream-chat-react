@@ -71,3 +71,18 @@ export const createRovingFocusKeyDownHandler = <T extends { focus: () => void }>
 
   return handleKeyDown;
 };
+
+type EscapeKeyEvent = {
+  defaultPrevented: boolean;
+  key: string;
+  preventDefault: () => void;
+  repeat: boolean;
+};
+
+export const claimEscape = (event: EscapeKeyEvent) => {
+  if (event.key !== 'Escape' || event.defaultPrevented) return false;
+
+  event.preventDefault();
+
+  return !event.repeat;
+};

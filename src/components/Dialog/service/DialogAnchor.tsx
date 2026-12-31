@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import type { ComponentProps, PropsWithChildren } from 'react';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FocusScope } from '@react-aria/focus';
 import { DialogPortalEntry } from './DialogPortal';
 import { useDialog, useDialogIsOpen } from '../hooks';
@@ -13,6 +13,10 @@ import {
 import type { PopperLikePlacement } from '../hooks';
 import type { Boundary, Placement } from '@floating-ui/react';
 import { AriaLiveOutlet } from '../../Accessibility';
+import { claimEscape } from '../../../a11y/a11yUtils';
+import { useDialogManager } from '../../../context';
+import { useStateStore } from '../../../store';
+import type { DialogManagerState } from './DialogManager';
 
 export interface DialogAnchorOptions {
   open: boolean;
@@ -163,6 +167,20 @@ export function useDialogAnchor<T extends HTMLElement>({
   };
 }
 
+const useDialogIsNextToCloseOnEscape = (id: string, dialogManagerId?: string) => {
+  const { dialogManager } = useDialogManager({ dialogManagerId });
+  const selector = useCallback(
+    ({ dialogsById, openedDialogIds }: DialogManagerState) => {
+      const closableIds = openedDialogIds.filter(
+        (openedId) => dialogsById[openedId]?.closeOnEscape,
+      );
+      return { isNext: closableIds[closableIds.length - 1] === id };
+    },
+    [id],
+  );
+  return useStateStore(dialogManager.state, selector).isNext;
+};
+
 export type DialogAnchorProps = PropsWithChildren<Partial<DialogAnchorOptions>> & {
   /**
    * Per-dialog override for outside-click dismissal. Defaults to the manager's
@@ -170,8 +188,9 @@ export type DialogAnchorProps = PropsWithChildren<Partial<DialogAnchorOptions>> 
    */
   closeOnClickOutside?: boolean;
   /**
-   * Whether pressing Escape closes the dialog. Set to `false` for a dialog that only its own close
-   * control should dismiss.
+   * Whether pressing Escape closes the dialog. One press closes one dialog, the last one opened. A
+   * `keydown` handler of the content can keep it open with `preventDefault()`. Set to `false` for a
+   * dialog that only its own close control should dismiss.
    * @default true
    */
   closeOnEscape?: boolean;
@@ -195,6 +214,7 @@ export const DialogAnchor = ({
   focus = true,
   id,
   offset,
+  onKeyDown,
   placement = 'auto',
   referenceElement = null,
   tabIndex,
@@ -206,8 +226,14 @@ export const DialogAnchor = ({
   // During the `closeTransitionMs` delay the contents stay mounted with
   // `data-str-chat-dialog-state="closing"` (otherwise `"open"`). CSS combines it with
   // `data-str-chat-placement` to pick the closing keyframe; JS only owns the timing.
-  const dialog = useDialog({ closeOnClickOutside, dialogManagerId, id });
+  const dialog = useDialog({
+    closeOnClickOutside,
+    closeOnEscape,
+    dialogManagerId,
+    id,
+  });
   const open = useDialogIsOpen(id, dialogManagerId);
+  const closesOnEscape = useDialogIsNextToCloseOnEscape(id, dialogManagerId);
   const [shouldRender, setShouldRender] = useState(open);
   const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isClosing = !open && shouldRender;
@@ -256,19 +282,27 @@ export const DialogAnchor = ({
     updatePositionOnContentResize,
   });
 
-  useEffect(() => {
-    if (!open || !closeOnEscape) return;
-    const hideOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      dialog?.close();
-    };
+  const hideOnEscape = useCallback(
+    (event: KeyboardEvent | React.KeyboardEvent) => {
+      if (closesOnEscape && claimEscape(event)) dialog.close();
+    },
+    [closesOnEscape, dialog],
+  );
 
-    document.addEventListener('keyup', hideOnEscape);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    hideOnEscape(event);
+  };
+
+  useEffect(() => {
+    if (!closesOnEscape) return;
+
+    document.addEventListener('keydown', hideOnEscape);
 
     return () => {
-      document.removeEventListener('keyup', hideOnEscape);
+      document.removeEventListener('keydown', hideOnEscape);
     };
-  }, [closeOnEscape, dialog, open]);
+  }, [closesOnEscape, hideOnEscape]);
 
   if (!shouldRender) {
     return null;
@@ -305,6 +339,7 @@ export const DialogAnchor = ({
           data-str-chat-dialog-state={isClosing ? 'closing' : 'open'}
           data-str-chat-placement={chosenPlacement}
           data-testid='str-chat__dialog-contents'
+          onKeyDown={handleKeyDown}
           ref={setPopperElement}
           role={resolvedRole}
           style={styles}

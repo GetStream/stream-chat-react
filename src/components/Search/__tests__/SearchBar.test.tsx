@@ -257,9 +257,29 @@ describe('SearchBar', () => {
 
     render(<SearchBar />);
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(screen.getByTestId(INPUT_TEST_ID), { key: 'Escape' });
 
-    expect(mockSearchController.exit).toHaveBeenCalledWith();
+    expect(mockSearchController.exit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(INPUT_TEST_ID)).toHaveFocus();
+  });
+
+  it('exits on Escape pressed in the search outside the bar', () => {
+    const container = document.createElement('div');
+    const result = container.appendChild(document.createElement('button'));
+    document.body.appendChild(container);
+    onTestFinished(() => container.remove());
+    vi.mocked(useSearchContext).mockReturnValue(
+      fromPartial<SearchContextValue>({
+        ...defaultProps,
+        containerRef: { current: container },
+      }),
+    );
+    vi.mocked(useStateStore).mockReturnValue({ isActive: true, searchQuery: 'test' });
+
+    render(<SearchBar />);
+    fireEvent.keyDown(result, { key: 'Escape' });
+
+    expect(mockSearchController.exit).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId(INPUT_TEST_ID)).toHaveFocus();
   });
 

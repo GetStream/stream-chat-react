@@ -17,6 +17,7 @@ export type UseDialogParams = GetOrCreateDialogParams & {
 
 export const useDialog = ({
   closeOnClickOutside,
+  closeOnEscape,
   dialogManagerId,
   id,
 }: UseDialogParams) => {
@@ -32,7 +33,7 @@ export const useDialog = ({
     };
   }, [dialogManager, id]);
 
-  return dialogManager.getOrCreate({ closeOnClickOutside, id });
+  return dialogManager.getOrCreate({ closeOnClickOutside, closeOnEscape, id });
 };
 
 export const useDialogOnNearestManager = ({ id }: Pick<UseDialogParams, 'id'>) => {
